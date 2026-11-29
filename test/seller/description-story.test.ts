@@ -47,7 +47,7 @@ describe("seller Description sentences", () => {
     expect(th.parts.what).toContain("SME");
     expect(th.parts.where).toBe("เชียงใหม่");
     expect(th.parts.months).toBe("6 เดือน");
-    expect(composeDescription(th)).toContain("ดำเนินงานมาตั้งแต่ปี 2018");
+    expect(composeDescription(th)).toContain("ดำเนินกิจการมาตั้งแต่ปี 2018");
     expect(composeDescription(th)).toContain("เจ้าของจะอยู่ช่วยส่งมอบงาน 6 เดือน หลังการขาย");
   });
 

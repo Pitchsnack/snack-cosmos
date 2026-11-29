@@ -15,3 +15,4 @@
 - DBD-locked identity: zz_guard_locked_identity/zz_audit_locked_identity enforce and audit; admin saves use identity-lock.server.ts; editors share identity-lock.tsx.
 - Seller setup listing texts: seller-listing-prepare owns a per-run busy state with a 15s limit and fills only empty fields; ensureAutomaticSellerListing never rewrites saved texts (only Control repair opts into legacy upgrade), so Review can't freeze or overwrite seller wording.
 - Seller Sector answers live in startups.sector_pick {type,kind,own}; sector-answer.ts owns derived tags/wording and server saves re-apply answerTagPatch, so answer tags stay first without schema changes.
+- Seller Thai tag twins: tag-twins.ts plans position-aligned Thai tags (Sector table, places list, typed twins) and tag-twins.server.ts translates the rest on each seller save; no backfill, so old records fill on next save.

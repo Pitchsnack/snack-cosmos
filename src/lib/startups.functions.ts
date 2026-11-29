@@ -897,6 +897,17 @@ export const updateStartup = createServerFn({ method: "POST" })
     if (data.regulatoryLicenses !== undefined) patch.regulatory_licenses = data.regulatoryLicenses;
     if (data.isoStandards !== undefined) patch.iso_standards = data.isoStandards;
 
+    if (data.productTags !== undefined || data.marketTags !== undefined || data.productTagsTh !== undefined || data.marketTagsTh !== undefined || data.sectorPick !== undefined) {
+      // Every English tag gets its Thai twin on save (typed Thai twins stay).
+      const { data: tagsNow } = await supabase.from("startups").select("sector_pick,product_tags,product_tags_th,market_tags,market_tags_th").eq("id", data.id).maybeSingle();
+      const cur = (tagsNow ?? {}) as Record<string, unknown>;
+      const v = (k: string) => (patch[k] !== undefined ? patch[k] : cur[k]) as never;
+      const { tagTwinPatch } = await import("./tag-twins.server");
+      Object.assign(patch, await tagTwinPatch(
+        { sector_pick: v("sector_pick"), product_tags: v("product_tags"), product_tags_th: v("product_tags_th"), market_tags: v("market_tags"), market_tags_th: v("market_tags_th") },
+        cur as never,
+      ));
+    }
     const lock = await (await import("./identity-lock.server")).guardLockedIdentity(supabase, "startups", data.id, patch as Record<string, unknown>, context.userId, false);
     const { error } = await supabase.from("startups").update(patch as never).eq("id", data.id);
     if (error) throw new Error(error.message);

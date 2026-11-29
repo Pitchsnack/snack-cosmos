@@ -69,8 +69,8 @@ export const DESCRIPTION_HINTS: Record<DescriptionLanguage, Record<DescriptionPa
 
 export function descriptionStoryLines(lang: DescriptionLanguage, handover: DescriptionHandover): DescriptionStoryLine[] {
   const lines: DescriptionStoryLine[] = lang === "th" ? [
-    [["what"], "ใน", ["where"], " ดำเนินงานมาตั้งแต่ปี ", ["year"]],
-    ["นำเสนอ", ["offer"], "ให้แก่", ["who"]],
+    [["what"], " ตั้งอยู่ที่", ["where"], " ดำเนินกิจการมาตั้งแต่ปี ", ["year"]],
+    ["นำเสนอ", ["offer"], " ให้แก่", ["who"]],
     ["ยอดขายต่อปี ", ["sales"], " มีพนักงาน ", ["staff"], " คน"],
     ["ได้รับ ", ["licences"]],
   ] : [
@@ -106,7 +106,9 @@ const cleanItems = (items: string[] | null | undefined) => [...new Set((items ??
 export function joinDescriptionItems(items: string[], lang: DescriptionLanguage): string {
   const values = cleanItems(items);
   if (values.length < 2) return values[0] ?? "";
-  return `${values.slice(0, -1).join(", ")} ${lang === "th" ? "และ" : "and"} ${values[values.length - 1]}`;
+  // Thai: "AและB"; three or more "A B และC".
+  if (lang === "th") return values.length === 2 ? `${values[0]}และ${values[1]}` : `${values.slice(0, -1).join(" ")} และ${values[values.length - 1]}`;
+  return `${values.slice(0, -1).join(", ")} and ${values[values.length - 1]}`;
 }
 
 function normalizedStaff(size: string | null | undefined): string {
@@ -175,11 +177,25 @@ export function descriptionStoryAnswers(source: ListingSource, lang: Description
     where: province && province !== "Other province" ? (lang === "th" ? thaiProvinceName(province) : province) : "",
     year: source.year_founded ? String(source.year_founded) : "",
     ...answerOfferWho(source, lang, province),
-    sales: (source.last_year_revenue ?? "").trim().replace(/\s*[–-]\s*/g, "–"),
+    sales: lang === "th" ? thaiSales(source.last_year_revenue) : (source.last_year_revenue ?? "").trim().replace(/\s*[–-]\s*/g, "–"),
     staff: normalizedStaff(source.company_size),
     licences: localizedCredentials(source, lang),
     months: months ? plainDescriptionPart(lang === "th" ? `${months} เดือน` : `${months} month${months === 1 ? "" : "s"}`) : "",
   };
+}
+
+/** Revenue band as on the Thai buyer preview: "฿100M–250M" → "100–250 ล้านบาท". */
+export function thaiSales(value: string | null | undefined): string {
+  const v = (value ?? "").trim().replace(/\s*[–-]\s*/g, "–").replace(/THB\s*/gi, "฿").replace(/\s+/g, " ");
+  if (!v) return "";
+  const num = (n: string, u: string) => { const x = Number(n.replace(/,/g, "")) * (/b/i.test(u) ? 1000 : 1); return x.toLocaleString("en-US"); };
+  const range = v.match(/^฿?\s*([\d.,]+)\s*([MB])?–฿?\s*([\d.,]+)\s*([MB])$/i);
+  if (range) return `${num(range[1]!, range[2] ?? range[4]!)}–${num(range[3]!, range[4]!)} ล้านบาท`;
+  const below = v.match(/^(below|under|less than|ต่ำกว่า)\s*฿?\s*([\d.,]+)\s*([MB])$/i);
+  if (below) return `ต่ำกว่า ${num(below[2]!, below[3]!)} ล้านบาท`;
+  const above = v.match(/^(?:more than|over|above)\s*฿?\s*([\d.,]+)\s*([MB])$|^฿?\s*([\d.,]+)\s*([MB])\+$/i);
+  if (above) return `มากกว่า ${num((above[1] ?? above[3])!, (above[2] ?? above[4])!)} ล้านบาท`;
+  return v;
 }
 
 function emptyParts(): Record<DescriptionPartKey, string> {

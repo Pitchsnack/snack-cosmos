@@ -321,6 +321,16 @@ export const saveSellerSetup = createServerFn({ method: "POST" })
       const list = (k: string) => (Array.isArray(patch[k]) ? patch[k] : Array.isArray(cur[k]) ? cur[k] : []) as string[];
       Object.assign(patch, answerTagPatch({ sector_pick: cur.sector_pick, product_tags: list("product_tags"), product_tags_th: list("product_tags_th"), market_tags: list("market_tags"), market_tags_th: list("market_tags_th") }, data.pick));
     }
+    {
+      // Every English tag gets its Thai twin on save (typed Thai twins stay).
+      const cur = currentTexts as Record<string, unknown>;
+      const v = (k: string) => (patch[k] !== undefined ? patch[k] : cur[k]) as never;
+      const { tagTwinPatch } = await import("./tag-twins.server");
+      Object.assign(patch, await tagTwinPatch(
+        { sector_pick: v("sector_pick"), product_tags: v("product_tags"), product_tags_th: v("product_tags_th"), market_tags: v("market_tags"), market_tags_th: v("market_tags_th") },
+        cur as never,
+      ));
+    }
     if (data.addr) { Object.assign(patch, addrPatch(data.addr)); if (data.addr.province) patch.city = data.addr.province; }
     if (data.name.trim()) patch.startup_name = data.name.trim();
     if (data.done) patch.setup_done_at = new Date().toISOString();
