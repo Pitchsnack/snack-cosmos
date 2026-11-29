@@ -11,6 +11,9 @@ import { suggestHeadline } from '@/lib/public-listing';
 import { isTranslatedListingText, withoutListingTextTranslation } from '@/lib/listing-text-translations';
 import { DescriptionStoryEditor } from './description-story-editor';
 import { isDescriptionStoryTranslated } from '@/lib/description-story';
+import { answerHeadline, answerListingName } from '@/lib/sector-answer';
+
+const FromAnswer = ({ th }: { th: boolean }) => <p className="mt-[6px] text-[12.5px] text-[#4B5563] dark:text-muted-foreground"><b className="font-semibold text-[#3730A3] dark:text-indigo-300">{th ? '✦ มาจากคำตอบของท่านในขั้นตอนกลุ่มอุตสาหกรรม' : '✦ From your answer at Sector.'}</b> {th ? 'ท่านเปลี่ยนได้' : 'You can change it.'}</p>;
 
 export function SellerListingIdentity({ d, set, th, refNo, cover, startupId }: { d: SellerDraft; set: (patch: Partial<SellerDraft>) => void; th: boolean; refNo?: string; cover?: string | null; startupId?: string }) {
   const L = (en: string, thai: string) => th ? thai : en;
@@ -22,6 +25,24 @@ export function SellerListingIdentity({ d, set, th, refNo, cover, startupId }: {
   const source = sellerListingSource({ ...d, city: d.addr.province || d.city });
   const check = useServerFn(checkListingName);
   const [nameState, setNameState] = useState<'idle' | 'checking' | 'available' | 'taken'>(d.nameOk ? 'available' : 'idle');
+  // Listing name and headline from the Sector answer: written while empty or still the written text; typed words stay.
+  const nameBase = answerListingName(d.pick);
+  const isWrittenName = (v: string) => !!nameBase && new RegExp(`^${nameBase.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}( \\d+)?$`).test(v.trim());
+  const headWritten = answerHeadline(d.pick, d.iso ?? [], language);
+  const headWrittenEn = answerHeadline(d.pick, d.iso ?? [], 'en'), headWrittenTh = answerHeadline(d.pick, d.iso ?? [], 'th');
+  const [lastHead, setLastHead] = useState<{ en: string; th: string }>({ en: headWrittenEn, th: headWrittenTh });
+  useEffect(() => {
+    if (!nameBase) return;
+    const cur = d.listingName?.trim() ?? '';
+    if (!cur || (isWrittenName(cur) && !cur.startsWith(nameBase))) set({ listingName: nameBase, nameOk: undefined });
+  }, [nameBase]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!headWrittenEn) return;
+    const en = d.headline?.trim() ?? '', thv = d.headlineTh?.trim() ?? '';
+    const enAuto = !en || en === lastHead.en, thAuto = !thv || thv === lastHead.th;
+    if ((enAuto && en !== headWrittenEn) || (thAuto && thv !== headWrittenTh)) set({ ...(enAuto ? { headline: headWrittenEn } : {}), ...(thAuto ? { headlineTh: headWrittenTh } : {}) });
+    setLastHead({ en: headWrittenEn, th: headWrittenTh });
+  }, [headWrittenEn, headWrittenTh]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     const name = d.listingName?.trim() ?? '';
@@ -32,6 +53,11 @@ export function SellerListingIdentity({ d, set, th, refNo, cover, startupId }: {
     const timer = window.setTimeout(() => {
       check({ data: { name, startupId } }).then((result) => {
         if (!live) return;
+        // A written name that's taken moves on to the next free number ("… 2", "… 3").
+        if (!result.available && nameBase && isWrittenName(name)) {
+          const m = name.trim().match(/ (\d+)$/); const n = m ? Number(m[1]) + 1 : 2;
+          if (n < 100) { set({ listingName: `${nameBase} ${n}`, nameOk: undefined }); return; }
+        }
         setNameState(result.available ? 'available' : 'taken');
         if (d.nameOk !== result.available) set({ nameOk: result.available });
       }).catch(() => { if (live) setNameState('idle'); });
@@ -61,10 +87,11 @@ export function SellerListingIdentity({ d, set, th, refNo, cover, startupId }: {
       <div>
         <div className="seller-field-label"><label htmlFor="sw-listing-name">{L('Listing name', 'ชื่อประกาศ')} <em>*</em></label><small><SellerWordingCount value={d.listingName ?? ''} kind="name" language={language}/></small></div>
         <div className="relative">
-          <SellerWordingInput id="sw-listing-name" value={d.listingName ?? ''} kind="name" language={language} placeholder={L('e.g. Established Regional Logistics Network', 'เช่น เครือข่ายโลจิสติกส์ระดับภูมิภาคที่ก่อตั้งมายาวนาน')} onChange={listingName => { setNameState('idle'); set({ listingName, nameOk: undefined }); }}/>
+          <SellerWordingInput id="sw-listing-name" value={d.listingName ?? ''} kind="name" language={language} placeholder={nameBase ? L(`e.g. ${nameBase}`, `เช่น ${nameBase}`) : L('e.g. Established Regional Logistics Network', 'เช่น เครือข่ายโลจิสติกส์ระดับภูมิภาคที่ก่อตั้งมายาวนาน')} onChange={listingName => { setNameState('idle'); set({ listingName, nameOk: undefined }); }}/>
           {nameState === 'available' && <span className="pointer-events-none absolute right-3 top-2 flex items-center gap-1 text-[13px] font-semibold text-primary"><CircleCheck size={15} aria-hidden />{L('Available', 'ใช้ได้')}</span>}
         </div>
         <SellerWordingMessage value={d.listingName ?? ''} kind="name" language={language}/>
+        {isWrittenName(d.listingName ?? '') && <FromAnswer th={th} />}
         {nameState === 'taken' && <p className="seller-wording-error" role="alert">{L('That listing name is already used by another listing.', 'ชื่อประกาศนี้มีประกาศอื่นใช้แล้ว')}</p>}
         {findings.name && <p className="seller-wording-error" role="alert">{privacy}</p>}
       </div>
@@ -72,6 +99,7 @@ export function SellerListingIdentity({ d, set, th, refNo, cover, startupId }: {
         <div className="seller-field-label"><label htmlFor="sw-listing-headline">{L('Headline', 'หัวข้อ')} <em>*</em>{translated('headline')}</label><small className="flex items-center gap-3"><SellerWordingCount value={headline} kind="headline" language={language}/><button type="button" className="listing-suggest" onClick={() => setText('headline', suggestHeadline(source, { language }))}><Sparkles aria-hidden />{L('Suggest', 'แนะนำ')}</button></small></div>
         <SellerWordingInput id="sw-listing-headline" value={headline} kind="headline" language={language} placeholder={L('e.g. Profitable logistics firm with its own fleet and warehouses in five main cities', 'เช่น บริษัทโลจิสติกส์ที่มีกำไร มีรถขนส่งและคลังสินค้าของตนเองในห้าเมืองหลัก')} onChange={value => setText('headline', value)}/>
         <SellerWordingMessage value={headline} kind="headline" language={language}/>
+        {!!headWritten && headline.trim() === headWritten && <FromAnswer th={th} />}
         {findings.headline && <p className="seller-wording-error" role="alert">{privacy}</p>}
       </div>
       <div>

@@ -126,7 +126,7 @@ export async function doFinish(uid: string, data: FinishInput) {
     return { role: a.role as SignupRole, profileId };
   }
 
-export type SectorInput = { sector?: string | null; pick?: { type: string; kind?: string } | null; picks?: { types: string[]; kinds: Record<string, string[]>; other: string[] } | null; agnostic?: boolean };
+export type SectorInput = { sector?: string | null; pick?: { type: string; kind?: string; own?: string } | null; picks?: { types: string[]; kinds: Record<string, string[]>; other: string[] } | null; agnostic?: boolean };
 /** Saves the sector answer to the Draft and finishes sign-up. Server-only. */
 export async function doSaveSector(uid: string, data: SectorInput) {
     const sb = await admin();
@@ -137,9 +137,11 @@ export async function doSaveSector(uid: string, data: SectorInput) {
     const now = new Date().toISOString();
     if (a.role === "seller") {
       if (!data.sector?.trim()) throw new Error("Pick what your business does.");
-      const { data: st } = await sb.from("startups").select("setup_from_signup").eq("id", a.profile_id).eq("created_by", uid).maybeSingle();
+      const { data: st } = await sb.from("startups").select("setup_from_signup, sector_pick, product_tags, product_tags_th, market_tags, market_tags_th").eq("id", a.profile_id).eq("created_by", uid).maybeSingle();
       if (!st) throw new Error("Draft not found.");
+      const { answerTagPatch } = await import("@/lib/sector-answer");
       const { error } = await sb.from("startups").update({
+        ...answerTagPatch(st, data.pick ?? null),
         sector: data.sector, sector_pick: data.pick ?? null, setup_from_signup: add(st.setup_from_signup, "sector"), updated_by: uid, updated_at: now,
       }).eq("id", a.profile_id);
       if (error) throw new Error(error.message);

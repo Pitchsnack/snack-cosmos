@@ -34,7 +34,7 @@ const Picks = z.object({ types: z.array(z.string().max(30)).max(5), kinds: z.rec
 const Pending = z.object({
   company: z.object({ name: z.string().trim().min(2).max(120), size: z.string().max(10).nullable(), website: z.string().trim().max(200).nullable(), country: z.string().max(60) }),
   reg: z.string().regex(/^\d{13}$/),
-  sector: z.object({ sector: z.string().max(120).nullable().optional(), pick: z.object({ type: z.string().max(30), kind: z.string().max(30).optional() }).nullable().optional(), picks: Picks.nullable().optional(), agnostic: z.boolean().optional() }),
+  sector: z.object({ sector: z.string().max(120).nullable().optional(), pick: z.object({ type: z.string().max(30), kind: z.string().max(30).optional(), own: z.string().trim().max(40).optional() }).nullable().optional(), picks: Picks.nullable().optional(), agnostic: z.boolean().optional() }),
   // Already converted in the browser (WebP ≤ 800px, or a cleaned SVG), as a data URL.
   logo: z.object({ data: z.string().max(3_000_000), type: z.enum(["image/webp", "image/svg+xml", "image/png", "image/jpeg"]) }).nullable(),
   lang: z.enum(["en", "th"]),

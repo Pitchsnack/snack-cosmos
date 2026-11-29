@@ -4,6 +4,7 @@ import { Input } from "@/components/ui/input";
 import { FounderStoryEditor } from "./founder-story-editor";
 import { LangTag, useTextLang } from "@/components/common/text-lang";
 import { type FounderStory, initialFounderStory, composeFounderBio, applyStoryFills, nowFromPosition } from "@/lib/founder-story";
+import { answerPhrase, normAnswer, withoutSectorTag } from "@/lib/sector-answer";
 import { useQuery } from "@tanstack/react-query";
 import { writeFounderStoryParts, type StoryAnswers } from "@/lib/founder-story.functions";
 import { useTranslation } from "@/i18n/language";
@@ -48,6 +49,8 @@ interface Props {
   contactFields?: (founder: FounderDraft, index: number) => React.ReactNode;
   /** Earlier answers the story's parts are written from (never the company name or website in the text). */
   answers?: Omit<StoryAnswers, "lang">;
+  /** The seller's Sector answer: writes "developed it into" and keeps its tags out of the other parts. */
+  sectorPick?: unknown;
 }
 
 function useWrittenParts(answers: Omit<StoryAnswers, "lang"> | undefined, lang: "en" | "th") {
@@ -270,7 +273,10 @@ export function PositionMultiSelect({
   );
 }
 
-export function FounderEditor({ value, onChange, tenantId, startupId, year = "", sales = "", salesFor, addOnOpen, requiredName, keepOne, fallbackOtherLanguage = false, contactFields, answers }: Props) {
+export function FounderEditor({ value, onChange, tenantId, startupId, year = "", sales = "", salesFor, addOnOpen, requiredName, keepOne, fallbackOtherLanguage = false, contactFields, answers: rawAnswers, sectorPick }: Props) {
+  const pickAnswer = normAnswer(sectorPick);
+  const answers = rawAnswers && pickAnswer ? { ...rawAnswers, products: withoutSectorTag(rawAnswers.products, pickAnswer, "product"), markets: withoutSectorTag(rawAnswers.markets, pickAnswer, "market") } : rawAnswers;
+  const phraseEn = answerPhrase(pickAnswer, "en"), phraseTh = answerPhrase(pickAnswer, "th");
   const {language} = useTranslation();
   const tr = (en: string, th: string) => (language === "th" ? th : en);
   const { lang: textLang, switchable } = useTextLang();
@@ -297,7 +303,9 @@ export function FounderEditor({ value, onChange, tenantId, startupId, year = "",
       if (!story && bio) return story;
       const base = initialFounderStory(bio, story, lang, year, salesFor?.(lang) ?? sales);
       if (base.mode !== "lines") return story;
-      const next = applyStoryFills(base, { ...(lang === "th" ? writtenTh : writtenEn), year, sales: salesFor?.(lang) ?? sales, now: nowFromPosition(position, lang) });
+      const written = lang === "th" ? writtenTh : writtenEn;
+      const phrase = lang === "th" ? phraseTh : phraseEn;
+      const next = applyStoryFills(base, { ...written, ...(phrase ? { grew: phrase } : {}), year, sales: salesFor?.(lang) ?? sales, now: nowFromPosition(position, lang) });
       return next === base && story ? story : next;
     };
     let changed = false;
@@ -308,7 +316,7 @@ export function FounderEditor({ value, onChange, tenantId, startupId, year = "",
       return { ...f, bio_story: en, bio_story_th: th, bio: en && en !== f.bio_story ? composeFounderBio(en) : f.bio, bio_th: th && th !== f.bio_story_th ? composeFounderBio(th) : f.bio_th };
     });
     if (changed) onChange(next);
-  }, [answers ? JSON.stringify(answers) : "", writtenEn, writtenTh, value]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [answers ? JSON.stringify(answers) : "", writtenEn, writtenTh, value, phraseEn, phraseTh]); // eslint-disable-line react-hooks/exhaustive-deps
   const add = () => {
     focusIndex.current = value.length;
     onChange([...value, {full_name:"", bio_story:null}]);
@@ -359,8 +367,8 @@ export function FounderEditor({ value, onChange, tenantId, startupId, year = "",
                 />
               </div>
               {textLang === "th"
-                ? <FounderStoryEditor lang="th" bio={fallbackOtherLanguage ? f.bio_th || f.bio : f.bio_th} story={fallbackOtherLanguage ? f.bio_story_th || f.bio_story : f.bio_story_th} year={year} sales={salesFor?.("th") ?? sales} onChange={patch => update(i, {bio_th: patch.bio, bio_story_th: patch.bio_story})} />
-                : <FounderStoryEditor lang="en" bio={fallbackOtherLanguage ? f.bio || f.bio_th : f.bio} story={fallbackOtherLanguage ? f.bio_story || f.bio_story_th : f.bio_story} year={year} sales={salesFor?.("en") ?? sales} onChange={patch => update(i, patch)} />}
+                ? <FounderStoryEditor lang="th" bio={fallbackOtherLanguage ? f.bio_th || f.bio : f.bio_th} story={fallbackOtherLanguage ? f.bio_story_th || f.bio_story : f.bio_story_th} year={year} fromSector={!!phraseEn} sales={salesFor?.("th") ?? sales} onChange={patch => update(i, {bio_th: patch.bio, bio_story_th: patch.bio_story})} />
+                : <FounderStoryEditor lang="en" bio={fallbackOtherLanguage ? f.bio || f.bio_th : f.bio} story={fallbackOtherLanguage ? f.bio_story || f.bio_story_th : f.bio_story} year={year} fromSector={!!phraseEn} sales={salesFor?.("en") ?? sales} onChange={patch => update(i, patch)} />}
               {switchable && <div className="-mt-1"><LangTag className="!ml-0" /></div>}
               {(!keepOne || value.length > 1) && <div className="flex justify-end">
                 <Button

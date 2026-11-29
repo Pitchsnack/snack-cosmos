@@ -79,7 +79,7 @@ export const AddAnswers = z.object({
   answer: z.string().max(60),
   types: z.array(z.string().max(60)).max(10),
   company: z.object({ name: z.string().trim().min(2).max(120), size: z.string().max(10).nullable(), website: z.string().trim().max(200).nullable(), country: z.string().max(60) }),
-  sector: z.object({ sector: z.string().max(120).nullable().optional(), pick: z.object({ type: z.string().max(30), kind: z.string().max(30).optional() }).nullable().optional(), picks: Picks.nullable().optional(), agnostic: z.boolean().optional() }),
+  sector: z.object({ sector: z.string().max(120).nullable().optional(), pick: z.object({ type: z.string().max(30), kind: z.string().max(30).optional(), own: z.string().trim().max(40).optional() }).nullable().optional(), picks: Picks.nullable().optional(), agnostic: z.boolean().optional() }),
   logo: z.object({ data: z.string().max(3_000_000), type: z.enum(["image/webp", "image/svg+xml", "image/png", "image/jpeg"]) }).nullable(),
 });
 export type AddAnswersInput = z.infer<typeof AddAnswers>;
@@ -122,11 +122,12 @@ export const applyAddCheck = createServerFn({ method: "POST" })
     if (data.kind === "seller") {
       if (!ans.sector.sector?.trim()) throw new Error("Pick what your business does.");
       if (!["owner", "family_owner", "agent"].includes(ans.answer)) throw new Error("Choose whose business it is.");
-      const { data: st } = await sb.from("startups").select("setup_from_signup, tenant_id").eq("id", data.profileId).maybeSingle();
+      const { data: st } = await sb.from("startups").select("setup_from_signup, tenant_id, sector_pick, product_tags, product_tags_th, market_tags, market_tags_th").eq("id", data.profileId).maybeSingle();
+      const { answerTagPatch } = await import("./sector-answer");
       const logoPath = await uploadHeldLogo(sb, ans.logo, (ext) => `${st?.tenant_id}/${data.profileId}/logo-${Date.now()}.${ext}`);
       const { error } = await sb.from("startups").update({
         startup_name: ans.company.name, website_url: web ? `https://${web}` : null, company_size: ans.company.size ? SZ_SELLER[ans.company.size] ?? null : null,
-        sector: ans.sector.sector, sector_pick: ans.sector.pick ?? null, ...(logoPath ? { logo_url: logoPath } : {}),
+        ...(st ? answerTagPatch(st, ans.sector.pick ?? null) : {}), sector: ans.sector.sector, sector_pick: ans.sector.pick ?? null, ...(logoPath ? { logo_url: logoPath } : {}),
         registered_number: reg, reg_locked_at: now, registered_name: co.nameTh ?? co.nameEn, english_name: co.nameEn ?? null, registered_date: co.regDate ?? co.regDateTh, registered_status: co.statusTh,
         business_address_th: co.addressTh, ...(addrEn ? { business_address: addrEn } : {}), ...parts, ...(sp.province ? { city: sp.province } : {}), year_founded: year,
         setup_from_signup: add(st?.setup_from_signup, "role", "name", ...(web ? ["web"] : []), ...(ans.company.size ? ["size"] : []), "sector", "reg", "year", "address", ...(logoPath ? ["logo"] : [])),

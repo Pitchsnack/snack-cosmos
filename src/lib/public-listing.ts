@@ -1,3 +1,4 @@
+import { answerHeadline, answerListingName } from "./sector-answer";
 /**
  * Listing view (Marketplace listing) — pure builders shared by the seller
  * preview and the server's buyer read model. Everything is derived from the
@@ -31,6 +32,8 @@ export interface ListingSource {
   iso_standards?: string[] | null;
   registered_verified?: boolean;
   people?: string[];
+  /** The seller's Sector answer (type + kind); listing wording is written from it when complete. */
+  sector_pick?: unknown;
 }
 
 export interface PublicListing {
@@ -282,12 +285,16 @@ export function suggestCodeNames(s: ListingSource, o?: SuggestOpts): string[] {
 }
 
 export function suggestCodeNameFor(s: ListingSource, index = 0): string {
+  const fromAnswer = answerListingName(s.sector_pick);
+  if (fromAnswer) return fromAnswer;
   const list = suggestCodeNames(s);
   return list.length ? list[index % list.length] : "Project Confidential Business";
 }
 
 /** Descriptive, anonymous headline built from the business profile. */
 export function suggestHeadline(s: ListingSource, o?: SuggestOpts) {
+  const fromAnswer = answerHeadline(s.sector_pick, s.iso_standards ?? [], o?.language === "th" ? "th" : "en");
+  if (fromAnswer) return fromAnswer;
   const a = applyGeo(activityProfile(s), o);
   if (o?.language === "th") {
     const examples = SELLER_SECTOR_EXAMPLES.find((row) => row.sector === s.sector);

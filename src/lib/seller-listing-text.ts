@@ -23,6 +23,7 @@ export type SellerListingAnswers = {
   descriptionTh?: string;
   stays?: "yes" | "no" | null;
   months?: number | null;
+  pick?: unknown;
 };
 
 export function sellerListingSource(d: SellerListingAnswers): ListingSource {
@@ -42,6 +43,7 @@ export function sellerListingSource(d: SellerListingAnswers): ListingSource {
     market_tags_th: d.marketTagsTh ?? [],
     regulatory_licenses: d.licences ?? [],
     iso_standards: d.iso ?? [],
+    sector_pick: d.pick ?? null,
   };
 }
 

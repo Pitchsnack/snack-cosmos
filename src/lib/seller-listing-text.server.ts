@@ -15,7 +15,7 @@ export type AutomaticSellerListingResult = {
   legacyAutomaticDescription: boolean;
 };
 
-const STARTUP_COLUMNS = "startup_name,registered_name,website_url,email,city,headquarters,company_type,year_founded,company_size,last_year_revenue,sector,business_model,product_tags,market_tags,product_tags_th,market_tags_th,long_description,short_description,regulatory_licenses,iso_standards";
+const STARTUP_COLUMNS = "startup_name,registered_name,website_url,email,city,headquarters,company_type,year_founded,company_size,last_year_revenue,sector,business_model,product_tags,market_tags,product_tags_th,market_tags_th,long_description,short_description,regulatory_licenses,iso_standards,sector_pick";
 const LISTING_COLUMNS = "startup_id,code_name,suggested_listing_name,headline,headline_th,description,description_th,description_story,description_story_th,owner_stays,handover_months,listing_text_translations";
 const clean = (value: unknown) => typeof value === "string" ? value.trim() : "";
 
@@ -120,7 +120,10 @@ export async function ensureAutomaticSellerListing(
     const { data: existing, error: namesError } = await sb.from("hidden_profiles").select("startup_id,code_name").not("code_name", "is", null);
     if (namesError) throw new Error(namesError.message);
     const taken = new Set((existing ?? []).filter((row: any) => row.startup_id !== startupId).map((row: any) => String(row.code_name ?? "").trim().toLowerCase()));
-    name = fallback.find((candidate) => !taken.has(candidate.toLowerCase())) ?? "";
+    // The Sector answer's kind is the name; a taken one gets the next free number.
+    const { answerListingName, nextFreeName } = await import("./sector-answer");
+    const fromAnswer = answerListingName(source.sector_pick);
+    name = fromAnswer ? nextFreeName(fromAnswer, (n) => taken.has(n.toLowerCase())) : fallback.find((candidate) => !taken.has(candidate.toLowerCase())) ?? "";
     if (name) {
       patch[nameColumn] = name;
       filled.push(nameColumn);

@@ -16,6 +16,41 @@ import { businessModelLabel } from "@/i18n/th-edit-info";
 import { sectorMissing } from "@/lib/seller-sector";
 import { SetSectorPicker } from "@/components/common/set-sector-picker";
 import { setupText } from "@/i18n/language";
+import { SellerTypeQuestion } from "@/components/common/business-type-question";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { answerComplete, answerTags, normAnswer, type TagLists } from "@/lib/sector-answer";
+import { typeOf, type SectorPick } from "@/lib/business-types";
+
+function answerSummary(pick: SectorPick | null, tr: (en: string, th: string) => string) {
+  const a = normAnswer(pick); const t = a ? typeOf(a.type) : undefined;
+  if (!a || !t) return "";
+  const tags = answerTags(a);
+  return tr(t.label, t.th) + (tags ? ` › ${tr(tags.product[0], tags.product[1])}` : "");
+}
+
+/** Edit information's Change pop-up: the seller's Sector question, saved with Save. */
+function SectorChangeDialog({ answer, sector, onClose }: {
+  answer: { pick: SectorPick | null; lists: TagLists; onSave: (pick: SectorPick | null, sector: string | null) => void }; sector: string | null; onClose: () => void;
+}) {
+  const tr = useTr();
+  const [pick, setPick] = useState<SectorPick | null>(answer.pick);
+  const [sec, setSec] = useState<string | null>(sector);
+  const a = normAnswer(pick);
+  const ok = !!sec && (a?.type === "other" || answerComplete(a));
+  return (
+    <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}>
+      <DialogContent aria-describedby={undefined} className="max-h-[calc(100vh-32px)] w-[min(760px,calc(100%-32px))] max-w-none overflow-y-auto rounded-[16px]">
+        <DialogTitle className="font-['Noto_Serif_Thai',serif] text-[22px] font-semibold">{tr("What does your business do?", "ธุรกิจของท่านทำอะไร")}</DialogTitle>
+        <SellerTypeQuestion pick={pick} sector={sec} tags={{ where: "edit", lists: answer.lists }} onChange={(p, s) => { setPick(p); setSec(s); }} />
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="outline" onClick={onClose}>{tr("Cancel", "ยกเลิก")}</Button>
+          <Button type="button" disabled={!ok} onClick={() => { answer.onSave(pick, sec); onClose(); }}>{tr("Save", "บันทึก")}</Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
 
 /** Compact financial-matching trigger; the editor itself is the same shared two-pane picker. */
 export function SectorPickerPopover({
@@ -262,6 +297,7 @@ export function SectorBusinessModelFields({
   businessModel,
   onBusinessModelChange,
   required = false,
+  answer,
 }: {
   sector: string | null;
   onSectorChange: (v: string | null) => void;
@@ -269,8 +305,11 @@ export function SectorBusinessModelFields({
   onBusinessModelChange: (v: string | null) => void;
   /** Shows the bilingual missing warning without blocking Save or Create. */
   required?: boolean;
+  /** Sellers: the Sector answer, its Change pop-up and the tags it fills. */
+  answer?: { pick: SectorPick | null; lists: TagLists; onSave: (pick: SectorPick | null, sector: string | null) => void };
 }) {
   const tr = useTr();
+  const [changing, setChanging] = useState(false);
   const boxRef = useRef<HTMLDivElement>(null);
   const [highlight, setHighlight] = useState(false);
 
@@ -302,6 +341,12 @@ export function SectorBusinessModelFields({
         <p className="text-[11.5px] text-muted-foreground">
           {tr("SET classification, used for financial benchmarking", "การจัดกลุ่มของ SET ใช้เทียบเคียงตัวเลขทางการเงิน")}
         </p>
+        {answer && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-[#D6E7FC] bg-[#F4F9FF] px-3 py-2 text-[12.5px] text-[#4B5563] dark:border-[#2B4763] dark:bg-[#16283A] dark:text-muted-foreground">
+            <span>{tr("Your answer at Sector: ", "คำตอบของท่านในขั้นตอนกลุ่มอุตสาหกรรม: ")}<b className="text-[#1E3A8A] dark:text-[#C9D5F0]">{answerSummary(answer.pick, tr) || tr("Not answered yet", "ยังไม่ได้ตอบ")}</b></span>
+            <button type="button" onClick={() => setChanging(true)} className="text-[13px] font-semibold text-[#2563EB] hover:underline">{tr("Change", "เปลี่ยน")}</button>
+          </div>
+        )}
         <SetSectorPicker
           mode="single"
           value={sector ? [sector] : []}
@@ -314,6 +359,7 @@ export function SectorBusinessModelFields({
           }}
         />
       </div>
+      {answer && changing && <SectorChangeDialog answer={answer} sector={sector} onClose={() => setChanging(false)} />}
       <div className="space-y-1.5">
         <div className="text-[13px] font-medium text-foreground">
           {tr("Business model", "รูปแบบธุรกิจ")} <span className="text-muted-foreground">{tr("(optional)", "(ไม่บังคับ)")}</span>

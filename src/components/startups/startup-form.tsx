@@ -30,6 +30,9 @@ import {
 import { CountryCombobox } from "@/components/ui/country-combobox";
 import { ComplianceFields } from "@/components/startups/compliance-fields";
 import { SectorBusinessModelFields } from "@/components/startups/sector-fields";
+import { LockedSectorChip } from "@/components/common/locked-sector-chip";
+import { applyAnswerTags, lockedFirst, lockedTag, normAnswer } from "@/lib/sector-answer";
+import type { SectorPick } from "@/lib/business-types";
 import { ISO_STANDARDS, LICENCE_CATEGORIES, isRegulatorOnly, normaliseLicenceName, sortLicences, type LicenceCategory, type RegulatoryLicence } from "@/lib/compliance";
 
 type ISOStandard = string;
@@ -410,6 +413,10 @@ export function StartupForm({
   const [isoStandards, setIsoStandards] = useState<string[]>(startup?.iso_standards ?? prefill?.isoStandards ?? []);
   // SET sector is required for completeness; Business model stays optional.
   const [sector, setSector] = useState<string | null>(startup?.sector ?? prefill?.sector ?? null);
+  // The seller's Sector answer: Edit information's Change pop-up saves it with its two tags.
+  const [sectorPick, setSectorPick] = useState<SectorPick | null>(() => normAnswer((startup as { sector_pick?: unknown } | undefined)?.sector_pick) as SectorPick | null);
+  const [pickDirty, setPickDirty] = useState(false);
+  const sellerAnswer = workspace !== "startups";
   const [businessModel, setBusinessModel] = useState<string | null>(
     startup?.business_model ?? null,
   );
@@ -688,6 +695,7 @@ export function StartupForm({
           logoPath,
           media: resolvedMedia,
           ...buildProfileBase(),
+          ...(pickDirty ? { sectorPick } : {}),
           ...(ctAdmin ? {status:status as never,visibility:visibility as never} : {}),
         },
       });
@@ -1477,6 +1485,15 @@ export function StartupForm({
         businessModel={businessModel || null}
         onBusinessModelChange={(v) => setBusinessModel(v ?? "")}
         required
+        answer={sellerAnswer ? {
+          pick: sectorPick,
+          lists: { p: productBi.en, pTh: productBi.th, m: marketBi.en, mTh: marketBi.th },
+          onSave: (p, sec) => {
+            const r = applyAnswerTags({ p: productBi.en, pTh: productBi.th, m: marketBi.en, mTh: marketBi.th }, normAnswer(sectorPick), normAnswer(p));
+            productBi.setPair({ en: r.p, th: r.pTh }); marketBi.setPair({ en: r.m, th: r.mTh });
+            setSectorPick(p); setPickDirty(true); if (sec) setSector(sec);
+          },
+        } : undefined}
       /></EditSec>
 
 
@@ -1487,7 +1504,7 @@ export function StartupForm({
           <p className="text-xs text-destructive">{tr("⚠ Missing: add at least one product tag", "⚠ ยังขาด: เพิ่มแท็กสินค้าอย่างน้อยหนึ่งแท็ก")}</p>
         )}
         <div className="flex flex-wrap gap-2">
-          {productTags.map((t) => (
+          {lockedFirst(productTags, sellerAnswer ? normAnswer(sectorPick) : null, "product").map((t) => t === lockedTag(productTags, sellerAnswer ? normAnswer(sectorPick) : null, "product") ? <LockedSectorChip key={t} tag={t} type={sectorPick?.type ?? ""} th={th} className="text-xs h-[26px]" /> : (
             <button key={t} type="button" onClick={() => setProductTags(productTags.filter((x) => x !== t))}
               className="px-3 py-1 rounded-full text-xs border bg-primary text-primary-foreground border-primary inline-flex items-center gap-1">
               {t} <X className="h-3 w-3" />
@@ -1508,7 +1525,7 @@ export function StartupForm({
         <Label>{tr(`Market Tags (${marketTags.length}/5)`, `แท็กตลาด (${marketTags.length}/5)`)}<LangTag /></Label>
         <p className="!mt-[2px] mb-2 text-[12px] text-[#6A7181] dark:text-muted-foreground">{tr("Who you sell to and where. They show under MARKETS on your public card.", "ลูกค้าของท่านคือใครและอยู่ที่ใด แท็กเหล่านี้จะแสดงในหัวข้อตลาดบนการ์ดสาธารณะของท่าน")}</p>
         <div className="flex flex-wrap gap-2">
-          {marketTags.map((t) => (
+          {lockedFirst(marketTags, sellerAnswer ? normAnswer(sectorPick) : null, "market").map((t) => t === lockedTag(marketTags, sellerAnswer ? normAnswer(sectorPick) : null, "market") ? <LockedSectorChip key={t} tag={t} type={sectorPick?.type ?? ""} th={th} className="text-xs h-[26px]" /> : (
             <button key={t} type="button" onClick={() => setMarketTags(marketTags.filter((x) => x !== t))}
               className="inline-flex items-center gap-1 rounded-full border border-[#A7F3D0] bg-[#ECFDF5] px-3 py-1 text-xs text-[#065F46]">
               {t} <X className="h-3 w-3" />
@@ -1541,6 +1558,7 @@ export function StartupForm({
       )}
       <EditSec id="founders" tone="seller" active={secOn("founders")}>
         <FounderEditor value={founders} onChange={setFounders} tenantId={tenantId} startupId={startup?.id} year={yearFounded} sales={founderRevenueLabel(lastYearRevenue, th ? "th" : "en")} salesFor={(l) => founderRevenueLabel(lastYearRevenue, l)} addOnOpen={section === "founders-add"}
+          sectorPick={sellerAnswer ? sectorPick : null}
           answers={{ short: shortBi.en || shortBi.th || "", products: productBi.en.length ? productBi.en : productBi.th, markets: marketBi.en.length ? marketBi.en : marketBi.th, province: city || "", banned: [startupName, registeredName, thaiName, englishName, websiteUrl].filter(Boolean) as string[] }} />
         <p className="mt-2 flex gap-1.5 text-[12.5px] text-muted-foreground"><Shield size={14} className="shrink-0" />{tr("PitchSnack checks the owner's name against your company's list of directors, and the year founded and the sales against your company's records.", "PitchSnack ตรวจสอบชื่อเจ้าของกับรายชื่อกรรมการของบริษัท และตรวจสอบปีที่ก่อตั้งและยอดขายกับข้อมูลของบริษัท")}</p>
       </EditSec>

@@ -24,6 +24,7 @@ import { SectionBand, SectionHeading } from "@/components/setup/section-band";
 import { founderRevenueLabel, syncFounderStoriesYear } from "@/lib/founder-story";
 import { mergeWebsiteEnrich } from "@/lib/seller-website-enrich";
 import { SellerTypeQuestion } from "@/components/common/business-type-question";
+import { applyAnswerTags, normAnswer } from "@/lib/sector-answer";
 import type { SectorPick } from "@/lib/business-types";
 import { AddressBox } from "@/components/advisor/advisor-firm-fields";
 import { DealQ, HandoverQ, PhotosQ, PriceQ, type WizardMedia } from "@/components/startups/seller-listing-questions";
@@ -320,7 +321,12 @@ export function SellerWizard({
     rev: { t: tr("What was your company's revenue last year?"), h: tr("An approximate band is enough. Exact figures stay private."),
       body: <Radio list={THB_REVENUE_BANDS.map((b) => ({ value: b, label: b }))} value={normRevBand(d.rev)} onPick={(v) => pick({ rev: v })} /> },
     sector: { t: tr("What does your business do?"), h: tr("Pick the closest match. We'll put you in the right sector for buyers."),
-      body: <SellerTypeQuestion pick={(d.pick ?? null) as SectorPick | null} sector={d.sector} onChange={(p, s) => set({ pick: p, sector: s })} /> },
+      body: <SellerTypeQuestion pick={(d.pick ?? null) as SectorPick | null} sector={d.sector}
+        tags={{ where: "setup", lists: { p: d.productTags ?? [], pTh: d.productTagsTh ?? [], m: d.marketTags ?? [], mTh: d.marketTagsTh ?? [] } }}
+        onChange={(p, s) => setD((x) => {
+          const r = applyAnswerTags({ p: x.productTags ?? [], pTh: x.productTagsTh ?? [], m: x.marketTags ?? [], mTh: x.marketTagsTh ?? [] }, normAnswer(x.pick), normAnswer(p));
+          return { ...x, pick: p, sector: s, productTags: r.p, productTagsTh: r.pTh, marketTags: r.m, marketTagsTh: r.mTh };
+        })} /> },
     lic: { t: tr("Licences and certifications"), h: tr("Select any that apply. This is optional."),
       body: (
         <div className="space-y-6">
@@ -361,6 +367,7 @@ export function SellerWizard({
       body: <PriceQ d={d} set={set} L={L} th={th} /> },
     founder: {t:L("Tell buyers about the founder","เล่าให้ผู้ซื้อรู้จักผู้ก่อตั้ง"),h:L("Buyers read this after you approve their NDA. We've written it from your answers. Click any part to change it.","ผู้ซื้อจะอ่านส่วนนี้หลังจากท่านอนุมัติ NDA เราเขียนจากคำตอบของท่านแล้ว คลิกส่วนใดก็ได้เพื่อแก้ไข"),body:<>
       <FounderEditor value={d.founders ?? []} onChange={founders => set({founders})} tenantId={media?.tenantId} startupId={media?.startupId} year={d.year} sales={founderRevenueLabel(d.rev ?? "",th ? "th":"en")} salesFor={lang => founderRevenueLabel(d.rev ?? "",lang)} requiredName keepOne fallbackOtherLanguage
+        sectorPick={d.pick}
         answers={{ short: (th ? d.shortDescriptionTh || d.shortDescription : d.shortDescription || d.shortDescriptionTh) ?? "", products: ((th ? d.productTagsTh : d.productTags)?.length ? (th ? d.productTagsTh : d.productTags) : (d.productTags?.length ? d.productTags : d.productTagsTh)) ?? [], markets: (d.marketTags?.length ? d.marketTags : d.marketTagsTh) ?? [], province: d.addr.province || d.city || "", banned: [d.name, d.registeredName, d.web].filter((value): value is string => !!value) }}
         contactFields={(f, i) => <ContactPersonFields idPrefix={`seller-founder-${i}`} contact={i === 0} value={{ name: f.full_name, position: f.position ?? "", email: f.email ?? "", phone: f.phone ?? "" }}
           positionControl={<PositionMultiSelect language={th ? "th" : "en"} value={(f.position ?? "").split(",").map((x) => x.trim()).filter(Boolean)} onChange={(next) => set({ founders: (d.founders ?? []).map((x, n) => n === i ? { ...x, position: next.join(", ") || null } : x) })} />}

@@ -280,7 +280,7 @@ export interface SellerDraft {
   size: string | null;
   sector: string | null;
   /** The short-list pick that gave the sector. */
-  pick?: { type: string; kind?: string } | null;
+  pick?: { type: string; kind?: string; own?: string } | null;
   licences: RegulatoryLicence[];
   iso: string[];
   addr: SellerAddr;

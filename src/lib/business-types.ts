@@ -62,12 +62,12 @@ export const broadSectors = (t: "manufacturing" | "construction") => Array.from(
 export const fullName = (s: string) => `${sectorGroupOf(s) ?? ""} › ${s}`;
 
 /* ------------------------------ Seller: one ------------------------------ */
-export type SectorPick = { type: TypeKey; kind?: string };
+export type SectorPick = { type: TypeKey; kind?: string; own?: string };
 
 /** The sector a seller's pick gives (null when it needs a kind, or Other). */
 export function pickSector(p: SectorPick | null): string | null {
   if (!p) return null;
-  if (hasKinds(p.type)) return kindOf(p.type, p.kind)?.sector ?? null;
+  if (hasKinds(p.type)) return p.type === "construction" && p.kind === "own" ? "Construction Services" : kindOf(p.type, p.kind)?.sector ?? null;
   return typeOf(p.type)?.sector ?? null;
 }
 

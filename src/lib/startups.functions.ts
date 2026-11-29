@@ -417,7 +417,7 @@ export const getStartup = createServerFn({ method: "GET" })
     const { data: row, error } = await supabase
       .from("startups")
       .select(`
-        id, tenant_id, startup_name, website_url, linkedin_url, city, sector, business_model,
+        id, tenant_id, startup_name, website_url, linkedin_url, city, sector, sector_pick, business_model,
         short_description, long_description, status, visibility, created_at, updated_at,
          logo_url, company_type, company_type_source, business_address, address_line1, address_line2, address_city_district, address_province_state, postal_code, registered_name, registered_number, reg_locked_at, company_size, last_year_revenue,
   year_founded, email, headquarters, region, investment_stage,
@@ -521,7 +521,7 @@ export const getStartupAuditLogs = createServerFn({ method: "GET" })
     return rows ?? [];
   });
 
-const TagArray = z.array(z.string().min(1).max(50)).max(5).default([]);
+const TagArray = z.array(z.string().min(1).max(50)).max(10).default([]);
 const FounderInput = z.object({
   id: z.string().uuid().optional(),
   full_name: z.string().min(1).max(255),
@@ -822,6 +822,8 @@ const UpdateInput = z.object({
   longDescription: z.string().max(5000).nullable().optional(),
   status: z.enum(STATUSES).optional(),
   visibility: z.enum(VISIBILITIES).optional(),
+  /** The seller's Sector answer, sent only when Edit information's Change pop-up saved one. */
+  sectorPick: z.object({ type: z.string().max(30), kind: z.string().max(30).optional(), own: z.string().trim().max(40).optional() }).nullable().optional(),
   ...ProfileFields,
 });
 
@@ -841,6 +843,7 @@ export const updateStartup = createServerFn({ method: "POST" })
     if (data.city !== undefined) patch.city = data.city;
     if (data.sector !== undefined) patch.sector = emptyToNull(data.sector);
     if (data.businessModel !== undefined) patch.business_model = emptyToNull(data.businessModel);
+    if (data.sectorPick !== undefined) patch.sector_pick = data.sectorPick;
     if (data.shortDescription !== undefined) patch.short_description = data.shortDescription;
     if (data.longDescription !== undefined) patch.long_description = data.longDescription;
     if (data.status !== undefined) patch.status = data.status;

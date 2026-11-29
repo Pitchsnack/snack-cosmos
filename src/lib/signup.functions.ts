@@ -140,7 +140,7 @@ export const saveSignupSector = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => z.object({
     sector: z.string().max(120).nullable().optional(),
-    pick: z.object({ type: z.string().max(30), kind: z.string().max(30).optional() }).nullable().optional(),
+    pick: z.object({ type: z.string().max(30), kind: z.string().max(30).optional(), own: z.string().trim().max(40).optional() }).nullable().optional(),
     picks: PICKS.nullable().optional(),
     agnostic: z.boolean().optional(),
   }).parse(d))

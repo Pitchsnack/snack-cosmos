@@ -38,7 +38,8 @@ export function StoryPart({value, hint, auto, maxLength = 120, onChange}: {value
     onInput={e => {const el = e.currentTarget; const plain = Array.from((el.textContent ?? "").replace(/[\r\n\u2028\u2029]+/g, " ")).slice(0, maxLength).join(""); if (el.textContent !== plain) el.textContent = plain; onChange(plain);}} />;
 }
 
-export function FounderStoryEditor({bio, story: saved, year, sales, onChange, lang: forced}: {
+export function FounderStoryEditor({bio, story: saved, year, sales, onChange, lang: forced, fromSector}: {
+  fromSector?: boolean;
   bio?: string | null; story?: FounderStory | null; year: string; sales: string; lang?: "en" | "th";
   onChange: (patch: {bio: string; bio_story: FounderStory}) => void;
 }) {
@@ -83,12 +84,11 @@ export function FounderStoryEditor({bio, story: saved, year, sales, onChange, la
         <summary>{tr("Where each part comes from", "แต่ละส่วนมาจากไหน")}</summary>
         <ul>{([
           [tr("Year", "ปี"), tr("Year founded", "ปีที่ก่อตั้ง")],
-          [tr("What it grew into", "พัฒนาจนเป็นอะไร"), tr("Short description", "คำอธิบายสั้น")],
+          [tr("What it grew into", "พัฒนาจนเป็นอะไร"), fromSector ? tr("Your answer at Sector", "คำตอบของท่านในขั้นตอนกลุ่มอุตสาหกรรม") : tr("Short description", "คำอธิบายสั้น")],
           [tr("What they lead today", "ปัจจุบันดูแลอะไร"), tr("The founder's Position", "ตำแหน่งของผู้ก่อตั้ง")],
           [tr("Yearly sales", "ยอดขายต่อปี"), tr("Revenue", "รายได้")],
-          [tr("What drives most sales", "ยอดขายส่วนใหญ่มาจากอะไร"), tr("First Product & Service Tags", "แท็กสินค้าและบริการแรก ๆ")],
-          [tr("Who the customers are", "ลูกค้าคือใคร"), tr("Market Tags about customers", "แท็กตลาดที่บอกกลุ่มลูกค้า")],
-          [tr("Where", "ที่ไหน"), tr("Market Tags that are places, or the province", "แท็กตลาดที่เป็นสถานที่ หรือจังหวัด")],
+          [tr("What drives most sales", "ยอดขายส่วนใหญ่มาจากอะไร"), fromSector ? tr("Product & Service tags, without the one from Sector", "แท็กสินค้าและบริการ ยกเว้นแท็กจากขั้นตอนกลุ่มอุตสาหกรรม") : tr("First Product & Service Tags", "แท็กสินค้าและบริการแรก ๆ")],
+          ...(fromSector ? [[tr("Serves … across …", "ให้บริการ…ทั่ว…"), tr("Market Tags (customers, then places), without the one from Sector", "แท็กตลาด (ลูกค้า แล้วตามด้วยสถานที่) ยกเว้นแท็กจากขั้นตอนกลุ่มอุตสาหกรรม")] as const] : [[tr("Who the customers are", "ลูกค้าคือใคร"), tr("Market Tags about customers", "แท็กตลาดที่บอกกลุ่มลูกค้า")] as const, [tr("Where", "ที่ไหน"), tr("Market Tags that are places, or the province", "แท็กตลาดที่เป็นสถานที่ หรือจังหวัด")] as const]),
           [tr("How many · How long", "กี่ราย · นานเท่าไร"), tr("You add these", "ท่านเพิ่มเอง")],
         ] as const).map(([a, b]) => <li key={a}><b>{a}</b> — {b}</li>)}</ul>
       </details>

@@ -3,6 +3,27 @@ import type { ListingSource } from "./public-listing";
 import { SELLER_SECTOR_EXAMPLES } from "./seller-sector-examples";
 import { thaiProvinceName } from "./thai-address";
 import { ISO_TH, LICENCE_TH } from "@/i18n/th-edit-info";
+import { answerPhrase, capitalFirst, normAnswer, offerParts } from "./sector-answer";
+
+/** offer/who parts; with a Sector answer its tags are skipped and places follow "in", without the based-in city. */
+function answerOfferWho(source: ListingSource, lang: DescriptionLanguage, city: string): { offer: string; who: string } {
+  const a = normAnswer(source.sector_pick);
+  const pTh = lang === "th";
+  const offer0 = pTh ? localizedTags(source.product_tags_th, source.product_tags, lang) : localizedTags(source.product_tags, source.product_tags_th, lang);
+  const who0 = pTh ? localizedTags(source.market_tags_th, source.market_tags, lang) : localizedTags(source.market_tags, source.market_tags_th, lang);
+  if (!a || !answerPhrase(a)) return { offer: offer0, who: who0 };
+  const pick = (own: string[] | null | undefined, other: string[] | null | undefined) => {
+    const o = cleanItems(own), f = cleanItems(other);
+    const matches = (v: string) => (pTh ? hasThai(v) : !hasThai(v));
+    return o.length && o.every(matches) ? o : f.length && f.every(matches) ? f : o.every(matches) ? o : [];
+  };
+  const prods = pTh ? pick(source.product_tags_th, source.product_tags) : pick(source.product_tags, source.product_tags_th);
+  const mkts = pTh ? pick(source.market_tags_th, source.market_tags) : pick(source.market_tags, source.market_tags_th);
+  const parts = offerParts(prods, mkts, a, city);
+  const customers = joinDescriptionItems(parts.customers, lang), places = joinDescriptionItems(parts.places, lang);
+  const who = customers && places ? (pTh ? `${customers}ใน${places}` : `${customers} in ${places}`) : customers || (places ? (pTh ? `ลูกค้าใน${places}` : `customers in ${places}`) : "");
+  return { offer: joinDescriptionItems(parts.products, lang), who };
+}
 
 export const DESCRIPTION_PART_KEYS = ["what", "where", "year", "offer", "who", "sales", "staff", "licences", "months"] as const;
 export type DescriptionPartKey = typeof DESCRIPTION_PART_KEYS[number];
@@ -100,6 +121,8 @@ function normalizedStaff(size: string | null | undefined): string {
 }
 
 function businessWhat(source: ListingSource, lang: DescriptionLanguage): string {
+  const phrase = answerPhrase(source.sector_pick, lang);
+  if (phrase) return lang === "th" ? phrase : capitalFirst(phrase);
   const sector = (source.sector ?? "").trim();
   if (!sector) return "";
   const size = (source.company_size ?? "").toLowerCase().replace(/\s+/g, "");
@@ -151,8 +174,7 @@ export function descriptionStoryAnswers(source: ListingSource, lang: Description
     what: businessWhat(source, lang),
     where: province && province !== "Other province" ? (lang === "th" ? thaiProvinceName(province) : province) : "",
     year: source.year_founded ? String(source.year_founded) : "",
-    offer: lang === "th" ? localizedTags(source.product_tags_th, source.product_tags, lang) : localizedTags(source.product_tags, source.product_tags_th, lang),
-    who: lang === "th" ? localizedTags(source.market_tags_th, source.market_tags, lang) : localizedTags(source.market_tags, source.market_tags_th, lang),
+    ...answerOfferWho(source, lang, province),
     sales: (source.last_year_revenue ?? "").trim().replace(/\s*[–-]\s*/g, "–"),
     staff: normalizedStaff(source.company_size),
     licences: localizedCredentials(source, lang),

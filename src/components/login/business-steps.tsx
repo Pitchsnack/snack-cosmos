@@ -352,7 +352,7 @@ export function BusinessStep({ step, role, b, lang, busy, titleRef, go, back, ne
     <p className="lg-cline su-line">{t(S.s7[role][1])}</p>
     <div className="su-sector">
       {role === "seller" ? (
-        <SellerTypeQuestion pick={b.sPick} sector={b.sSector} onChange={(p, sec) => { b.setSPick(p); b.setSSector(sec); if (sec) b.setErr7(false); }} />
+        <SellerTypeQuestion pick={b.sPick} sector={b.sSector} tags={{ where: "setup" }} onChange={(p, sec) => { b.setSPick(p); b.setSSector(sec); if (sec) b.setErr7(false); }} />
       ) : (
         <ManyTypeQuestion picks={b.picks} agnostic={b.agnostic} words={role === "buyer" ? buyerWords(Lx) : advisorWords(Lx)}
           onChange={(p, ag) => { b.setPicks(p); b.setAgnostic(ag); if (!manyError(p, ag, Lx)) b.setErr7(false); }} />
