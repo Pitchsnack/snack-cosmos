@@ -72,4 +72,3 @@
 
 
 
-- Seller Sector answers live in startups.sector_pick {type,kind,own}; sector-answer.ts owns derived tags/wording and server saves re-apply answerTagPatch, so answer tags stay first without schema changes.
