@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { CircleCheck, Pencil, Sparkles } from 'lucide-react';
 import { useServerFn } from '@tanstack/react-start';
 import { SellerWordingCount, SellerWordingInput, SellerWordingMessage } from '@/components/hidden-profile/seller-wording-field';
@@ -27,14 +27,17 @@ export function SellerListingIdentity({ d, set, th, refNo, cover, startupId }: {
   const [nameState, setNameState] = useState<'idle' | 'checking' | 'available' | 'taken'>(d.nameOk ? 'available' : 'idle');
   // Listing name and headline from the Sector answer: written while empty or still the written text; typed words stay.
   const nameBase = answerListingName(d.pick);
-  const isWrittenName = (v: string) => !!nameBase && new RegExp(`^${nameBase.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}( \\d+)?$`).test(v.trim());
+  const writtenFor = (base: string, v: string) => !!base && (v.trim() === base || (v.trim().startsWith(`${base} `) && /^\d+$/.test(v.trim().slice(base.length + 1))));
+  const isWrittenName = (v: string) => writtenFor(nameBase, v);
+  const prevBase = useRef(nameBase);
   const headWritten = answerHeadline(d.pick, d.iso ?? [], language);
   const headWrittenEn = answerHeadline(d.pick, d.iso ?? [], 'en'), headWrittenTh = answerHeadline(d.pick, d.iso ?? [], 'th');
   const [lastHead, setLastHead] = useState<{ en: string; th: string }>({ en: headWrittenEn, th: headWrittenTh });
   useEffect(() => {
     if (!nameBase) return;
     const cur = d.listingName?.trim() ?? '';
-    if (!cur || (isWrittenName(cur) && !cur.startsWith(nameBase))) set({ listingName: nameBase, nameOk: undefined });
+    if (!cur || writtenFor(prevBase.current, cur) && !writtenFor(nameBase, cur)) set({ listingName: nameBase, nameOk: undefined });
+    prevBase.current = nameBase;
   }, [nameBase]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!headWrittenEn) return;

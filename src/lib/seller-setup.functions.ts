@@ -34,7 +34,7 @@ async function admin() {
 export type SellerSetup = {
   identity: { lockedAt: string | null; name: string | null; reg: string | null; year: number | null };
   id: string; name: string; reg: string; web: string; year: string; city: string; rev: string | null; size: string | null;
-  sector: string | null; pick: { type: string; kind?: string } | null; licences: { category: string; name: string; number?: string | null }[]; iso: string[];
+  sector: string | null; pick: { type: string; kind?: string; own?: string } | null; licences: { category: string; name: string; number?: string | null }[]; iso: string[];
   role: "owner" | "family_owner" | "agent" | null; fromSignup: string[]; setupDoneAt: string | null; reached: string | null;
   addr: { street: string; unit: string; district: string; province: string; postal: string };
   tenantId: string;
@@ -261,7 +261,7 @@ export const getSellerSetup = createServerFn({ method: "GET" })
       id: s.id, name: s.startup_name ?? "", reg: s.registered_number ?? "", web: s.website_url ?? "",
       registeredName: s.registered_name ?? '',
       year: s.year_founded ? String(s.year_founded) : "", city: s.city ?? "", rev: s.last_year_revenue ?? null,
-      size: s.company_size ?? null, sector: s.sector ?? null, pick: (s.sector_pick ?? null) as { type: string; kind?: string } | null, licences: s.regulatory_licenses ?? [], iso: s.iso_standards ?? [],
+      size: s.company_size ?? null, sector: s.sector ?? null, pick: (s.sector_pick ?? null) as { type: string; kind?: string; own?: string } | null, licences: s.regulatory_licenses ?? [], iso: s.iso_standards ?? [],
       addr: { street: s.address_line1 ?? "", unit: s.address_line2 ?? "", district: s.address_city_district ?? "", province: s.address_province_state ?? s.city ?? "", postal: s.postal_code ?? "" },
       role: o?.seller_relation ?? null, fromSignup: s.setup_from_signup ?? [], setupDoneAt: s.setup_done_at ?? null, reached: normalizeSellerStep(s.setup_reached),
       tenantId: s.tenant_id,
@@ -306,7 +306,7 @@ export const saveSellerSetup = createServerFn({ method: "POST" })
     const sb = await admin();
     await assertCanSetup(sb, context.supabase, context.userId, data.id);
     const y = /^\d{4}$/.test(data.year) ? Number(data.year) : null;
-    const { data: currentTexts, error: currentTextsError } = await sb.from("startups").select("short_description,short_description_th,long_description,long_description_th,product_tags,product_tags_th,market_tags,market_tags_th").eq("id", data.id).single();
+    const { data: currentTexts, error: currentTextsError } = await sb.from("startups").select("short_description,short_description_th,long_description,long_description_th,product_tags,product_tags_th,market_tags,market_tags_th,sector_pick").eq("id", data.id).single();
     if (currentTextsError) throw new Error(currentTextsError.message);
     const patch: Record<string, unknown> = {
       ...websitePatch(data,currentTexts),
@@ -314,6 +314,13 @@ export const saveSellerSetup = createServerFn({ method: "POST" })
       city: data.city || null, headquarters: "Thailand", last_year_revenue: data.rev, company_size: data.size, sector: data.sector, sector_pick: data.pick ?? null,
       regulatory_licenses: data.licences, iso_standards: data.iso, updated_by: context.userId, updated_at: new Date().toISOString(),
     };
+    if (data.pick !== undefined) {
+      // Keep the Sector answer's two tags first; a changed answer swaps them, other tags stay.
+      const { answerTagPatch } = await import("./sector-answer");
+      const cur = currentTexts as Record<string, unknown>;
+      const list = (k: string) => (Array.isArray(patch[k]) ? patch[k] : Array.isArray(cur[k]) ? cur[k] : []) as string[];
+      Object.assign(patch, answerTagPatch({ sector_pick: cur.sector_pick, product_tags: list("product_tags"), product_tags_th: list("product_tags_th"), market_tags: list("market_tags"), market_tags_th: list("market_tags_th") }, data.pick));
+    }
     if (data.addr) { Object.assign(patch, addrPatch(data.addr)); if (data.addr.province) patch.city = data.addr.province; }
     if (data.name.trim()) patch.startup_name = data.name.trim();
     if (data.done) patch.setup_done_at = new Date().toISOString();
@@ -324,7 +331,7 @@ export const saveSellerSetup = createServerFn({ method: "POST" })
       // Existing completed businesses retain their registration guard and after-wizard flow.
       const listingCheck = withAutomaticSellerListingText({
         name: data.name, registeredName: existing?.registered_name, web: data.web, city: data.city, year: data.year, size: data.size, rev: data.rev, sector: data.sector,
-        productTags: data.productTags, marketTags: data.marketTags, productTagsTh: data.productTagsTh, marketTagsTh: data.marketTagsTh, licences: data.licences, iso: data.iso,
+        productTags: data.productTags, marketTags: data.marketTags, productTagsTh: data.productTagsTh, marketTagsTh: data.marketTagsTh, licences: data.licences, iso: data.iso, pick: data.pick,
         listingName: data.listing?.name ?? '', headline: data.listing?.headline, headlineTh: data.listing?.headlineTh, description: data.listing?.description, descriptionTh: data.listing?.descriptionTh,
         stays: data.listing?.stays, months: data.listing?.months,
       });
@@ -377,7 +384,7 @@ export const createMyBusiness = createServerFn({ method: "POST" })
     if (!(await sellerTenant(sb, context.userId))) throw new Error("Only seller accounts can add a business here.");
     const listingCheck = withAutomaticSellerListingText({
       name: data.name, web: data.web, city: data.city, year: data.year, size: data.size, rev: data.rev, sector: data.sector,
-      productTags: data.productTags, marketTags: data.marketTags, productTagsTh: data.productTagsTh, marketTagsTh: data.marketTagsTh, licences: data.licences, iso: data.iso,
+      productTags: data.productTags, marketTags: data.marketTags, productTagsTh: data.productTagsTh, marketTagsTh: data.marketTagsTh, licences: data.licences, iso: data.iso, pick: data.pick,
       listingName: data.listing?.name ?? '', headline: data.listing?.headline, headlineTh: data.listing?.headlineTh, description: data.listing?.description, descriptionTh: data.listing?.descriptionTh,
         stays: data.listing?.stays, months: data.listing?.months,
     });
@@ -387,8 +394,12 @@ export const createMyBusiness = createServerFn({ method: "POST" })
       size: data.size, regNo: data.reg || null, city: data.city || null, revenue: data.rev, sector: data.sector,
       licences: data.licences, iso: data.iso, setupDone: true,
     });
-    if (data.addr) await sb.from("startups").update({ sector_pick: data.pick ?? null, ...addrPatch(data.addr), ...(data.addr.province ? { city: data.addr.province } : {}) }).eq("id", id);
-    const {error:websiteError}=await sb.from('startups').update(websitePatch(data)).eq('id',id);
+    if (data.addr) await sb.from("startups").update({ ...addrPatch(data.addr), ...(data.addr.province ? { city: data.addr.province } : {}) }).eq("id", id);
+    // The Sector answer is saved with its two tags first in the four tag lists.
+    const { answerTagPatch } = await import("./sector-answer");
+    const web = websitePatch(data) as Record<string, unknown>;
+    const tagRow = { sector_pick: null, product_tags: (web.product_tags as string[]) ?? [], product_tags_th: (web.product_tags_th as string[]) ?? [], market_tags: (web.market_tags as string[]) ?? [], market_tags_th: (web.market_tags_th as string[]) ?? [] };
+    const {error:websiteError}=await sb.from('startups').update({ ...web, sector_pick: data.pick ?? null, ...(data.pick ? answerTagPatch(tagRow, data.pick) : {}) }).eq('id',id);
     if(websiteError) throw new Error(websiteError.message);
     if(data.founders) await saveWizardFounders(sb,id,context.userId,data.founders);
     if (data.listing || data.highlights !== undefined || data.highlightsTh !== undefined) await saveListingAnswers(context.supabase, id, context.userId, data.listing, data);
