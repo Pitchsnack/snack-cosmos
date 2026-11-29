@@ -827,14 +827,18 @@ const UpdateInput = z.object({
   ...ProfileFields,
 });
 
+export const SECTOR_CHANGE_REFUSED = "Change the sector with Change, so the Sector answer and its tags stay the same.";
 export const updateStartup = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input) => UpdateInput.parse(input))
   .handler(async ({ context, data }) => {
     const { supabase, userId } = context;
     const { data: existing } = await supabase
-      .from("startups").select("tenant_id, status, visibility, logo_url").eq("id", data.id).maybeSingle();
+      .from("startups").select("tenant_id, status, visibility, logo_url, sector").eq("id", data.id).maybeSingle();
     if (!existing) throw new Error("Not found");
+    // A seller's sector changes only with its Sector answer (Change), so the answer, sector and tags stay together.
+    const { sectorSaveRefused } = await import("./sector-answer");
+    if (sectorSaveRefused(existing.sector ?? null, data.sector, data.sectorPick)) throw new Error(SECTOR_CHANGE_REFUSED);
 
     const patch: Record<string, unknown> = { updated_by: userId };
     if (data.startupName !== undefined) patch.startup_name = data.startupName;

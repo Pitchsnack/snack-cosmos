@@ -13,6 +13,7 @@
  */
 
 export const EDIT_INFO_TH: Record<string, string> = {
+  "Change the sector with Change, so the Sector answer and its tags stay the same.": "เปลี่ยนกลุ่มอุตสาหกรรมด้วยปุ่ม “เปลี่ยน” เพื่อให้คำตอบในขั้นตอนกลุ่มอุตสาหกรรมและแท็กตรงกัน",
   "Your card in Browse investors": "การ์ดของท่านในหน้าค้นหานักลงทุน",
   "What sellers see": "สิ่งที่ผู้ขายเห็น",
   "Up to 80 words.": "ไม่เกิน 80 คำ",

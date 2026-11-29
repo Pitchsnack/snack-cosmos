@@ -6,7 +6,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { Check, ChevronDown } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { BUSINESS_MODELS } from "@/lib/sectors";
+import { BUSINESS_MODELS, sectorGroupOf } from "@/lib/sectors";
 import { cn } from "@/lib/utils";
 import { usePeerAvailability } from "@/hooks/use-peer-availability";
 import { modelAvailability, type AvailabilityBadge } from "@/lib/peer-comparables";
@@ -347,7 +347,13 @@ export function SectorBusinessModelFields({
             <button type="button" onClick={() => setChanging(true)} className="text-[13px] font-semibold text-[#2563EB] hover:underline">{tr("Change", "เปลี่ยน")}</button>
           </div>
         )}
-        <SetSectorPicker
+        {answer ? (
+          <p data-testid="seller-set-sector" className="text-[12.5px] text-muted-foreground">
+            {tr("Your sector for buyers: {group} › {sector}", "กลุ่มอุตสาหกรรมที่ผู้ซื้อเห็น: {group} › {sector}")
+              .replace("{group}", sector ? tr(sectorGroupOf(sector) ?? "—", setupText(sectorGroupOf(sector) ?? "—")) : "—")
+              .replace("{sector}", sector ? tr(sector, setupText(sector)) : "—")}
+          </p>
+        ) : <SetSectorPicker
           mode="single"
           value={sector ? [sector] : []}
           onChange={(next) => onSectorChange(next[0] ?? null)}
@@ -357,7 +363,7 @@ export function SectorBusinessModelFields({
             required,
             includeGroup: false,
           }}
-        />
+        />}
       </div>
       {answer && changing && <SectorChangeDialog answer={answer} sector={sector} onClose={() => setChanging(false)} />}
       <div className="space-y-1.5">

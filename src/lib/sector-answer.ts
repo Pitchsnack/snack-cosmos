@@ -4,6 +4,7 @@
  * Browser-safe and pure; stored shape: { type, kind?, own? } with kind "own" for the last tile.
  */
 import { BIZ_TYPES, typeOf, type TypeKey } from "@/lib/business-types";
+import { COUNTRIES } from "@/lib/places-data";
 import { KIND_DATA, type KindData } from "@/lib/sector-kinds-data";
 import { THAI_PROVINCES_77 } from "@/lib/investor-bands";
 import { thaiProvinceName } from "@/lib/thai-address";
@@ -227,8 +228,12 @@ export function answerHeadline(x: unknown, iso: string[] = [], lang: "en" | "th"
 
 /** Market tags that are places: countries/regions the app offers, and the 77 provinces. */
 const PLACE_WORDS = ["thailand", "asean", "worldwide", "global", "international", "southeast asia", "asia", "asia pacific", "apac", "europe", "china", "japan", "usa", "united states", "middle east", "ประเทศไทย", "ไทย", "อาเซียน", "ทั่วโลก", "ต่างประเทศ", "เอเชีย", "เอเชียตะวันออกเฉียงใต้", "กรุงเทพฯ"];
-const PLACES = new Set([...PLACE_WORDS, ...THAI_PROVINCES_77.map((p) => p.toLowerCase()), ...THAI_PROVINCES_77.map((p) => thaiProvinceName(p).toLowerCase())]);
+/** Short forms and wider regions, with their Thai names. */
+const EXTRA_PLACES = ["uk", "us", "uae", "africa", "north america", "south america", "latin america", "oceania", "east asia", "south asia", "แอฟริกา", "อเมริกาเหนือ", "อเมริกาใต้", "ละตินอเมริกา", "โอเชียเนีย", "เอเชียตะวันออก", "เอเชียใต้"];
+const PLACES = new Set([...PLACE_WORDS, ...EXTRA_PLACES, ...COUNTRIES.flatMap(([, en, th]) => [en.toLowerCase(), th.toLowerCase()]), ...THAI_PROVINCES_77.map((p) => p.toLowerCase()), ...THAI_PROVINCES_77.map((p) => thaiProvinceName(p).toLowerCase())]);
 export const isPlace = (tag: string) => PLACES.has(norm(tag));
+/** Market tags split into customers ("who") and places ("where") with the one places list. */
+export const splitMarkets = (markets: string[]) => ({ who: markets.filter((x) => !isPlace(x)), where: markets.filter(isPlace) });
 
 /** Description "Offers [products] to [customers] in [places]." parts, without Sector tags or the based-in city. */
 export function offerParts(products: string[], markets: string[], a: SectorAnswer | null, city: string) {
@@ -244,4 +249,10 @@ type TagRow = { sector_pick?: unknown; product_tags?: string[] | null; product_t
 export function answerTagPatch(row: TagRow, next: unknown) {
   const r = applyAnswerTags({ p: row.product_tags ?? [], pTh: row.product_tags_th ?? [], m: row.market_tags ?? [], mTh: row.market_tags_th ?? [] }, normAnswer(row.sector_pick), normAnswer(next));
   return { product_tags: r.p, product_tags_th: r.pTh, market_tags: r.m, market_tags_th: r.mTh };
+}
+
+/** Server rule: a seller's sector is saved only together with its Sector answer. */
+export function sectorSaveRefused(current: string | null, sector: string | null | undefined, pick: unknown): boolean {
+  if (sector === undefined || pick !== undefined) return false;
+  return ((sector ?? "").trim() || null) !== ((current ?? "").trim() || null);
 }
