@@ -4,7 +4,7 @@ import { companyNameHelp } from "@/lib/company-name";
 import { CompanyNameFields } from "@/components/common/company-name-fields";
 import { FromDbdTag, IdentityLockNote, LockableInput } from "@/components/common/identity-lock";
 import { isIdentityLocked } from "@/lib/identity-lock";
-import { FieldRow, AutoFillTabButton, ListingEditorTitle } from "@/components/common/listing-editor-fields";
+import { FieldRow, ListingEditorTitle } from "@/components/common/listing-editor-fields";
 import { BuyerDescriptionEditor } from "./buyer-description-editor";
 import { LangTag, missingLangHint, useTextLang } from "@/components/common/text-lang";
 import { buyerAboutError, descriptionWords, suggestBuyerDescription, descriptionChanged } from "@/lib/buyer-description";
@@ -695,7 +695,7 @@ function Form({ data, setup, section, add, directory, initialView, onCreated, di
 
 </div>}
           {(tab === "description" || tab === "mandate") && <div className="buyer-description-mandate">
-          <ListingEditorTitle title={tr("Your card in Browse investors")}><AutoFillTabButton onClick={fillTab} disabled={busy} /></ListingEditorTitle>
+          <ListingEditorTitle title={tr("Your card in Browse investors")} />
           <BuyerDescriptionEditor lang={tl} source={setup ? <Tag s={src.description} /> : undefined} suggest={suggest} value={bv("description")} onChange={bset("description")} forced={!!errs.description || !!errs.description_th} want={bv("suggested_headline")} onWant={bset("suggested_headline")} wantRequired wantMissing={wantMissing} tour={tourOpen ? { open: true, close: closeTour } : undefined} i={{refNo:data.buyer.ref_no || "",codeName:typeOf,name:null,type:typeOf,city:null,country:f.country,description:bv("description"),sectors:industries,stages,dealTypes:deals,geography:focus.join(" · "),verified:false,proofOfFunds:false,ticketLabel:null,aumLabel:null,revLabel:null,ticketBand:f.ticket_band,aumBand:f.aum_band,revBand:f.rev_band,relation:rel,actsFor:agent ? actsFor : []}} >          <section data-edit-sec="investment-mandate" className="buyer-investment-mandate space-y-4"><TabHead title={tr("Investment Mandate")} />        {/* Fund & ticket — US$ bands */}
         {directory && <CompactFields><div className="space-y-1.5"><Label>{setupText("AUM")}</Label><Input value={f.aum} onChange={set("aum")} /></div><div className="space-y-1.5"><Label>{setupText("Min Ticket Size")}</Label><Input value={f.min_ticket_size} onChange={set("min_ticket_size")} /></div><div className="space-y-1.5"><Label>{setupText("Max Ticket Size")}</Label><Input value={f.max_ticket_size} onChange={set("max_ticket_size")} /></div></CompactFields>}
 <CompactFields two className="buyer-mandate-money">        {showsFund && (
