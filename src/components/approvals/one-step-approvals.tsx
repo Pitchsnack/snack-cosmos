@@ -80,11 +80,11 @@ type Texts = Record<string, { en: string; th: string }>;
 type Saved = { name: string; headline: string; headlineTh: string; texts: Texts };
 const PUBLISHED = "published_headline";
 
-function savedOf(item: OneStepItem): Saved {
+export function savedOf(item: OneStepItem): Saved {
   const texts: Texts = {};
   for (const r of item.translation) if (r.key !== PUBLISHED) texts[r.key] = { en: r.en, th: r.th };
   return {
-    name: item.kind === "advisor" ? item.name : item.draft?.name ?? item.suggestedName ?? "",
+    name: item.kind === "advisor" ? item.name : item.draft?.name ?? item.suggestedName ?? item.publishedName ?? "",
     headline: item.kind === "advisor" ? "" : item.draft?.headline ?? item.suggestedHeadline ?? "",
     headlineTh: item.kind === "advisor" ? "" : item.draft?.headlineTh ?? item.publishedHeadlineTh ?? item.suggestedHeadlineTh ?? "",
     texts,
@@ -125,7 +125,7 @@ function ReviewPanel({ item, onDone, guard }: { item: OneStepItem; onDone: () =>
     setSaved(next);
     setTexts(cur => { const merged: Texts = { ...next.texts }; for (const k of Object.keys(cur)) if (old.translation.find(r => r.key === k && (r.en !== cur[k].en || r.th !== cur[k].th))) merged[k] = cur[k]; return merged; });
     if (!item.draft) {
-      setName(n => item.kind === "advisor" ? item.name : n === (old.suggestedName ?? "") ? item.suggestedName ?? "" : n);
+      setName(n => item.kind === "advisor" ? item.name : n === (old.suggestedName ?? old.publishedName ?? "") ? item.suggestedName ?? item.publishedName ?? "" : n);
       setHeadline(h => h === (old.suggestedHeadline ?? "") ? item.suggestedHeadline ?? "" : h);
       setHeadlineTh(h => h === (old.publishedHeadlineTh ?? old.suggestedHeadlineTh ?? "") ? item.publishedHeadlineTh ?? item.suggestedHeadlineTh ?? "" : h);
     }

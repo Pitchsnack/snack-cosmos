@@ -1,3 +1,7 @@
+# Approvals Published-as fallback (Nov 30)
+- [x] Fall back to the listing's own published name when a Control-written code_name has no seller suggestion, so the Published as box opens filled in; the seller-suggested column still reads Not given.
+- [x] Five fallback tests plus the existing one-step review and queue-column regressions pass; preview build OK. No data or record changes and no sign-in.
+
 # Approvals obsolete-field fix (Nov 30)
 - [x] Remove the nonexistent named_customers read; preserve records and all unrelated queries.
 - [x] Remove the approved registered_name_th and team_size reads; retain registered_name and buyer people as the existing name/Team sources, without changing data.
