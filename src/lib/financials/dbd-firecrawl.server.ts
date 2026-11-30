@@ -145,13 +145,13 @@ async function scrape(url: string, actions: Action[], waitFor = 8000): Promise<s
   return body?.data?.rawHtml ?? body?.rawHtml ?? null;
 }
 
-/** Opens the company page, then the requested financial section, and returns its HTML. */
-function financialActions(section: 1 | 2 | 3): Action[] {
+/** Opens the latest submitted fiscal year, then the requested financial section. */
+export function financialActions(section: 1 | 2 | 3): Action[] {
   return [
     { type: "wait", milliseconds: 6000 },
-    { type: "click", selector: "#menu2" },
-    { type: "wait", milliseconds: 1500 },
-    { type: "click", selector: ".nav-tabs.main .dropdown-menu li:nth-child(2) a" },
+    // DBD's #menu2 dropdown no longer opens. Its submitted-year pill loads the
+    // statement workspace directly, including the financial section controls.
+    { type: "click", selector: ".tab1fiscal" },
     { type: "wait", milliseconds: 9000 },
     ...(section === 1
       ? []
