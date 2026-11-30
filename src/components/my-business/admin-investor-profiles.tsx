@@ -75,7 +75,17 @@ export function AddInvestorProfileButton({ onClick, busy }: { onClick: () => voi
   );
 }
 
-function directoryCardData(d: Data, id: string): { p: BuyerProfile; org: BuyerOrg } {
+function ticketValue(value: string | null | undefined): number | null {
+  if (!value) return null;
+  const match = value.replace(/,/g, "").match(/([\d.]+)\s*([kmb])?/i);
+  if (!match) return null;
+  const suffix = (match[2] ?? "").toLowerCase();
+  const multiplier = suffix === "k" ? 1e3 : suffix === "m" ? 1e6 : suffix === "b" ? 1e9 : 1;
+  const amount = Number(match[1]) * multiplier;
+  return Number.isFinite(amount) ? amount : null;
+}
+
+export function directoryCardData(d: Data, id: string): { p: BuyerProfile; org: BuyerOrg } {
   const iv = d.investor;
   const status = d.buyer.status === "live" || d.buyer.status === "paused" ? d.buyer.status : "draft";
   return {
@@ -98,8 +108,8 @@ function directoryCardData(d: Data, id: string): { p: BuyerProfile; org: BuyerOr
       private_description: iv.short_description,
       aum_exact: iv.aum,
       ticket_exact: [iv.min_ticket_size, iv.max_ticket_size].filter(Boolean).join(" – ") || null,
-      ticket_min: null,
-      ticket_max: null,
+      ticket_min: ticketValue(iv.min_ticket_size),
+      ticket_max: ticketValue(iv.max_ticket_size),
       aum_value: null,
       track_record: null,
       decision_process: null,
