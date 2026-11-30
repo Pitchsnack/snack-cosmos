@@ -267,7 +267,7 @@ function Form({ data, setup, section, add, directory, initialView, onCreated, di
   useOpenAtSection(nameFocus ? "company-name" : undefined);
   const [view, setView] = useState<"public" | "private">(initialView ?? (section && ["description","mandate"].includes(tabFor(section)) ? "public" : "private"));
   const sec = section === "fund" && !showsFund ? "classification" : section;
-  useOpenAtSection(setup ? undefined : sec, true, sec === "people" && add ? { focusSelector: "div[data-row]:last-of-type input" } : sec === "industries" ? { focusSelector: "button[role=checkbox]" } : undefined);
+  useOpenAtSection(setup || sec === "portfolio" ? undefined : sec, true, sec === "people" && add ? { focusSelector: "div[data-row]:last-of-type input" } : sec === "industries" ? { focusSelector: "button[role=checkbox]" } : undefined);
   const [industries, setIndustries] = useState(inv.preferred_industries);
   const [customIndustry, setCustomIndustry] = useState("");
   const [linkedPortfolio, setLinkedPortfolio] = useState<RelationshipRow[]>(()=>(directoryRecord?.linked_startups ?? []).map(x=>({id:x.id,refId:x.id,name:x.startup_name,subtitle:null,industry:null,relationshipType:"investment",status:"linked"})));
@@ -684,7 +684,7 @@ function Form({ data, setup, section, add, directory, initialView, onCreated, di
 
         {directory && <><CompactFields two><div className="space-y-1.5"><Label>{setupText("Min. target revenue (US$M)")}</Label><Input type="number" min={0} value={revenueMin} onChange={e=>setRevenueMin(e.target.value)} /></div><div className="space-y-1.5"><Label>{setupText("Max. target revenue (US$M)")}</Label><Input type="number" min={0} value={revenueMax} onChange={e=>setRevenueMax(e.target.value)} /></div></CompactFields><RelationshipLinksEditor mode="startups" title={setupText("Portfolio Startups")} rows={linkedPortfolio} onChange={r=>{setLinkedPortfolio(r);setLinkedDirty(true);}} /><RelationshipLinksEditor mode="investors" title={setupText("Portfolio Investors")} rows={portfolioInvestors} onChange={r=>{setPortfolioInvestors(r);setPortfolioInvestorsDirty(true);}} /></>}
         {/* Portfolio Startups */}
-        <S cur={setup ? undefined : sec} id="portfolio" className="space-y-1.5">
+        <S id="portfolio" className="space-y-1.5">
           <Label>{setupText("Portfolio Startups")}</Label>
           {inv.portfolio.filter((n) => !inv.portfolio_extra.includes(n)).length > 0 && (
             <p className="text-xs text-muted-foreground">{setupText("Linked in Investors Directory:")} {inv.portfolio.filter((n) => !inv.portfolio_extra.includes(n)).join(", ")}

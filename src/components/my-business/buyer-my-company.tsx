@@ -93,7 +93,6 @@ const HELP: Record<BuyerItemKey, { cta: string; link: string; help: string; sect
   headline: { cta: "Write what you want to buy", link: "Write →", help: "One line telling sellers what you want to buy.", section: "public", view: "public" },
   people: { cta: "Add decision makers", link: "Add →", help: "Shared with sellers only after they approve your NDA.", section: "people", view: "private" },
   company: { cta: "Complete company details", link: "Add →", help: "Legal name, website and address for the private view.", section: "company", view: "private" },
-  portfolio: { cta: "Add portfolio", link: "Add →", help: "Optional list of current holdings.", section: "portfolio", view: "private" },
 };
 
 export function BuyerPill({ p, org, onItem, setup }: { p: BuyerProfile; org: BuyerOrg; onItem: (k: BuyerItemKey) => void; setup?: { label: string; onClick: () => void } | null }) {

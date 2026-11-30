@@ -18,20 +18,21 @@ function profile(min: string | null, max: string | null, portfolio: string[] = [
 }
 
 describe("Control buyer saved ticket-size completeness", () => {
-  it("counts the saved $5M–$10M Mandate and reaches 90% without optional portfolio", () => {
+  it("counts the saved $5M–$10M Mandate and reaches 100% without any portfolio", () => {
     const { p, org } = directoryCardData(profile("5000000", "10000000"), "test-investor");
     expect(p.ticket_min).toBe(5_000_000);
     expect(p.ticket_max).toBe(10_000_000);
     const result = buyerCompleteness(p, org);
-    expect(result.pct).toBe(90);
+    expect(result.pct).toBe(100);
     expect(result.missingRequired).toBe(0);
   });
 
-  it("reaches 100% when the optional portfolio is also filled", () => {
+  it("portfolio is not in the % list and adds nothing", () => {
     const { p, org } = directoryCardData(profile("5M", "10M", ["Test holding"]), "test-investor");
-    expect(p.ticket_min).toBe(5_000_000);
-    expect(p.ticket_max).toBe(10_000_000);
-    expect(buyerCompleteness(p, org).pct).toBe(100);
+    const result = buyerCompleteness(p, org);
+    expect(result.pct).toBe(100);
+    expect(result.items.map((i) => i.key)).toEqual(["mandate", "headline", "people", "company"]);
+    expect(result.items.map((i) => i.weight)).toEqual([45, 30, 15, 10]);
   });
 
   it("does not count an absent or invalid ticket size as a completed Mandate", () => {
@@ -46,6 +47,6 @@ describe("Control buyer saved ticket-size completeness", () => {
     const { p, org } = directoryCardData(profile("5,000,000", null), "test-investor");
     expect(p.ticket_min).toBe(5_000_000);
     expect(p.ticket_max).toBeNull();
-    expect(buyerCompleteness(p, org).pct).toBe(90);
+    expect(buyerCompleteness(p, org).pct).toBe(100);
   });
 });

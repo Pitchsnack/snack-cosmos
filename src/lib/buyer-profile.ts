@@ -69,14 +69,13 @@ export function typeTone(type: string | null): BuyerTone {
   return { bg: "bg-slate-100 dark:bg-slate-800/60", fg: "text-slate-700 dark:text-slate-300" };
 }
 
-export type BuyerItemKey = "mandate" | "headline" | "people" | "company" | "portfolio";
+export type BuyerItemKey = "mandate" | "headline" | "people" | "company";
 export function buyerCompleteness(p: BuyerProfile | null, org: BuyerOrg | null) {
   const items: { key: BuyerItemKey; label: string; weight: number; required: boolean; done: boolean }[] = [
-    { key: "mandate", label: "Mandate", weight: 35, required: true, done: !!p && (p.ticket_min != null || p.ticket_max != null) && p.sectors.length > 0 && p.stages.length > 0 && p.deal_types.length > 0 },
+    { key: "mandate", label: "Mandate", weight: 45, required: true, done: !!p && (p.ticket_min != null || p.ticket_max != null) && p.sectors.length > 0 && p.stages.length > 0 && p.deal_types.length > 0 },
     { key: "headline", label: "Wants to buy", weight: 30, required: false, done: !!(p?.suggested_headline?.trim() || p?.suggested_headline_th?.trim()) },
     { key: "people", label: "Decision makers", weight: 15, required: false, done: (p?.people.length ?? 0) > 0 },
     { key: "company", label: "Company details", weight: 10, required: false, done: !!org?.name && !!p?.address && !!org?.website },
-    { key: "portfolio", label: "Portfolio", weight: 10, required: false, done: (p?.portfolio.length ?? 0) > 0 },
   ];
   const pct = items.reduce((a, i) => a + (i.done ? i.weight : 0), 0);
   return { items, pct, missingRequired: items.filter((i) => i.required && !i.done).length };

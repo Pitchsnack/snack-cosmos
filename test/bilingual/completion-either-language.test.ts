@@ -17,11 +17,11 @@ describe("either-language profile completion", () => {
     const result = buyerCompleteness(p, null);
     const item = result.items.find((entry) => entry.key === "headline");
     expect(item).toMatchObject({ label: "Wants to buy", weight: 30, done: true });
-    expect(result.pct).toBe(65);
+    expect(result.pct).toBe(75);
   });
   it("buyer does not award the 30% when both Wants to buy columns are empty", () => {
     const p = { suggested_headline: "", suggested_headline_th: "", ticket_min: 1, ticket_max: 2, sectors: ["Logistics"], stages: ["Seed"], deal_types: ["Buyout"], people: [], portfolio: [] } as unknown as BuyerProfile;
-    expect(buyerCompleteness(p, null).pct).toBe(35);
+    expect(buyerCompleteness(p, null).pct).toBe(45);
   });
   it("advisor counts a Thai-only description", () => {
     const firm = { description: "", descriptionTh: "คำอธิบาย", services: [], fees: {}, team: [], credentials: [] } as unknown as AdvisorFirm;
