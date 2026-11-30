@@ -740,6 +740,7 @@ export const TH: Record<string, string> = { ...TH_ADVISORS, ...TH_WIZARDS, ...TH
   "When the advisor last logged in to PitchSnack": "ครั้งล่าสุดที่ที่ปรึกษาเข้าสู่ระบบ PitchSnack",
   "Investment focus": "แนวทางการลงทุน",
   "Ticket size (฿)": "ขนาดเงินลงทุน (฿)",
+  "Investment geography": "พื้นที่การลงทุน",
   "Group revenue (฿)": "รายได้กลุ่มบริษัท (฿)",
   "AUM (฿)": "สินทรัพย์ที่บริหาร (฿)",
   "Min. target revenue (฿)": "รายได้ขั้นต่ำของกิจการเป้าหมาย (฿)",

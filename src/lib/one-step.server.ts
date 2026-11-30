@@ -348,7 +348,7 @@ export async function buyerReview(sb: any, p: any, inv: any, user: any, checked:
       ["AUM", bandText(inv?.aum_band) ?? "Not set"],
       ["Min. target revenue", bandText(inv?.revenue_min_band) ?? "Not set"],
       ["Investment Focus", focus ?? "Not set"],
-      ["Geography", p.geography ?? "Not set"],
+      ["Investment geography", p.geography ?? "Not set"],
       ["Industries", (inv?.preferred_industries ?? p.sectors ?? []).join(" · ") || "Not set"],
       ["Public description", p.description ?? "Not added"],
     ],

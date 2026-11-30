@@ -506,7 +506,7 @@ export function PublicPanel({ p, org, d, investorId, pill, onEdit, onOpenEdit }:
       ["Reference", [p.ref_no, org.type, invRow?.country ?? p.country].filter(Boolean).join(" · ")],
       ["Ticket size", bandText(invRow?.ticket_band) ?? ""], ["AUM", bandText(invRow?.aum_band) ?? ""],
       ["Min. target revenue", bandText(invRow?.revenue_min_band) ?? ""],
-      ["Investment Focus", (invRow?.investment_focus ?? []).join(" · ")], ["Geography", p.geography ?? ""],
+      ["Investment Focus", (invRow?.investment_focus ?? []).join(" · ")], ["Investment geography", p.geography ?? ""],
       ["Industries", (invRow?.preferred_industries ?? p.sectors ?? []).join(" · ")], ["Public description", p.description ?? ""],
     ], identityWords: [], identityApplies: false,
     exclusiveRows: [
@@ -648,7 +648,7 @@ function PrivatePanel({ p, org, pill, onEdit }: { p: BuyerProfile; org: BuyerOrg
       </Sec>
       <Sec title={setupText("Mandate")} onEdit={() => onEdit("mandate")}>
         <R label={setupText("Sectors")} value={p.sectors.map((x) => tr(x)).join(", ")} /><R label={setupText("Stages")} value={p.stages.map((x) => tr(x)).join(", ")} /><R label={setupText("Deal types")} value={p.deal_types.map((x) => tr(x)).join(", ")} />
-        <MandateBands /><R label={setupText("Geography")} value={p.geography ? p.geography.split(/\s*[,·]\s*/).filter(Boolean).map((x) => tr(x)).join(" · ") : p.geography} />
+        <MandateBands /><R label={setupText("Investment geography")} value={p.geography ? p.geography.split(/\s*[,·]\s*/).filter(Boolean).map((x) => tr(x)).join(" · ") : p.geography} />
       </Sec>
       <Sec title={setupText("Portfolio")} action={setupText("Add")} onEdit={() => onEdit("portfolio")}>
         <R label={setupText("Current holdings")} value={p.portfolio.length ? p.portfolio.map((h) => h.note ? `${h.name} (${h.note})` : h.name).join(", ") : null} />

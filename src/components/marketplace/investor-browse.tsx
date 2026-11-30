@@ -145,7 +145,7 @@ export function InvestorDetail({ i, saved, onSave, ndaApproved, pill, actions, m
     ...(indiv ? [] : [[corp ? "Group revenue" : "Assets under management", money(i.aumBand)] as [string, React.ReactNode]]),
     ...(i.stages.length ? [["Preferred stages", i.stages.join(", ")] as [string, React.ReactNode]] : []),
     ["Deal types", i.dealTypes.join(", ") || "Not stated"],
-    ["Geography", i.geography || "Not stated"],
+    ["Investment geography", i.geography || "Not stated"],
   ];
   return (
     <>

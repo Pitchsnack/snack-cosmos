@@ -145,7 +145,7 @@ export function profileItems(rows: any[], names: Record<string, string>): Item[]
           ["Sectors", v(inv.preferred_industries), "Same"],
           ["Stages", v(inv.preferred_stages), "Same"],
           ["Deal types", v(r.deal_types), "Same"],
-          ["Geography", v(inv.investment_focus), "Same"],
+          ["Investment geography", v(inv.investment_focus), "Same"],
         ]],
         ["Fund", [["AUM", v(bandText(inv.aum_band)), "Same"]]],
       ],

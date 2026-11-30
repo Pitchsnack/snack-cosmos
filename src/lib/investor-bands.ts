@@ -134,3 +134,14 @@ export const THAI_PROVINCES_77 = [
   "Satun", "Sing Buri", "Sisaket", "Songkhla", "Sukhothai", "Suphan Buri", "Surat Thani", "Surin", "Tak", "Trang", "Trat",
   "Ubon Ratchathani", "Udon Thani", "Uthai Thani", "Uttaradit", "Yala", "Yasothon",
 ];
+
+/** Card figures: the baht part of a band only ("Below THB 150M" / "ต่ำกว่า 150 ล้านบาท"). The saved band is unchanged. */
+const BAHT_CARD: Record<string, [string, string]> = {
+  tkt_below_5: ["Below THB 150M", "ต่ำกว่า 150 ล้านบาท"], tkt_5_10: ["THB 150M – 300M", "150–300 ล้านบาท"], tkt_10_25: ["THB 300M – 800M", "300–800 ล้านบาท"], tkt_25_50: ["THB 800M – 1.5B", "800–1,500 ล้านบาท"], tkt_50_plus: ["THB 1.5B and above", "1,500 ล้านบาทขึ้นไป"],
+  rev_below_3: ["Below THB 100M", "ต่ำกว่า 100 ล้านบาท"], rev_3_8: ["THB 100M – 250M", "100–250 ล้านบาท"], rev_8_15: ["THB 250M – 500M", "250–500 ล้านบาท"], rev_15_30: ["THB 500M – 1B", "500–1,000 ล้านบาท"], rev_30_plus: ["THB 1B and above", "1,000 ล้านบาทขึ้นไป"],
+  aum_below_50: ["Below THB 1.5B", "ต่ำกว่า 1,500 ล้านบาท"], aum_50_100: ["THB 1.5B – 3B", "1,500–3,000 ล้านบาท"], aum_100_250: ["THB 3B – 8B", "3,000–8,000 ล้านบาท"], aum_250_500: ["THB 8B – 15B", "8,000–15,000 ล้านบาท"], aum_500_plus: ["THB 15B and above", "15,000 ล้านบาทขึ้นไป"],
+};
+export const bahtCardText = (key: string | null | undefined, lang: string): string | null => {
+  const v = key ? BAHT_CARD[key] : undefined;
+  return v ? (lang === "th" ? v[1] : v[0]) : null;
+};

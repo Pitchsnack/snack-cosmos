@@ -748,7 +748,7 @@ function Form({ data, setup, section, add, directory, initialView, onCreated, di
 
         {/* Geography */}
         <S cur={setup ? undefined : sec} id="geography" className="buyer-mandate-divider space-y-1.5">
-          <div className="listing-editor-label-row"><Label>{tr("Geography")}<Tag s={src.geography} /></Label></div>
+          <div className="listing-editor-label-row"><Label>{tr("Investment geography")}<Tag s={src.geography} /></Label></div>
           <div className="flex flex-wrap gap-2">
             {allGeo.map((g) => <Pill key={g} active={focus.includes(g)} onClick={() => setFocus(toggle(focus, g, 10))}>{tr(g)}</Pill>)}
           </div>

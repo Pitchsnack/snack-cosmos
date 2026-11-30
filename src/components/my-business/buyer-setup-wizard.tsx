@@ -691,7 +691,7 @@ export function BuyerSetupWizard({ data, startAt }: { data: Data; startAt?: stri
             onChange={(v) => set({ deals: v }, { deal_types: v })} /><Err m={forced.deals && errors.deals} /></div>
           {stagesShown && <div><Checks title={tr("Preferred stages")} note="pick at least one" req items={Array.from(new Set([...STAGE_OPTIONS, ...a.stages]))} value={a.stages}
             onChange={(v) => set({ stages: v }, { preferred_stages: v })} /><Err m={forced.deals && errors.stages} /></div>}
-          <Checks title={tr("Geography")} note="optional" items={Array.from(new Set([...GEOGRAPHY, ...a.geo]))} value={a.geo} onChange={(v) => set({ geo: v }, { geography: v })} />
+          <Checks title={tr("Investment geography")} note="optional" items={Array.from(new Set([...GEOGRAPHY, ...a.geo]))} value={a.geo} onChange={(v) => set({ geo: v }, { geography: v })} />
         </div>
       ) },
     sectors: { req: true, t: tr("Which industries do you invest in?"), h: L("Pick up to 5 types of business, or Sector agnostic if you look at every industry.", "เลือกประเภทธุรกิจได้สูงสุด 5 ประเภท หรือไม่จำกัดกลุ่มอุตสาหกรรมหากท่านพิจารณาทุกอุตสาหกรรม"),
@@ -891,7 +891,7 @@ function Review({ fs, a, med, steps, errors, individual, thai, stagesShown, corp
       [tr("Min. target revenue"), bandText(a.rev), "rev", "opt", null],
       [tr("Deal types"), a.deals.join(", "), "deals", "req", errors.deals],
       ...(stagesShown ? [[tr("Preferred stages"), a.stages.join(", "), "deals", "req", errors.stages] as Row] : []),
-      [tr("Geography"), a.geo.join(", "), "deals", "opt", null],
+      [tr("Investment geography"), a.geo.join(", "), "deals", "opt", null],
       ...(shown.has("photos") ? [[tr("Logo and photos"), med.logo && med.photos > 0 ? (med.photos === 1 ? tr("Logo and 1 photo") : tr("Logo and {n} photos").replace("{n}", String(med.photos))) : "", "photos", "req", errors.photos, "🔒 After NDA"] as Row] : []),
     ]],
     [L("Your listing", "ประกาศของท่าน"), [

@@ -133,7 +133,7 @@ export function KeyFigures({ i, empty, oneRow, onPart }: { i: CardInvestor; empt
       </div>
       {(
         <div className="flex flex-wrap items-baseline gap-x-2.5 border-t border-[#EEF0F3] bg-[#FAFBFC] px-[11px] pb-[10px] pt-[9px] dark:border-border dark:bg-muted/40">
-          <dt className="text-[11.5px] text-[#6B7280] dark:text-muted-foreground">{setupText("Geography")}</dt>
+          <dt className="text-[11.5px] text-[#6B7280] dark:text-muted-foreground">{setupText("Investment geography")}</dt>
           <dd className={cn("text-[12.5px]", places.length ? "font-semibold text-[#434A5C] dark:text-foreground" : "font-medium text-[#9CA3AF]")}>{places.length ? places.map((pl) => tr(shortPlace(pl))).join(" · ") : empty}</dd>
           <PartEdit k="geography" onPart={onPart} />
         </div>
