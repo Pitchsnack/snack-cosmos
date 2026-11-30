@@ -5,14 +5,23 @@ export function buyerListingName(type: string | null | undefined, ref: string | 
   return existing?.trim() || [typeName(type), ref?.trim()].filter(Boolean).join(" · ");
 }
 
-export function buyerRegistrationMissing(inv: { setup_done_at?: string | null; investor_name?: string | null; ticket_band?: string | null; investor_type?: string | null; preferred_stages?: string[] | null; preferred_industries?: string[] | null } | null, profile: { deal_types?: string[] | null; suggested_headline?: string | null; suggested_headline_th?: string | null }) {
+export type BuyerMandateFacts = { ticket_band?: string | null; investor_type?: string | null; preferred_stages?: string[] | null; preferred_industries?: string[] | null };
+
+/** Mandate items "Post your profile online" requires; the profile % uses the same list. */
+export function buyerMandateMissing(inv: BuyerMandateFacts | null, profile: { deal_types?: string[] | null }) {
   return [
-    !inv?.setup_done_at && "finish setup",
-    !inv?.investor_name?.trim() && "company name",
     !inv?.ticket_band && "average investment",
     !(profile.deal_types ?? []).length && "deal types",
     showsStages(inv?.investor_type) && !(inv?.preferred_stages ?? []).length && "stages",
     !(inv?.preferred_industries ?? []).length && "industries",
+  ].filter((value): value is string => typeof value === "string");
+}
+
+export function buyerRegistrationMissing(inv: { setup_done_at?: string | null; investor_name?: string | null; ticket_band?: string | null; investor_type?: string | null; preferred_stages?: string[] | null; preferred_industries?: string[] | null } | null, profile: { deal_types?: string[] | null; suggested_headline?: string | null; suggested_headline_th?: string | null }) {
+  return [
+    !inv?.setup_done_at && "finish setup",
+    !inv?.investor_name?.trim() && "company name",
+    ...buyerMandateMissing(inv, profile),
     !buyerWantFilled(profile.suggested_headline, profile.suggested_headline_th) && "what you want to buy",
   ].filter((value): value is string => typeof value === "string");
 }

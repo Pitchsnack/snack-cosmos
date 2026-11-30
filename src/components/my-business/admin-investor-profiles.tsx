@@ -123,6 +123,7 @@ export function directoryCardData(d: Data, id: string): { p: BuyerProfile; org: 
       portfolio: iv.portfolio_extra.map((name) => ({ name, note: "" })),
       profile_views_month: 0,
       updated_at: iv.updated_at,
+      mandate: { ticket_band: iv.ticket_band, investor_type: iv.investor_type, preferred_stages: iv.preferred_stages, preferred_industries: iv.preferred_industries },
     },
     org: {
       name: iv.investor_name,
@@ -190,7 +191,7 @@ function ExtraProfile({ id, open, part, mode = "grid", view: controlledView, onV
         <div className="min-w-0 rounded-[14px] border border-border bg-card p-5 shadow-sm">
           {view === "public"
             ? <PublicPanel p={p} org={org} d={d} investorId={id} pill={pill} onEdit={(section) => setEditing({ section })} onOpenEdit={setEditing} />
-            : <BuyerPrivatePanel d={d} view={view} onView={setView} investorId={id} onOpenEdit={setEditing} />}
+            : <BuyerPrivatePanel d={d} view={view} onView={setView} investorId={id} onOpenEdit={setEditing} pill={pill} />}
         </div>
       ))}
       {editing && <EditInfoPopup open subtitle={nm} companyName={nm} onClosed={() => setEditing(null)} phoneTabs><BuyerInvestorEdit id={id} section={editing.section} add={editing.add} initialView={editing.from} /></EditInfoPopup>}

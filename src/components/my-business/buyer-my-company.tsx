@@ -226,7 +226,7 @@ export function BuyerMyCompany() {
     <div className="min-w-0 rounded-[14px] border border-border bg-card p-5 shadow-sm">
       {view === "public"
         ? <PublicPanel p={p} org={org} pill={pill} onEdit={setEdit} />
-        : inv.data ? <BuyerPrivatePanel d={inv.data} view={view} onView={setView} /> : <Skeleton className="h-[520px]" />}
+        : inv.data ? <BuyerPrivatePanel d={inv.data} view={view} onView={setView} pill={pill} /> : <Skeleton className="h-[520px]" />}
     </div>
   );
 
@@ -329,7 +329,7 @@ export function BuyerMyCompany() {
           listLabel={tr("Your investor profiles")} panelLabel={org.name || tr("My Company")} selectedKey={`${selectedExtra ?? p.user_id}:${view}`} resetKey={buyerScrollReset}
           list={<div className="space-y-5">{extraList}<div data-company-selected={!selectedExtra} onClick={() => setSelectedExtra(null)}><BuyerDirectoryItem p={p} org={org} d={inv.data} mode="split" selected onClick={() => setView("public")} /></div></div>}
           panel={extraPanel ?? <div className="min-w-0 rounded-lg border border-border bg-card p-5 shadow-sm">
-            {view === "public" ? profilePanel : inv.data ? <BuyerPrivatePanel d={inv.data} view={view} onView={setView} /> : <Skeleton className="h-[520px]" />}
+            {view === "public" ? profilePanel : inv.data ? <BuyerPrivatePanel d={inv.data} view={view} onView={setView} pill={pill} /> : <Skeleton className="h-[520px]" />}
           </div>} />
       ) : layout === "grid" ? (
         <div className="standard-card-grid">
@@ -404,7 +404,7 @@ function BuyerProfilePanel({ p, org, view, setView, onItem, onEdit, pill }: {
     </div>
     {view === "public"
       ? <PublicPanel p={p} org={org} pill={pill} onEdit={onEdit} />
-      : <SplitPrivate />}
+      : <SplitPrivate pill={pill} />}
   </div>;
 }
 
@@ -663,9 +663,9 @@ function EditDialog({section,p,org,onClose}:{section:Section;p:BuyerProfile;org:
  return <EditInfoPopup open subtitle="Your company" companyName={org.name ?? ""} onClosed={onClose} phoneTabs><BuyerInvestorEdit section={mapped} /></EditInfoPopup>;
 }
 
-function SplitPrivate() {
+function SplitPrivate({ pill }: { pill: React.ReactNode }) {
   const inv = useBuyerInvestor();
-  return inv.data ? <BuyerPrivatePanel d={inv.data} /> : <Skeleton className="h-[520px]" />;
+  return inv.data ? <BuyerPrivatePanel d={inv.data} pill={pill} /> : <Skeleton className="h-[520px]" />;
 }
 
 /** Ticket size and Min. target revenue (revenue minimum band). */

@@ -39,7 +39,7 @@ export const getMyBuyerProfile = createServerFn({ method: "GET" })
     const [{ data: bv }, { data: deals }, { data: inv }] = await Promise.all([
       (await import("./profile-verification.server")).verificationByUser(sb, context.userId, "company_name, buyer_type, website, registration_no, status, work_email").then((data: any) => ({ data })),
       sb.from("deal_pipelines").select("nda_approved_at, loi_sent_at").eq("buyer_user_id", context.userId),
-      invId ? sb.from("investors").select("investor_name, investor_type, website_url, registration_no").eq("id", invId).maybeSingle() : Promise.resolve({ data: null }),
+      invId ? sb.from("investors").select("investor_name, investor_type, website_url, registration_no, ticket_band, preferred_stages, preferred_industries").eq("id", invId).maybeSingle() : Promise.resolve({ data: null }),
     ]);
     // Firm details come from the linked Investors Directory row (single source); verification is only a fallback before linking.
     const org: BuyerOrg = {
@@ -51,7 +51,8 @@ export const getMyBuyerProfile = createServerFn({ method: "GET" })
       ndas: (deals ?? []).filter((d: any) => d.nda_approved_at).length,
       lois: (deals ?? []).filter((d: any) => d.loi_sent_at).length,
     };
-    return { profile, org };
+    const mandate = inv ? { ticket_band: inv.ticket_band ?? null, investor_type: inv.investor_type ?? null, preferred_stages: inv.preferred_stages ?? [], preferred_industries: inv.preferred_industries ?? [] } : null;
+    return { profile: { ...profile, mandate }, org };
   });
 
 const Person = z.object({ name: z.string().max(120), role: z.string().max(120).default(""), email: z.string().max(200).default(""), phone: z.string().max(60).default("") });

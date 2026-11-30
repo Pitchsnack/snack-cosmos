@@ -3,10 +3,11 @@ import { directoryCardData } from "@/components/my-business/admin-investor-profi
 import type { Data } from "@/components/my-business/buyer-investor-edit";
 import { buyerCompleteness } from "@/lib/buyer-profile";
 
+const ticketValueGiven = (a: string | null, b: string | null) => [a, b].some((v) => !!v && /\d/.test(v));
 function profile(min: string | null, max: string | null, portfolio: string[] = []): Data {
   return {
     investor: {
-      min_ticket_size: min, max_ticket_size: max,
+      min_ticket_size: min, max_ticket_size: max, ticket_band: ticketValueGiven(min, max) ? "tkt_5_10" : null, investor_type: "Private Equity",
       preferred_industries: ["Logistics"], preferred_stages: ["Growth"],
       investment_focus_raw: ["Thailand"], portfolio_extra: portfolio,
       investor_name: "Test buyer", business_address: "Test address", website_url: "https://example.com",
