@@ -1,3 +1,9 @@
+# Approvals obsolete-field fix (Nov 30)
+- [x] Remove the nonexistent named_customers read; preserve records and all unrelated queries.
+- [x] Remove the approved registered_name_th and team_size reads; retain registered_name and buyer people as the existing name/Team sources, without changing data.
+- [x] Trace field history and audit 1,338 src select calls against generated types matching all 159 live public tables; leave remaining missing-column/table queries unchanged.
+- [x] Seven handler tests pass, including all three populated queue branches and schema-checked reads; read-only live query checks return three waiting sellers and empty buyer/advisor queues. Preview build OK; no sign-in or live-screen check.
+
 # Instant Pipeline choices (Nov 27)
 - [x] Optimistically unlock, select and clear only the current deal; serialize row saves and preserve newer clicks during failures/refetches.
 - [x] Re-read the authorized single deal through listPipeline's optional id filter and quietly refresh list/count queries; preserve other card actions, other pages and all save handlers.
