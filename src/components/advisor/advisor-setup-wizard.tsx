@@ -1,3 +1,5 @@
+import { useWizardAutosave } from '@/hooks/use-wizard-autosave';
+import { WizardSaveStatus } from '@/components/setup/wizard-save-status';
 import { WizardStepBar } from "@/components/common/wizard-step-bar";
 import { FromDbdTag, IdentityLockNote, LOCKED_INPUT, LockWrap } from "@/components/common/identity-lock";
 import { isIdentityLocked } from "@/lib/identity-lock";
@@ -88,7 +90,6 @@ export function AdvisorSetupWizard({ firm }: { firm: AdvisorFirm }) {
   const [touched, setTouched] = useState<Record<string, boolean>>({});
   const [forced, setForced] = useState<Record<string, boolean>>({});
   const [hint, setHint] = useState<string | null>(null);
-  const [saving, setSaving] = useState<"idle" | "saving" | "saved" | "failed">("idle");
   const [phase, setPhase] = useState<"q" | "enrich" | "complete">("q");
   const [fromReview, setFromReview] = useState(false);
   const [fromProfile, setFromProfile] = useState(false);
@@ -102,8 +103,6 @@ export function AdvisorSetupWizard({ firm }: { firm: AdvisorFirm }) {
   const [dirtyForm, setDirtyForm] = useState<FirmForm | null>(null);
   const [leaveOpen, setLeaveOpen] = useState(false);
   const [focusFee, setFocusFee] = useState<string | null>(null);
-  const pending = useRef<{ patch: Record<string, unknown>; fees: Record<string, FeeDetail> }>({ patch: {}, fees: {} });
-  const timer = useRef<number | null>(null);
   const advTimer = useRef<number | null>(null);
   const cardRef = useRef<HTMLDivElement>(null);
   const qRef = useRef<HTMLDivElement>(null);
@@ -171,22 +170,14 @@ export function AdvisorSetupWizard({ firm }: { firm: AdvisorFirm }) {
   }, [isAnswered]);
 
   // ---- autosave ----
-  const flush = useCallback(async () => {
-    if (timer.current) { window.clearTimeout(timer.current); timer.current = null; }
-    const { patch, fees } = pending.current;
-    pending.current = { patch: {}, fees: {} };
-    if (!Object.keys(patch).length && !Object.keys(fees).length) return true;
-    setSaving("saving");
-    try { await saveFn({ data: { id: firm.id, patch: patch as never, fees } }); setSaving("saved"); return true; }
-    catch { setSaving("failed"); Object.assign(pending.current.patch, patch); Object.assign(pending.current.fees, fees); return false; }
-  }, [saveFn, firm.id]);
-  const queue = useCallback((patch: Record<string, unknown>, fees?: Record<string, FeeDetail>) => {
-    Object.assign(pending.current.patch, patch);
-    if (fees) Object.assign(pending.current.fees, fees);
-    setSaving("saving");
-    if (timer.current) window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => { void flush(); }, 450);
-  }, [flush]);
+  const autosave = useWizardAutosave<{ patch: Record<string, unknown>; fees: Record<string, FeeDetail> }>(
+    ({ patch, fees }) => saveFn({ data: { id: firm.id, patch: patch as never, fees } }),
+    (older, newer) => ({ patch: { ...older.patch, ...newer.patch }, fees: { ...older.fees, ...newer.fees } }),
+    error => toast.error(error instanceof Error ? error.message : tr("Not saved")),
+    450,
+  );
+  const { state: saving, flush } = autosave;
+  const queue = (patch: Record<string, unknown>, fees: Record<string, FeeDetail> = {}) => autosave.queue({ patch, fees });
   useEffect(() => () => { if (advTimer.current) window.clearTimeout(advTimer.current); }, []);
 
   // Files dropped outside the logo box are ignored.
@@ -248,7 +239,7 @@ export function AdvisorSetupWizard({ firm }: { firm: AdvisorFirm }) {
   const advance = (from: WizardQ) => {
     markAnswered(from);
     if (from === "services") setFeeNote(null);
-    if (fromProfile && from === "services") { setFromProfile(false); void flush().then(() => setPhase("complete")); return; }
+    if (fromProfile && from === "services") { setFromProfile(false); void flush().then(saved => { if (saved) setPhase("complete"); }); return; }
     if (fromReview) { setFromReview(false); setFull(null); goTo("review"); return; }
     goTo(next(from));
   };
@@ -280,7 +271,8 @@ export function AdvisorSetupWizard({ firm }: { firm: AdvisorFirm }) {
   const tryContinue = () => {
     if (cur === "review") {
       if (!requiredOk) return;
-      void flush().then(async () => {
+      void flush().then(async (saved) => {
+        if (!saved) return;
         let latest = enrichment.state;
         if (isValidUrl(a.web) && latest.status === "idle") latest = await enrichment.start(a.web);
         if (latest.status === "running") { setPhase("enrich"); return; }
@@ -298,7 +290,7 @@ export function AdvisorSetupWizard({ firm }: { firm: AdvisorFirm }) {
       focusFirstBad(cur);
       return;
     }
-    advance(cur);
+    void flush().then(saved => { if (saved) advance(cur); });
   };
   const skip = () => {
     if (cur === "deal") set({ deal: "" }, { deal_size_band: null });
@@ -678,9 +670,7 @@ export function AdvisorSetupWizard({ firm }: { firm: AdvisorFirm }) {
       <span className="h-5 w-px bg-[#E9EBF0] dark:bg-border" />
       <span className="text-[13.5px] font-semibold text-[#434A5C] dark:text-muted-foreground"><span className="hidden sm:inline">{tr("Firm Profile")} </span>{tr("Setup Wizard")}</span>
       <span className="ml-auto inline-flex items-center gap-1.5 text-[12.5px] text-[#6B7280]">
-        {saving === "saving" ? <><span className="h-2 w-2 rounded-full bg-[#F6A823]" />{tr("Saving…")}</>
-          : saving === "saved" ? <><Check className="h-3.5 w-3.5 text-[#15803D]" />{tr("Draft saved")}</>
-          : saving === "failed" ? <><span className="text-[#B42318]">{tr("Not saved")}</span><button type="button" className="font-semibold text-[#1E2A4A] underline dark:text-foreground" onClick={() => void flush()}>{tr("Retry")}</button></> : null}
+        <WizardSaveStatus state={saving} retry={() => void flush()} />
       </span>
       <div className="relative">
         <button type="button" onClick={exit} disabled={exiting} aria-label={tr("Save & exit")} title={tr("Save & exit")}

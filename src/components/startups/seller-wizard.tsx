@@ -1,3 +1,6 @@
+import { useWizardAutosave } from '@/hooks/use-wizard-autosave';
+import { WizardSaveStatus } from '@/components/setup/wizard-save-status';
+import { toast } from 'sonner';
 import { setupText } from "@/i18n/language";
 import { FromDbdTag, IdentityLockNote, LOCKED_INPUT, LockWrap } from "@/components/common/identity-lock";
 import { isIdentityLocked } from "@/lib/identity-lock";
@@ -93,11 +96,11 @@ export function SellerWizard({
   initial: SellerDraft;
   onExit: () => void;
   onCancel: () => void;
-  onFinish: (d: SellerDraft) => void;
+  onFinish: (d: SellerDraft) => void | Promise<void>;
   /** Fields sign-up answered (hidden while they hold a value). */
   fromSignup?: string[];
   /** Saves to an existing Draft business instead of this browser. */
-  persist?: (d: SellerDraft) => void;
+  persist?: (d: SellerDraft) => void | Promise<unknown>;
   title?: string;
 }) {
   const th = useTranslation().language === "th"; // re-render on language change
@@ -111,7 +114,7 @@ export function SellerWizard({
   const roleLabel = () => { const r = SELLER_RELATIONS.find((x) => x.value === d.role); return r ? L(...r.label) : ""; };
   const [otherLic, setOtherLic] = useState("");
   const [otherIso, setOtherIso] = useState("");
-  const [justSaved, setJustSaved] = useState(false);
+  const [finishFailed, setFinishFailed] = useState(false);
   const [listingPreparing, setListingPreparing] = useState(false);
   const [listingPrepareError, setListingPrepareError] = useState<string | null>(null);
   const listingPrepared = useRef<string | null>(null);
@@ -142,12 +145,16 @@ export function SellerWizard({
   const readingStates: ReadingState[] = Array.from({ length: 5 }, () => readDone ? "found" : "reading");
   const [marks, setMarks] = useState<Partial<Record<WebsiteField, boolean>>>({});
   const timer = useRef<number | null>(null);
-  const savedTimer = useRef<number | null>(null);
   const firstRun = useRef(true);
   const step = Math.min(d.step, STEPS.length - 1);
   const cur = STEPS[step] ?? STEPS[0];
   const listingSourceSignature = JSON.stringify([d.name,d.registeredName,d.web,d.addr.province,d.city,d.year,d.size,d.rev,d.sector,d.productTags,d.marketTags,d.productTagsTh,d.marketTagsTh,d.licences,d.iso]);
-  const store = (x: SellerDraft) => persist?.(x);
+  const { state: saving, queue: store, flush } = useWizardAutosave<SellerDraft>(
+    async draft => { await persist?.(draft); setFinishFailed(false); },
+    (_older, newer) => newer,
+    error => toast.error(error instanceof Error ? error.message : tr("Not saved")),
+    400,
+  );
   const shownOf = (x: SellerDraft, keep: number | null) => {
     const s = new Set(sellerShown(x, fromSignup));
     if (keep != null) s.add(keep);
@@ -161,13 +168,9 @@ export function SellerWizard({
     if (firstRun.current) { firstRun.current = false; return; }
     // Nothing is stored until the user answers something (Cancel on step 1 leaves no draft).
     store(d);
-    setJustSaved(true);
-    if (savedTimer.current) window.clearTimeout(savedTimer.current);
-    savedTimer.current = window.setTimeout(() => setJustSaved(false), 1500);
   }, [d, userId]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => {
     if (timer.current) window.clearTimeout(timer.current);
-    if (savedTimer.current) window.clearTimeout(savedTimer.current);
   }, []);
   useEffect(() => {
     if (!prepareListing || !['founder','listing','review'].includes(cur.id) || listingPrepared.current === listingSourceSignature) return;
@@ -460,7 +463,7 @@ export function SellerWizard({
     <div className="wiz seller-setup -m-4 min-h-[calc(100vh-54px)] text-[15px] md:-m-6" style={{ fontFamily: '"DM Sans", system-ui, sans-serif' }}>
       <div className="flex h-14 items-center gap-3 border-b border-border bg-card px-6">
         <span className="text-[14px] font-semibold">{setupText(title)}</span>
-        <span className="ml-auto text-[13px] text-muted-foreground">{setupText(justSaved ? "Saved just now" : tr("All changes saved"))}</span>
+        <span className="ml-auto text-[13px] text-muted-foreground"><WizardSaveStatus state={finishFailed ? "failed" : saving} retry={() => { store(d); void flush(); }} /></span>
       </div>
       <div className={`mx-auto ${cur.id === "web" ? "max-w-[800px]" : "max-w-[900px]"} px-5 pb-16 pt-10`}>
         <div className="mb-2.5 flex items-baseline justify-between text-[13px] text-muted-foreground">
@@ -501,7 +504,12 @@ export function SellerWizard({
               )}
               <Button variant="unstyled" size="unstyled" type="button" ref={fwdRef} disabled={reading || listingPreparing || (cur.id === "web" && !webExpanded ? !isValidUrl(d.web) : !valid[cur.id])}
                 onClick={async () => {
-                  if (cur.id === "review") {onFinish(d); return;}
+                  if (!(await flush())) return;
+                  if (cur.id === "review") {
+                    try { await onFinish(d); }
+                    catch (error) { setFinishFailed(true); toast.error(error instanceof Error ? error.message : tr("Not saved")); }
+                    return;
+                  }
                   if (cur.id === "web" && !webExpanded) {void runEnrich(); return;}
                   if (!valid[cur.id]) return;
                   advance();
@@ -535,7 +543,7 @@ export function SellerWizard({
               <p className="mt-2 text-[13px] text-muted-foreground">{setupText(`${sellerProgress(d, fromSignup).n} of ${sellerProgress(d, fromSignup).N} questions answered`)}</p>
               <div className="mt-5 flex justify-end gap-2">
                 <button type="button" onClick={() => setConfirmExit(false)} className="rounded-[10px] border border-border bg-card px-4 py-2.5 text-sm font-semibold text-foreground">{tr("Keep going")}</button>
-                <button type="button" onClick={() => { store(d); onExit(); }} className="rounded-[10px] bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground">{tr("Save & exit")}</button>
+                <button type="button" onClick={() => { store(d); void flush().then(saved => { if (saved) onExit(); }); }} className="rounded-[10px] bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground">{tr("Save & exit")}</button>
               </div>
             </div>
           </div>

@@ -1,3 +1,5 @@
+import { useWizardAutosave } from '@/hooks/use-wizard-autosave';
+import { WizardSaveStatus } from '@/components/setup/wizard-save-status';
 import { WizardStepBar } from "@/components/common/wizard-step-bar";
 import { FromDbdTag, IdentityLockNote, LOCKED_INPUT, LockWrap } from "@/components/common/identity-lock";
 import { isIdentityLocked } from "@/lib/identity-lock";
@@ -231,33 +233,19 @@ export function BuyerSetupWizard({ data, startAt }: { data: Data; startAt?: stri
   const [marks, setMarks] = useState<{ desc?: boolean; about?: boolean }>({});
   const [touched, setTouched] = useState<Record<string, boolean>>({});
   const [forced, setForced] = useState<Record<string, boolean>>({});
-  const [saving, setSaving] = useState<"idle" | "saving" | "saved">("idle");
   const [phase, setPhase] = useState<"q" | "enrich" | "complete">("q");
   const [webOpened, setWebOpened] = useState(false);
   const [enrichRes, setEnrichRes] = useState<EnrichInvestorResult | null>(null);
   const [listingSaving, setListingSaving] = useState(false);
   const [listingTranslations, setListingTranslations] = useState<ListingTextValues["translations"]>(() => cleanListingTextTranslations(data.investor.wizard?.listing_translations));
   const listingBaseSet = useRef(!!data.investor.wizard?.listing_base);
-  const pending = useRef<Record<string, unknown>>({});
-  const timer = useRef<number | null>(null);
   const advTimer = useRef<number | null>(null);
-
-  // ---- autosave ----
-  const flush = useCallback(async () => {
-    if (timer.current) { window.clearTimeout(timer.current); timer.current = null; }
-    const patch = pending.current;
-    pending.current = {};
-    if (!Object.keys(patch).length) return true;
-    setSaving("saving");
-    try { await saveFn({ data: { investor_id: data.investor.id, ...patch } as never }); setSaving("saved"); return true; }
-    catch (e) { pending.current = { ...patch, ...pending.current }; setSaving("idle"); toast.error((e as Error).message); return false; }
-  }, [saveFn, data.investor.id]);
-  const queue = useCallback((patch: Record<string, unknown>) => {
-    Object.assign(pending.current, patch);
-    setSaving("saving");
-    if (timer.current) window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => { void flush(); }, 500);
-  }, [flush]);
+  const [finalizeFailed, setFinalizeFailed] = useState(false);
+  const { state: saving, queue, flush } = useWizardAutosave<Record<string, unknown>>(
+    patch => saveFn({ data: { investor_id: data.investor.id, ...patch } as never }),
+    (older, newer) => ({ ...older, ...newer }),
+    error => toast.error(error instanceof Error ? error.message : tr("Not saved")),
+  );
   useEffect(() => () => { if (advTimer.current) window.clearTimeout(advTimer.current); }, []);
 
   // ---- validation ----
@@ -451,14 +439,15 @@ export function BuyerSetupWizard({ data, startAt }: { data: Data; startAt?: stri
             setA((old) => ({ ...old, want: saved.headline, wantTh: saved.headlineTh, listingDesc: saved.description, listingDescTh: saved.descriptionTh }));
             setListingTranslations(saved.translations);
           }
+          setFinalizeFailed(false);
           advance("listing");
-        } catch (error) { toast.error((error as Error).message); }
+        } catch (error) { setFinalizeFailed(true); toast.error((error as Error).message); }
         finally { setListingSaving(false); }
       })();
       return;
     }
     if (!qValid(cur)) { setForced(Object.fromEntries(fieldsOf[cur].map((k) => [k, true]))); return; }
-    advance(cur);
+    void flush().then(saved => { if (saved) advance(cur); });
   };
   const autoPick = (id: QId, patch: Partial<A>, server: Record<string, unknown>) => {
     set(patch, server);
@@ -794,7 +783,7 @@ export function BuyerSetupWizard({ data, startAt }: { data: Data; startAt?: stri
       <span className="h-5 w-px bg-[#E9EBF0] dark:bg-border" />
       <span className="text-[13.5px] font-semibold text-[#434A5C] dark:text-muted-foreground"><span className="hidden sm:inline">{tr("Investor Profile")} </span>{tr("Setup Wizard")}</span>
       <span className="ml-auto inline-flex items-center gap-1.5 text-[12.5px] text-[#6B7280]">
-        {saving === "saving" ? <><span className="h-2 w-2 rounded-full bg-[#F6A823]" />{tr("Saving…")}</> : saving === "saved" ? <><Check className="h-3.5 w-3.5 text-[#15803D]" />{tr("Draft saved")}</> : null}
+        <WizardSaveStatus state={finalizeFailed ? "failed" : saving} retry={() => { if (finalizeFailed) tryContinue(); else void flush(); }} />
       </span>
       <button type="button" onClick={saveExit} disabled={exiting} aria-label={tr("Save and exit setup")}
         className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-[10px] border border-[#DCDFE5] bg-white px-3 text-[13px] font-semibold text-[#434A5C] transition-colors hover:bg-[#F6F7F9] active:scale-[0.98] disabled:cursor-wait disabled:opacity-60 dark:border-border dark:bg-background dark:text-foreground">

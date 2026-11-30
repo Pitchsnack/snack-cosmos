@@ -1100,6 +1100,13 @@
       "when": 1795509055594,
       "tag": "0156_deprecate_buyer_revenue_band",
       "breakpoints": true
+    },
+    {
+      "idx": 157,
+      "version": "7",
+      "when": 1796030249042,
+      "tag": "0157_wizard_setup_reached_safe",
+      "breakpoints": true
     }
   ]
 }

@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { SellerAutoFill } from "@/components/startups/seller-auto-fill";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -63,7 +63,6 @@ function Page() {
   const applyFn = useServerFn(applySellerEnrich);
   const { data, error, refetch } = useQuery({ queryKey: sellerSetupKey(id), queryFn: () => fetchFn({ data: { id } }), staleTime: 0 });
   const initial = useMemo(() => (data ? toDraft(data, openAt) : null), [data]); // eslint-disable-line react-hooks/exhaustive-deps
-  const timer = useRef<number | null>(null);
   const [fill, setFill] = useState<string | null>(null);
   const payload = (d: SellerDraft, done?: boolean) => ({
     shortDescription:d.shortDescription,longDescription:d.longDescription,productTags:d.productTags,marketTags:d.marketTags,
@@ -72,10 +71,7 @@ function Page() {
     id, role: d.role, name: d.name, reg: d.reg, web: d.web, year: d.year, city: d.city, rev: d.rev, size: d.size,
     sector: d.sector, pick: (d.pick ?? null) as never, licences: d.licences, iso: d.iso, addr: d.addr, done, reached: (d.reached ?? null) as never, listing: listingPayload(d),
   });
-  const persist = (d: SellerDraft) => {
-    if (timer.current) window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => { saveFn({ data: payload(d) }).catch((e: Error) => toast.error(e.message)); }, 400);
-  };
+  const persist = (d: SellerDraft) => saveFn({ data: payload(d) });
   const completed = async () => {
     // Re-read after enrichment so the test matches the values the editor actually displays.
     let missing = true;
@@ -117,8 +113,7 @@ function Page() {
       onExit={leave}
       onCancel={leave}
       onFinish={async (d) => {
-        if (timer.current) window.clearTimeout(timer.current);
-        try { await saveFn({ data: payload(d, true) }); } catch (e) { toast.error((e as Error).message); return; }
+        await saveFn({ data: payload(d, true) });
         if(d.enrichResult) {try { await applyFn({data:{id,r:d.enrichResult as never}}); } catch(e) {toast.error(e instanceof Error ? e.message : "Could not save website findings");}}
         else if (d.web.trim()) { setFill(d.web); return; }
         await completed();

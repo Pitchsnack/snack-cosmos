@@ -367,3 +367,9 @@
 - [x] One authorized report-summary request and transformed logos with original fallback.
 - [x] 60-second visibility-aware review refresh and code-only regression tests.
 - [x] Report available request-log evidence and verification limitations; no sign-in or stored changes.
+
+## Wizard progress save repair (Nov 30)
+- [x] Show and apply safe progress migration; audit buyer, seller and advisor keys without updating existing profiles.
+- [x] Add shared failed-save retry and serial saving across all three wizards.
+- [x] Run step-list and save regression tests: 40 pass, including live temporary-table checks.
+- [x] Verify EN/TH buyer Listing → Review → Finish and reload persistence with a temporary test account; forced save failure shows Retry and recovers; test profile and account deleted.
