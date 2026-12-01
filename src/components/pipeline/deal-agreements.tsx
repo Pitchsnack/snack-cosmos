@@ -20,7 +20,10 @@ function useAgreementModel(p: PipelineRow, seller: boolean) {
     { key: 'nda', name: 'NDA', unsigned: false, start: p.ndaApprovedAt, end: p.ndaStoredExpiresAt, subtitle: c('Term 2 years', 'อายุสัญญา 2 ปี'), endLabel: c('In force until', 'มีผลถึง'), Icon: ShieldCheck, onView: () => {} },
     { key: 'loi', name: 'LOI', unsigned: !p.loiAcceptedAt, start: p.loiAcceptedAt, end: p.loiAcceptedAt ? p.exclusivityUntil : null, subtitle: !p.loiAcceptedAt ? c('Exclusivity from signing', 'สิทธิ์เจรจาแต่เพียงผู้เดียวเริ่มเมื่อลงนาม') : p.loiExclusivityDays === null ? c('Exclusivity', 'สิทธิ์เจรจาแต่เพียงผู้เดียว') : c(`Exclusivity ${p.loiExclusivityDays} days`, `สิทธิ์เจรจาแต่เพียงผู้เดียว ${p.loiExclusivityDays} วัน`), endLabel: c('Exclusive until', 'เจรจาแต่เพียงผู้เดียวถึง'), Icon: FileSignature, onView: () => {} },
   ].map(a => ({ ...a, timing: agreementTiming(a.start, a.end, today) }));
-  const pill = (a: typeof agreements[number]) => <span className="agreement-status" data-tone={a.unsigned ? 'unsigned' : a.timing?.tone ?? 'ended'}>{a.unsigned ? c('Not signed yet', 'ยังไม่ได้ลงนาม') : status(a.timing, a.end)}</span>;
+  const pill = (a: typeof agreements[number], fullTextOnHover = false) => {
+    const text = a.unsigned ? c('Not signed yet', 'ยังไม่ได้ลงนาม') : status(a.timing, a.end);
+    return <span className="agreement-status" {...(fullTextOnHover ? { title: text } : {})} data-tone={a.unsigned ? 'unsigned' : a.timing?.tone ?? 'ended'}>{text}</span>;
+  };
   const protection = (a: typeof agreements[number]) => {
     if (a.unsigned) return c('Exclusivity starts on the day a letter of intent is accepted.', 'สิทธิ์เจรจาแต่เพียงผู้เดียวเริ่มในวันที่หนังสือแสดงเจตจำนงได้รับการยอมรับ');
     const ended = a.timing && a.timing.daysLeft < 0;
@@ -36,8 +39,7 @@ export function DealAgreementStrip({ p, seller }: { p: PipelineRow; seller: bool
   const model = useAgreementModel(p, seller);
   if (!model) return null;
   return <div className="deal-grid-agreements" aria-label={model.title}>
-    <ShieldCheck size={15} aria-hidden="true" />
-    {model.agreements.map(a => <span className="agreement-summary" key={a.key}><b>{a.name}</b>{model.pill(a)}</span>)}
+    {model.agreements.map(a => <span className="agreement-summary" key={a.key}><b>{a.name}</b>{model.pill(a, true)}</span>)}
   </div>;
 }
 

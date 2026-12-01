@@ -1,4 +1,5 @@
 import {KeepMountedDetails} from './keep-mounted-details';
+import {PipelineTrack} from './pipeline-track';
 import type {PipelineReportSummary} from '@/lib/pipeline-performance';
 import {FinancialReports} from './financial-reports';
 import {financialStageComplete, optionalStageComplete, paymentConfirmationPending} from '@/lib/pipeline-report-state';
@@ -68,42 +69,6 @@ function Pill({ children, tone }: { children: React.ReactNode; tone: "blue" | "g
 function useRefresh() {
   const qc = useQueryClient();
   return () => Promise.all([qc.invalidateQueries({ queryKey: ["pipeline"] }),qc.invalidateQueries({queryKey:["invitations"]}),qc.invalidateQueries({queryKey:["reports-hub"]})]);
-}
-
-function Stepper({ cur, t, endedOn, financialDone=false, financialOptional=false, valuationDone=false, legalDone=false, paymentPending=false }: { cur: number; t: T; endedOn?: string; financialDone?:boolean; financialOptional?:boolean; valuationDone?:boolean; legalDone?:boolean; paymentPending?:boolean }) {
-  if (endedOn) return (
-    <div className="loi-stepper grid grid-cols-7 pt-3">
-      {STEPS.map((s, i) => {
-        const done = i < cur, stop = i === cur;
-        return (
-          <div key={s} className="relative flex flex-col items-center">
-            {i > 0 && <div className={cn("absolute right-1/2 top-[6px] h-[2px] w-[calc(100%-18px)] -translate-x-[9px]", i <= cur ? "bg-[#D1D5DB]" : "bg-border")} />}
-            {stop
-              ? <div className="relative z-10 -mt-[1px] grid h-4 w-4 place-items-center rounded-full bg-[#6B7280]"><X className="h-2.5 w-2.5 text-white" strokeWidth={3} /></div>
-              : <div className={cn("relative z-10 h-[14px] w-[14px] rounded-full border-2", done ? "border-[#9CA3AF] bg-[#9CA3AF]" : "border-border bg-card")} />}
-            <div className={cn("mt-2 text-center text-[12px]", stop ? "font-semibold text-[#4B5563]" : done ? "text-foreground" : "text-muted-foreground")}>{t(s)}</div>
-            {stop && <div className="text-center text-[11.5px] text-[#9CA3AF]">{endedOn}</div>}
-          </div>
-        );
-      })}
-    </div>
-  );
-  return (
-    <div className="grid grid-cols-7 pt-3">
-      {STEPS.map((s, i) => {
-        const done = i===1&&financialOptional?financialDone:i===4?valuationDone:i===5?legalDone:i < cur, now = i === cur;
-        return (
-          <div key={s} aria-current={now ? "step" : undefined} className="relative flex flex-col items-center">
-            {i > 0 && <div className={cn("absolute right-1/2 top-[6px] h-[2px] w-[calc(100%-18px)] -translate-x-[9px]", (done||now) ? "pipeline-step-line-done" : "pipeline-step-line-idle", (i===4||i===5)&&"loi-dashed-line", (i===4||i===5)&&done&&"is-on")} />}
-            <div className={cn("loi-stepper-marker",i===3&&"loi-hat-marker",(i===4||i===5||i===1&&financialOptional)&&"loi-optional-marker",done?"is-done":now?"is-current":"",i===6&&paymentPending&&"pipeline-payment-pending")}>{i===3&&<HatMark width={14}/>}</div>
-            <div className={cn("mt-2 text-center text-[12px]", now ? "font-bold text-foreground" : done ? "text-foreground" : "text-muted-foreground")}>{t(s)}{(i===4||i===5||i===1&&financialOptional)&&<span className="sr-only"> ({t("optional")})</span>}</div>
-          </div>
-        );
-      })}
-      {financialOptional&&<div className="loi-optional-bracket pipeline-financial-bracket" aria-hidden="true"><span>{t("Optional")}</span></div>}
-      <div className="loi-optional-bracket" data-idle={cur<3} aria-hidden="true"><span>{t("Optional")}</span></div>
-    </div>
-  );
 }
 
 export function TrackingCard({ p, seller, open, onToggle, onEnded, t, starred, onStar, chatPopup=false, reportSummary, financialOptional=false }: { reportSummary?:PipelineReportSummary; financialOptional?:boolean; starred?: boolean; onStar?: () => void; p: PipelineRow; seller: boolean; open: boolean; onToggle: () => void; onEnded: () => void; t: T; chatPopup?:boolean }) {
@@ -237,7 +202,7 @@ export function TrackingCard({ p, seller, open, onToggle, onEnded, t, starred, o
           </span>
         </div>
       </div>
-      <div className="px-5 pb-[18px] [&>*]:!mt-4"><Stepper cur={cur} t={t} financialDone={financialDone} financialOptional={financialOptional} valuationDone={optionalStageComplete(p,seller,"valuation")} legalDone={optionalStageComplete(p,seller,"legal")} paymentPending={paymentConfirmationPending(p,seller)} endedOn={wd ? `${t("withdrawn")} ${day(wd.at)}` : undefined} /></div>
+      <div className="px-5 pb-[18px] [&>*]:!mt-4"><PipelineTrack cur={cur} t={t} financialDone={financialDone} financialOptional={financialOptional} valuationDone={optionalStageComplete(p,seller,"valuation")} legalDone={optionalStageComplete(p,seller,"legal")} paymentPending={paymentConfirmationPending(p,seller)} {...(wd ? { endedOn: `${t("withdrawn")} ${day(wd.at)}` } : {})} /></div>
       {!wd && <DealAgreements p={p} seller={seller} onNda={() => setDlg('nda')} onLoi={() => setDlg('loi')} />}
       <div className={cn("grid transition-[grid-template-rows] duration-[250ms] ease-in-out motion-reduce:transition-none", open ? "grid-rows-[1fr]" : "grid-rows-[0fr]")}>
         <div className="min-h-0 overflow-hidden" inert={!open || undefined}>

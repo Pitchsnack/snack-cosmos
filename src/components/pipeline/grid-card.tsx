@@ -7,7 +7,7 @@ import { SectorArt } from '@/components/hidden-profile/bits';
 import { ManagedBadge } from '@/components/common/managed-badge';
 import { PipelineReportsButton } from '@/components/reports/reports-hub';
 import type { PipelineReportSummary } from '@/lib/pipeline-performance';
-import { financialStageComplete, optionalStageComplete } from '@/lib/pipeline-report-state';
+import { financialStageComplete, optionalStageComplete, paymentConfirmationPending } from '@/lib/pipeline-report-state';
 import { currentStep, dealNextAction, STEPS, waitState } from '@/lib/pipeline-state';
 import { contactPlace } from '@/lib/marketplace-contacts';
 import { useTranslation } from '@/i18n/language';
@@ -19,12 +19,11 @@ import { DealAgreementStrip } from './deal-agreements';
 import { HatMark } from '@/components/messages/hat-mark';
 import { InvestorProfile, SellerProfile } from './pipeline-dialogs';
 import { ReviewInvestorDialog } from '@/components/marketplace/seller-invitations';
+import { PipelineTrack } from './pipeline-track';
 
 type T = (s: string) => string;
 export type GridOpenAction = 'card';
 export type GridOpen = { p: PipelineRow; action: GridOpenAction };
-
-const SHORT_TH = ['NDA', 'การเงิน', 'LOI', 'ดูแลดีล', 'ประเมินมูลค่า', 'กฎหมาย', 'ชำระเงิน'];
 
 export function GridDealCard({ p, seller, t, starred, onStar, onOpen, onDetails, onReviewDone, reportSummary }: {
   p: PipelineRow; seller: boolean; t: T; starred: boolean; onStar: () => void;
@@ -71,22 +70,16 @@ export function GridDealCard({ p, seller, t, starred, onStar, onOpen, onDetails,
         <div className="pipeline-grid-name"><h2 title={p.counterparty.name}>{p.counterparty.name}</h2><p title={subline}>{subline || '—'}</p></div>
       </div>
       <div className="deal-header-chips pipeline-grid-chips">
-        <DealCompanyChip name={p.ownCompanyName} />
+        <DealCompanyChip name={p.ownCompanyName} fullTextOnHover />
         {!pending && (!p.ndaExpiresAt || Date.parse(p.ndaExpiresAt) > Date.now()) && <PipelineReportsButton pipelineId={p.id} seller={seller} summaryOnly summary={reportSummary} />}
       </div>
       <section className="pipeline-grid-progress" aria-label={c('Deal progress', 'ความคืบหน้าของดีล')}>
         <div className="pipeline-grid-now"><span className="pipeline-grid-now-name">{cur === 3 ? <span className="pipeline-grid-hat"><HatMark width={16} /></span> : <i aria-hidden="true" />}<span>{c('Now:', 'ตอนนี้:')} <b>{t(STEPS[cur])}</b></span></span><strong>{c(`Step ${cur + 1} of 7`, `ขั้นที่ ${cur + 1} จาก 7`)}</strong></div>
-        <div className="pipeline-grid-bars">{STEPS.map((step, i) => {
-          const done = i === 1 ? financialDone : i === 4 ? valuationDone : i === 5 ? legalDone : i < cur;
-          const now = i === cur;
-          const optional = i === 1 || i === 4 || i === 5;
-          return <span key={step} className="pipeline-grid-bar" data-state={done ? 'done' : now ? 'current' : 'upcoming'} data-optional={optional && !done || undefined}
-            title={`${t(step)}${optional ? ` (${t('optional')})` : ''}`} aria-label={`${t(step)}${optional ? ` (${t('optional')})` : ''}`} />;
-        })}</div>
-        <div className="pipeline-grid-short-names">{STEPS.map((step, i) => <span key={step} data-current={i === cur || undefined}>{th ? SHORT_TH[i] : ['NDA', 'F&V', 'LOI', 'Support', 'Valuation', 'Legal', 'Payment'][i]}</span>)}</div>
-        <div className={cn('pipeline-grid-next', waitState(p, seller).onYou && 'is-waiting')}>{next}</div>
+        <PipelineTrack compact language={language} cur={cur} t={t} financialOptional financialDone={financialDone}
+          valuationDone={valuationDone} legalDone={legalDone} paymentPending={paymentConfirmationPending(p, seller)} />
+        <div title={next} className={cn('pipeline-grid-next', waitState(p, seller).onYou && 'is-waiting')}>{next}</div>
       </section>
-      <DealAgreementStrip p={p} seller={seller} />
+      <div className="pipeline-grid-agreement-row"><DealAgreementStrip p={p} seller={seller} /></div>
     </div>
     <footer className="pipeline-grid-footer">
       {pending && seller

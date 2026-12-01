@@ -4,11 +4,14 @@ import { Profiler, useState } from 'react';
 const mock = vi.hoisted(() => ({ poll: vi.fn(() => ({ data: [] })), rows: [] as any[], summaries: {} }));
 vi.mock('@tanstack/react-start', () => ({ useServerFn: () => vi.fn() }));
 vi.mock('@tanstack/react-router', () => ({ Link: ({ children }: any) => children, useNavigate: () => vi.fn() }));
-vi.mock('@tanstack/react-query', () => ({ useQuery: mock.poll, useQueryClient: () => ({ invalidateQueries: vi.fn() }) }));
+vi.mock('@tanstack/react-query', () => ({ queryOptions: (options: unknown) => options, useQuery: mock.poll, useQueryClient: () => ({ invalidateQueries: vi.fn() }) }));
 vi.mock('@/hooks/use-marketplace', () => ({ useIsMarketplace: () => true, usePersona: () => ({ persona: 'buyer' }) }));
 vi.mock('@/hooks/use-pipeline-workspace', () => ({ usePipelineWorkspace: () => ({ seller: false, persona: 'buyer', deals: { data: mock.rows }, stars: { data: [] }, counts: {}, reports: { data: mock.summaries }, approved: mock.rows }) }));
 vi.mock('@/i18n/language', () => ({ useTranslation: () => ({ language: 'en', t: (s: string) => s }), setupText: (s: string) => s }));
-vi.mock('@/lib/pipeline.functions', () => ({ listPipeline: vi.fn(), setDealWatchlist: vi.fn(), shareReport: vi.fn(), askForReport: vi.fn(), shareStep: vi.fn(), withdrawLoiRequest: vi.fn(), pipelineEvents: vi.fn() }));
+vi.mock('@/lib/pipeline.functions', () => ({ listPipeline: vi.fn(), listDealWatchlist: vi.fn(), setDealWatchlist: vi.fn(), shareReport: vi.fn(), askForReport: vi.fn(), shareStep: vi.fn(), withdrawLoiRequest: vi.fn(), pipelineEvents: vi.fn() }));
+vi.mock('@/lib/reports-hub.functions', () => ({ getPipelineReportSummaries: vi.fn(), getReportsHub: vi.fn() }));
+vi.mock('@/lib/plan.functions', () => ({ getMyPlanStrip: vi.fn() }));
+vi.mock('@/lib/buy-orders.functions', () => ({ applicationsToCheck: vi.fn() }));
 vi.mock('@/lib/invitations.functions', () => ({ listMyInvitations: vi.fn(), listSellerInvitations: vi.fn() }));
 vi.mock('@/components/pipeline/review-alert', () => ({ PipelineReviewAlert: () => null }));
 vi.mock('@/lib/favourites.functions', () => ({ withdrawNdaRequest: vi.fn() }));
@@ -39,6 +42,10 @@ import { GlobalPipelineReviewAlert } from '../../src/components/pipeline/review-
 import { GridDealCard, PipelineGridDialog } from '../../src/components/pipeline/grid-card';
 import { PIPELINE_VIEW_KEY, usePipelineView } from '../../src/hooks/use-pipeline-view';
 import type { PipelineRow } from '../../src/lib/pipeline.functions';
+import { listPipeline } from '../../src/lib/pipeline.functions';
+import { PipelineTrack } from '../../src/components/pipeline/pipeline-track';
+import { SectorArt } from '../../src/components/hidden-profile/bits';
+import { ManagedBadge } from '../../src/components/common/managed-badge';
 
 const p = { id: 'a', status: 'active', ndaApprovedAt: '2026-11-01', ndaExpiresAt: '2027-11-01', updatedAt: '2026-11-01', ndaRequestedAt: '2026-11-01', counterparty: { name: 'Buyer', sub: '', logoUrl: null }, reports: {}, share: null } as PipelineRow;
 const trees: ReactTestRenderer[] = [];
@@ -107,8 +114,7 @@ it('the Grid card has seven shared progress steps and routes independent actions
   let tree: ReactTestRenderer | undefined;
   await act(async () => { tree = create(<GridDealCard p={row} seller t={s => s} starred={false} onStar={onStar} onOpen={onOpen} onDetails={onDetails} onReviewDone={() => {}} />); });
   if (!tree) throw new Error('Missing test render'); trees.push(tree);
-  expect(tree.root.findAllByProps({ className: 'pipeline-grid-bar' })).toHaveLength(7);
-  expect(tree.root.findByProps({ className: 'pipeline-grid-now' }).findAllByProps({ children: 'Step 4 of 7' })).toHaveLength(1);
+  expect(tree.root.findByType(PipelineTrack).props.cur).toBe(3);
   await act(async () => { tree?.root.findByProps({ className: 'deal-star pipeline-grid-star' }).props.onClick({ stopPropagation: vi.fn() }); });
   expect(onStar).toHaveBeenCalledTimes(1); expect(onOpen).not.toHaveBeenCalled();
   await act(async () => { tree?.root.findByProps({ className: 'pipeline-grid-details' }).props.onClick({ stopPropagation: vi.fn() }); });
@@ -153,4 +159,32 @@ it('both real review-alert queries use 60-second hidden-pausing, focus-refresh o
     expect(call[0]['refetchIntervalInBackground']).toBe(false);
     expect(call[0]['refetchOnWindowFocus']).toBe('always');
   }
+  const options = (mock.poll.mock.calls as unknown as [{ queryKey: string[]; queryFn: () => unknown }][])?.[0]?.[0];
+  if (!options) throw new Error('Missing review-alert query');
+  expect(options.queryKey).toEqual(['pipeline', 'buyer']);
+  options.queryFn();
+  expect(listPipeline).toHaveBeenCalledWith({ data: { as: 'buyer', media: true } });
+});
+
+it('passes the Browse cover and managed flag through to the real Grid card', async () => {
+  const row = { ...p, listingCoverUrl: 'https://media.example.test/picked.jpg', listingManaged: true };
+  let tree: ReactTestRenderer | undefined;
+  await act(async () => { tree = create(<GridDealCard p={row} seller={false} t={s => s} starred={false} onStar={() => {}} onOpen={() => {}} onDetails={() => {}} onReviewDone={() => {}} />); });
+  if (!tree) throw new Error('Missing test render'); trees.push(tree);
+  expect(tree.root.findByType(SectorArt).props.src).toBe('https://media.example.test/picked.jpg');
+  expect(tree.root.findAllByType(ManagedBadge)).toHaveLength(1);
+});
+
+it.each([true, false])('the same deal has identical Grid and List timeline states (seller=%s)', async seller => {
+  const row = { ...p, loiAcceptedAt: '2026-11-02', workflow: { supportAt: '2026-11-02', choices: { buyer: { legal: { value: 'none' } }, seller: { valuation: { value: 'none' } } } } } as PipelineRow;
+  let tree: ReactTestRenderer | undefined;
+  await act(async () => { tree = create(<>
+    <GridDealCard p={row} seller={seller} t={s => s} starred={false} onStar={() => {}} onOpen={() => {}} onDetails={() => {}} onReviewDone={() => {}} />
+    <TrackingCard p={row} seller={seller} financialOptional open={false} onToggle={() => {}} onEnded={() => {}} t={s => s} />
+  </>); });
+  if (!tree) throw new Error('Missing test render'); trees.push(tree);
+  const tracks = tree.root.findAllByType(PipelineTrack);
+  const states = tracks.map(track => track.findAll(node => node.props['data-step-state']).map(node => node.props['data-step-state']));
+  const expected = seller ? ['done', 'done', 'done', 'current', 'done', 'upcoming', 'upcoming'] : ['done', 'done', 'done', 'current', 'upcoming', 'done', 'upcoming'];
+  expect(states).toEqual([expected, expected]);
 });

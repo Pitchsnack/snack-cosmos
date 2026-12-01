@@ -1,5 +1,6 @@
 # Decisions
-- Pipeline keeps nav mounted, shares intent caches, and defers details and reports.
+- Pipeline keeps nav mounted, shares media-complete query options across page and review-alert readers, and defers details and reports; shared caches must never lose cover/managed DTO fields.
+- PipelineTrack owns List and compact Grid markers through pipelineTrackStates, so optional completion and connectors never diverge between views.
 - Businesses Wanted DTOs own privacy/access; scoped filters and `.bw-form` own layout, public input styles stay under `.bw` to avoid collisions. Cover pills/personas use tokens; browser-safe defaults own sector wording.
 - Marketplace Contacts shares role UI; list/card reads recheck active NDA and owner/view access before shared projection, keeping Admin access separate.
 - Admin contacts use Control+Admin directory access and user-keyed admin_contact_notes; lazy company DTOs adapt shared cards without viewer controls. Shared Admin projections preserve marketplace privacy.

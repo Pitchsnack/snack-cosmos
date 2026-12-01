@@ -1,3 +1,9 @@
+# All-deals Grid follow-up (Dec 1)
+- [x] Keep covers and Managed by consistent with Browse through every shared Pipeline cache reader.
+- [x] Fit EN/TH Grid/List labels without squeezing, and align every Grid section at fixed heights.
+- [x] Reuse the List timeline in compact size; add cover/cache and timeline parity tests.
+- [x] 157 Pipeline tests plus 7 existing Bun tests pass; automatic preview builds pass. No sign-in, app browser checks, screenshots or data changes; only the supplied static reference was opened.
+
 # Reliable DBD company checks (Dec 1)
 - [x] Wait for rendered company details for up to 30 seconds; classify only DBD's explicit missing-company answer as not found.
 - [x] Retry the background check up to three times, keep waiting checks to one try, and prevent unavailable results from consuming changes or limits.
