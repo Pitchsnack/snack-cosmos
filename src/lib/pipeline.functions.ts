@@ -74,6 +74,13 @@ export type PipelineRow = {
   loiAcceptConsent?: LoiConsent | null;
   workflow?: DealWorkflow;
   listingRef?: string | null;
+  /** Public listing presentation used by the All deals Grid. */
+  listingCity?: string | null;
+  listingSector?: string | null;
+  listingCoverUrl?: string | null;
+  listingCoverArt?: string | null;
+  listingPublicImageId?: string | null;
+  listingManaged?: boolean;
   loiAmount: number | null;
   loiExclusivityDays: number | null;
   loiConditions: string | null;
@@ -96,7 +103,7 @@ export type PipelineRow = {
   exclusivityUntil: string | null;
   updatedAt: string;
   parties: { sellerCompany: string; codeName: string | null; buyerOrg: string; buyerName: string | null; sellerName: string | null };
-  counterparty: { name: string; sub: string; person: string | null; verified: boolean; logoUrl: string | null; logoFallbackUrl?: string | null };
+  counterparty: { name: string; sub: string; person: string | null; verified: boolean; logoUrl: string | null; ref?: string | null; country?: string | null };
   askingPrice: number | null;
   /** Active seller share (null when none / revoked). */
   share: { financials: boolean; valuation: boolean; allowDownload: boolean; sharedAt: string } | null;
@@ -227,7 +234,7 @@ async function userNames(ids: string[]) {
 /** Seller or buyer pipeline, depending on persona. */
 export const listPipeline = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => z.object({ as: z.enum(["seller", "buyer"]), id: z.string().uuid().optional() }).parse(d))
+  .inputValidator((d) => z.object({ as: z.enum(["seller", "buyer"]), id: z.string().uuid().optional(), media: z.boolean().optional() }).parse(d))
   .handler(async ({ data, context }) => {
     const sb = await admin();
     let rows: any[] = [];
@@ -257,39 +264,56 @@ export const listPipeline = createServerFn({ method: "GET" })
     const { deliveredKinds, ndaActive } = await import("./report-shares.server");
     const empty = { data: [] as any[] };
     // Independent lookups run in parallel.
-    const [{ data: hps }, { data: sts }, { data: owners }, { data: bvs }, { data: shares }, dkList] = await Promise.all([
-      hpIds.length ? sb.from("hidden_profiles").select("id, ref_no, code_name, region, asking_price, asking_price_thb, startup_id").in("id", hpIds) : empty,
-      stIds.length ? sb.from("startups").select("id, startup_name, sector, logo_url").in("id", stIds) : empty,
+    const [{ data: hps }, { data: sts }, { data: owners }, { data: bvs }, { data: shares }, { data: buyerProfiles }, dkList] = await Promise.all([
+      hpIds.length ? sb.from("hidden_profiles").select("id, ref_no, code_name, region, asking_price, asking_price_thb, startup_id, public_image_id, cover_art, live").in("id", hpIds) : empty,
+      stIds.length ? sb.from("startups").select("id, startup_name, sector, logo_url, city, headquarters").in("id", stIds) : empty,
       stIds.length ? sb.from("startup_ownership").select("startup_id, owning_agent_user_id").in("startup_id", stIds) : empty,
       buyerIds.length ? (await import("./profile-verification.server")).verificationsByUsers(sb, buyerIds, "user_id, company_name, buyer_type, status").then((mp: Map<string, any>) => ({ data: [...mp.values()] })) : empty,
       pipeIds.length ? sb.from("report_shares").select("*").in("pipeline_id", pipeIds).order("shared_at", { ascending: false }) : empty,
+      buyerIds.length ? sb.from("buyer_profiles").select("user_id, investor_id, logo_url, ref_no, country").in("user_id", buyerIds) : empty,
       Promise.all(stIds.map((id) => deliveredKinds(sb, id))),
     ]);
     const hpMap = Object.fromEntries((hps ?? []).map((h: any) => [h.id, h]));
     const stMap = Object.fromEntries((sts ?? []).map((s: any) => [s.id, s]));
     const ownerMap = Object.fromEntries((owners ?? []).map((o: any) => [o.startup_id, o.owning_agent_user_id]));
-    // Logos live in private storage; one batched signing call.
-    const logoPaths = (sts ?? []).map((s: any) => s.logo_url).filter((p: any): p is string => !!p && !/^https?:\/\//.test(p));
-    const {signPipelineLogos}=await import("./pipeline-logo.server");
-    const [names, signedRes] = await Promise.all([
-      userNames([...new Set([...buyerIds, ...Object.values(ownerMap), ...rows.map((r) => r.loi_accepted_by).filter(Boolean)])] as string[]),
-      data.as === "buyer" && logoPaths.length ? signPipelineLogos(sb.storage.from("pipeline-valuation"), logoPaths) : Promise.resolve({} as Record<string,{small:string;original:string}>),
-    ]);
-    const signedLogos=signedRes;
+    const bpMap: Record<string, any> = Object.fromEntries((buyerProfiles ?? []).map((b: any) => [b.user_id, b]));
+    const investorIds = [...new Set((buyerProfiles ?? []).map((b: any) => b.investor_id).filter(Boolean))] as string[];
+    const { data: investorRows } = investorIds.length
+      ? await sb.from("investors").select("id, investor_name, investor_type, logo_url, country").in("id", investorIds)
+      : empty;
+    const investorMap: Record<string, any> = Object.fromEntries((investorRows ?? []).map((i: any) => [i.id, i]));
     const bvMap: Record<string, any> = Object.fromEntries((bvs ?? []).map((b: any) => [b.user_id, { ...b }]));
-    // The linked Investors Directory row is the source of truth for name and type.
-    if (buyerIds.length) {
-      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-      const { data: links } = await supabaseAdmin
-        .from("buyer_profiles")
-        .select("user_id, investors:investor_id(investor_name, investor_type)")
-        .in("user_id", buyerIds);
-      for (const l of (links ?? []) as any[]) {
-        const inv = l.investors;
-        if (!inv) continue;
-        const cur = (bvMap[l.user_id] ??= {});
-        if (inv.investor_name) cur.company_name = inv.investor_name;
-        if (inv.investor_type) cur.buyer_type = inv.investor_type;
+    // The linked Investors Directory row owns identity and logo; only unlinked accounts use buyer_profiles.
+    for (const bp of (buyerProfiles ?? []) as any[]) {
+      const inv = investorMap[bp.investor_id];
+      if (!inv) continue;
+      const cur = (bvMap[bp.user_id] ??= {});
+      if (inv.investor_name) cur.company_name = inv.investor_name;
+      if (inv.investor_type) cur.buyer_type = inv.investor_type;
+    }
+    const logoPath = (r: any): string | null => {
+      if (!ndaActive(r)) return null;
+      if (data.as === "buyer") return stMap[r.startup_id]?.logo_url ?? null;
+      const bp = bpMap[r.buyer_user_id];
+      return bp?.investor_id ? investorMap[bp.investor_id]?.logo_url ?? null : bp?.logo_url ?? null;
+    };
+    const logoPaths = rows.map(logoPath).filter((p: any): p is string => !!p && !/^https?:\/\//.test(p));
+    const { signPipelineLogos, pipelineLogoUrl } = await import("./pipeline-logo.server");
+    const { provinceOnly } = await import("./public-listing");
+    const [names, signedLogos, managed, cover] = await Promise.all([
+      userNames([...new Set([...buyerIds, ...Object.values(ownerMap), ...rows.map((r) => r.loi_accepted_by).filter(Boolean)])] as string[]),
+      signPipelineLogos(sb.storage.from("startup-media"), logoPaths),
+      data.media && rows.length ? (await import("./managed.server")).managedStartupIds(sb, stIds) : Promise.resolve(new Set<string>()),
+      data.media && rows.length ? (await import("./cover-urls.server")).sectorCoverResolver() : Promise.resolve(null),
+    ]);
+    const coverUrls: Record<string, string | null> = {};
+    if (cover) {
+      for (let i = 0; i < rows.length; i += 6) {
+        await Promise.all(rows.slice(i, i + 6).map(async r => {
+          const hp = hpMap[r.hidden_profile_id];
+          const st = stMap[r.startup_id];
+          coverUrls[r.id] = hp ? await cover(st?.sector, hp.public_image_id) : null;
+        }));
       }
     }
 
@@ -309,12 +333,16 @@ export const listPipeline = createServerFn({ method: "GET" })
       const asking = data.as === "seller" || revealed0 ? thbOf(hp) : null;
       if (data.as === "seller") {
         const bv = bvMap[r.buyer_user_id] ?? {};
+        const bp = bpMap[r.buyer_user_id] ?? {};
+        const inv = investorMap[bp.investor_id];
         return mapRow(r, {
           name: revealed0 ? bv.company_name || names[r.buyer_user_id] || "Buyer" : bv.buyer_type || "Buyer",
           sub: bv.buyer_type || "Buyer",
           person: revealed0 ? names[r.buyer_user_id] ?? null : null,
           verified: bv.status === "verified",
-          logoUrl: null,
+          logoUrl: revealed0 ? pipelineLogoUrl(logoPath(r), signedLogos) : null,
+          ref: bp.ref_no ?? null,
+          country: inv?.country ?? bp.country ?? null,
         }, asking, parties, names);
       }
       const st = stMap[r.startup_id] ?? {};
@@ -324,17 +352,24 @@ export const listPipeline = createServerFn({ method: "GET" })
         sub: [st.sector, hp.region].filter(Boolean).join(" · "),
         person: null,
         verified: true,
-        // Identity stays hidden until the seller approves the NDA.
-        logoFallbackUrl: revealed && st.logo_url ? signedLogos[st.logo_url]?.original ?? null : null,
-        logoUrl: revealed && st.logo_url ? (signedLogos[st.logo_url]?.small ?? (/^https?:\/\//.test(st.logo_url) ? st.logo_url : null)) : null,
+        // Identity and its storage path stay hidden until the NDA is active.
+        logoUrl: revealed ? pipelineLogoUrl(logoPath(r), signedLogos) : null,
       }, asking, parties, names);
     });
     const dk: Record<string, Awaited<ReturnType<typeof deliveredKinds>>> = {};
     stIds.forEach((id, i) => { dk[id] = dkList[i]; });
     items.forEach((it, i) => {
       const r = rows[i];
-      it.listingRef = hpMap[r.hidden_profile_id]?.ref_no ?? null;
-      it.ownCompanyName = dealCompanyName(data.as === "seller", stMap[r.startup_id]?.startup_name, bvMap[r.buyer_user_id]?.company_name);
+      const hp = hpMap[r.hidden_profile_id];
+      const st = stMap[r.startup_id];
+      it.listingRef = hp?.ref_no ?? null;
+      it.listingCity = provinceOnly(st?.city, st?.headquarters);
+      it.listingSector = st?.sector ?? null;
+      it.listingCoverUrl = coverUrls[r.id] ?? null;
+      it.listingCoverArt = (hp?.live as any)?.cover_art ?? hp?.cover_art ?? null;
+      it.listingPublicImageId = hp?.public_image_id ?? null;
+      it.listingManaged = managed.has(r.startup_id);
+      it.ownCompanyName = dealCompanyName(data.as === "seller", st?.startup_name, bvMap[r.buyer_user_id]?.company_name);
       const mine = (shares ?? []).filter((x: any) => x.pipeline_id === r.id);
       const act = mine.find((x: any) => !x.revoked_at);
       const d = dk[r.startup_id];

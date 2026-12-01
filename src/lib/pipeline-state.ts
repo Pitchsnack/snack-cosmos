@@ -16,6 +16,15 @@ export function isPending(p: PipelineRow) {
   return !p.ndaApprovedAt || (!!p.loiSentAt && !p.loiAcceptedAt);
 }
 
+/** The same next-action sentence on List and Grid cards. */
+export function dealNextAction(p: PipelineRow, seller: boolean, t: (s: string) => string): string {
+  if (!p.loiSentAt && p.ndaApprovedAt) return t("next: a letter of intent, from either side");
+  if (p.loiAcceptedAt) return t("LOI accepted · next: optional steps, then payment");
+  const w = waitState(p, seller);
+  const other = seller ? t("the buyer") : t("the seller");
+  return `${t("waiting on")} ${w.onYou ? t("you") : other}: ${t(w.what)}`;
+}
+
 /** Who the Tracking card is waiting on, and for what. */
 export function waitState(p: PipelineRow, seller: boolean): { onYou: boolean; what: string } {
   if (!p.ndaApprovedAt) return { onYou: seller, what: seller ? "approve or decline the NDA request" : "approve your NDA request" };

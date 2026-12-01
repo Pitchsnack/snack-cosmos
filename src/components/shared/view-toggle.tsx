@@ -8,10 +8,13 @@ export function ViewToggle({
   value,
   onChange,
   className,
+  modes = ["grid", "split", "list"],
 }: {
   value: ViewMode;
   onChange: (v: ViewMode) => void;
   className?: string;
+  /** Pipeline uses only Grid/List; directory defaults remain unchanged. */
+  modes?: ViewMode[];
 }) {
   return (
     <div
@@ -22,18 +25,18 @@ export function ViewToggle({
         className,
       )}
     >
-      <Btn active={value === "grid"} onClick={() => onChange("grid")} label={setupText("Grid view")}>
+      {modes.includes("grid") && <Btn active={value === "grid"} onClick={() => onChange("grid")} label={setupText("Grid view")}>
         <Grid3X3 className="h-3.5 w-3.5" />
         <span className="hidden sm:inline">{setupText("Grid")}</span>
-      </Btn>
-      <Btn active={value === "split"} onClick={() => onChange("split")} label={setupText("Split view")}>
+      </Btn>}
+      {modes.includes("split") && <Btn active={value === "split"} onClick={() => onChange("split")} label={setupText("Split view")}>
         <Columns2 className="h-3.5 w-3.5" />
         <span className="hidden sm:inline">{setupText("Split")}</span>
-      </Btn>
-      <Btn active={value === "list"} onClick={() => onChange("list")} label={setupText("List view")}>
+      </Btn>}
+      {modes.includes("list") && <Btn active={value === "list"} onClick={() => onChange("list")} label={setupText("List view")}>
         <List className="h-3.5 w-3.5" />
         <span className="hidden sm:inline">{setupText("List")}</span>
-      </Btn>
+      </Btn>}
     </div>
   );
 }

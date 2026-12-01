@@ -72,7 +72,8 @@ export const getProfileBox = createServerFn({ method: "GET" })
       const scoped = await (await import("@/lib/workspace-scope.server")).scopeStartupIds(ctx.userId, ids);
       if (!scoped.includes(p.startup_id)) throw new Error("Not your deal");
     }
-    const valid = !!p.nda_approved_at && !p.ended_at && (!p.nda_expires_at || new Date(p.nda_expires_at).getTime() > Date.now());
+    const { ndaActive } = await import("./report-shares.server");
+    const valid = ndaActive(p) && !p.ended_at;
 
     const { data: bp } = await sb.from("buyer_profiles").select("investor_id, city, country, logo_url, sectors, deal_types, ticket_exact, ticket_min, ticket_max").eq("user_id", p.buyer_user_id).maybeSingle();
 
@@ -101,6 +102,9 @@ export const getProfileBox = createServerFn({ method: "GET" })
           ? [thb(bp?.ticket_min ?? inv?.min_ticket_size), thb(bp?.ticket_max ?? inv?.max_ticket_size)].filter(Boolean).join(" – ")
           : null;
       const web = inv?.website_url || null;
+      const logoPath = bp?.investor_id ? inv?.logo_url : bp?.logo_url;
+      const { signPipelineLogos, pipelineLogoUrl } = await import("./pipeline-logo.server");
+      const signed = await signPipelineLogos(sb.storage.from("startup-media"), logoPath ? [logoPath] : []);
       const rows = [
         { key: "Ticket size", value: ticket },
         { key: "Sectors", value: list(bp?.sectors?.length ? bp.sectors : inv?.preferred_industries) },
@@ -112,7 +116,7 @@ export const getProfileBox = createServerFn({ method: "GET" })
         org: {
           name: inv?.investor_name || per.organisation || per.name,
           line: [inv?.investor_type, bp?.city].filter(Boolean).join(" · ") || null,
-          logoUrl: bp?.logo_url || inv?.logo_url || null, rows,
+          logoUrl: pipelineLogoUrl(logoPath, signed), rows,
         },
       };
     }
@@ -124,6 +128,8 @@ export const getProfileBox = createServerFn({ method: "GET" })
       sb.from("hidden_profiles").select("code_name, ref_no, deal_type").eq("id", p.hidden_profile_id).maybeSingle(),
     ]);
     const per = await person(sb, own?.owning_agent_user_id ?? null, true);
+    const { signPipelineLogos, pipelineLogoUrl } = await import("./pipeline-logo.server");
+    const signed = await signPipelineLogos(sb.storage.from("startup-media"), st?.logo_url ? [st.logo_url] : []);
     const founded = [st?.year_founded ? String(st.year_founded) : null, st?.company_size ? `{n}:${st.company_size}` : null].filter(Boolean).join(" · ") || null;
     const web = st?.website_url || null;
     const rows = [
@@ -137,7 +143,7 @@ export const getProfileBox = createServerFn({ method: "GET" })
       org: {
         name: st?.startup_name || hp?.code_name || hp?.ref_no || "Business",
         line: [st?.sector, st?.address_province_state || st?.city].filter(Boolean).join(" · ") || null,
-        logoUrl: st?.logo_url || null, rows,
+        logoUrl: pipelineLogoUrl(st?.logo_url, signed), rows,
       },
     };
   });

@@ -22,7 +22,7 @@ vi.mock('@/integrations/supabase/client.server', () => ({ supabaseAdmin: { from:
 vi.mock('@/lib/workspace-scope.server', () => ({ scopeStartupIds: async (_user: string, ids: string[]) => ids.filter(id => id === 'mine') }));
 vi.mock('@/lib/report-shares.server', () => ({ deliveredKinds: async () => ({ financials: false, valuation: false }), ndaActive: () => false }));
 vi.mock('@/lib/profile-verification.server', () => ({ verificationsByUsers: async () => new Map() }));
-vi.mock('@/lib/pipeline-logo.server', () => ({ signPipelineLogos: vi.fn() }));
+vi.mock('@/lib/pipeline-logo.server', () => ({ signPipelineLogos: vi.fn(async () => ({})), pipelineLogoUrl: () => null }));
 import { listPipeline } from '../../src/lib/pipeline.functions';
 const id = 'b768319b-0e70-4ed2-9366-76668bf40c02';
 const otherId = 'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa';

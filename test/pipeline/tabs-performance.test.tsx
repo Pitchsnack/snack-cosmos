@@ -102,15 +102,17 @@ describe('Pipeline navigation and construction', () => {
     expect(PIPELINE_REVIEW_REFRESH.refetchOnWindowFocus).toBe('always');
   });
 
-  it('signs the avatar for 88 by 88 pixels without creating stored files', async () => {
-    const bucket = { createSignedUrls: vi.fn(async () => ({ data: [{ path: 'logo.png', signedUrl: 'original' }] })), createSignedUrl: vi.fn(async () => ({ data: { signedUrl: 'small' } })) };
-    const result = await signPipelineLogos(bucket, ['logo.png']);
-    expect(bucket.createSignedUrl).toHaveBeenCalledWith('logo.png', 3600, { transform: { width: 88, height: 88, resize: 'contain' } });
-    expect(result['logo.png']).toEqual({ small: 'small', original: 'original' });
+  it('signs original logos once in a batch, without transforms or stored copies', async () => {
+    const bucket = { createSignedUrls: vi.fn(async () => ({ data: [{ path: 'logo.png', signedUrl: 'original' }] })), createSignedUrl: vi.fn() };
+    const result = await signPipelineLogos(bucket, ['logo.png', 'logo.png']);
+    expect(bucket.createSignedUrls).toHaveBeenCalledWith(['logo.png'], 3600);
+    expect(bucket.createSignedUrl).not.toHaveBeenCalled();
+    expect(result['logo.png']).toBe('original');
   });
 
-  it('keeps the original logo if transformation signing is unavailable', async () => {
-    const bucket = { createSignedUrls: async () => ({ data: [{ path: 'logo.png', signedUrl: 'original' }] }), createSignedUrl: async () => ({ error: 'unavailable' }) };
-    expect((await signPipelineLogos(bucket, ['logo.png']))['logo.png']).toEqual({ small: 'original', original: 'original' });
+  it('makes no signing request when there are no logos', async () => {
+    const bucket = { createSignedUrls: vi.fn(), createSignedUrl: vi.fn() };
+    expect(await signPipelineLogos(bucket, [])).toEqual({});
+    expect(bucket.createSignedUrls).not.toHaveBeenCalled();
   });
 });

@@ -11,7 +11,7 @@ export function usePipelineChoice(th: boolean) {
     mutationFn: (op: ReturnType<typeof cache.begin>) => cache.run(op, input => save({ data: input })),
     onError: error => toast.error(choiceSaveError(error, th ? 'บันทึกตัวเลือกไม่สำเร็จ กรุณาลองอีกครั้ง' : "Couldn't save your choice. Please try again.")),
     onSettled: (_data, _error, op) => {
-      void cache.settle(op.input, async () => (await read({ data: { as: op.input.side, id: op.input.id } }))[0] ?? null);
+      void cache.settle(op.input, async () => (await read({ data: { as: op.input.side, id: op.input.id, media: true } }))[0] ?? null);
     },
     retry: false,
   });

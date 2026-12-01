@@ -1,8 +1,8 @@
 # Pipeline logos and All deals Grid (Dec 1)
-- [ ] Sign active-NDA counterpart logos from `startup-media` in one batch, without transforms or raw paths, in deal lists and profile boxes.
-- [ ] Reuse a 114×52px logo/initials box across List, Grid, watchlist and History while preserving pending/ended privacy.
-- [ ] Add All-deals-only persistent Grid/List, compact progress cards with real covers and Managed by, and a shared-dialog full `TrackingCard` pop-up.
-- [ ] Add signing/privacy/Grid tests and run focused regressions, TypeScript and automatic checks without sign-in, browser checks, screenshots or record changes.
+- [x] Sign active-NDA counterpart logos from `startup-media` in one batch, without transforms or raw paths, in deal lists and profile boxes.
+- [x] Reuse a 114×52px logo/initials box across List, Grid, watchlist and History while preserving pending/ended privacy.
+- [x] Add All-deals-only persistent Grid/List, compact progress cards with real covers and Managed by, and a shared-dialog full `TrackingCard` pop-up.
+- [x] Add signing/privacy/Grid tests and run focused regressions, TypeScript and automatic checks without sign-in, browser checks, screenshots or record changes.
 
 # Requests to PitchSnack (Dec 1)
 - [x] Add Admin-only request notes and transactional status/note history without altering existing requests.

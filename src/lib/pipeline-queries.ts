@@ -8,7 +8,7 @@ import { pipelineStep, signedPipelineOpen, type PipelinePageKey } from './pipeli
 
 export function pipelineQueryOptions(as: 'seller' | 'buyer') {
   return {
-    deals: queryOptions({ queryKey: ['pipeline', as], queryFn: () => listPipeline({ data: { as } }), retry: false }),
+    deals: queryOptions({ queryKey: ['pipeline', as], queryFn: () => listPipeline({ data: { as, media: true } }), retry: false }),
     stars: queryOptions({ queryKey: ['pipeline', 'watchlist', as], queryFn: () => listDealWatchlist(), retry: false }),
     invites: queryOptions<(BuyerInvitation | SellerInvitation)[]>({ queryKey: ['invitations', as], queryFn: () => as === 'seller' ? listSellerInvitations() : listMyInvitations(), retry: false }),
     reports: queryOptions({ queryKey: ['reports-hub', 'pipeline-summary', as], queryFn: () => getPipelineReportSummaries({ data: { as } }), retry: false }),

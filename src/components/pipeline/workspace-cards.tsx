@@ -33,7 +33,7 @@ import {
 } from "@/lib/pipeline.functions";
 import { ReviewInvestorDialog } from "@/components/marketplace/seller-invitations";
 import { withdrawNdaRequest } from "@/lib/favourites.functions";
-import { STEPS, currentStep, isPending, waitState } from "@/lib/pipeline-state";
+import { STEPS, currentStep, dealNextAction, isPending, waitState } from "@/lib/pipeline-state";
 import { WithdrawLink, WithdrawnPill, EndedBox, withdrewText, closedWhen } from "@/components/pipeline/withdraw-deal";
 import { ReportViewer, CompareReports, InvestorProfile, SellerProfile, NdaDialog, LoiDialog as LoiDocDialog } from "@/components/pipeline/pipeline-dialogs";
 import { Tooltip as TT, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -53,25 +53,12 @@ function day(s: string | null) {
 function initials(s: string) {
   return s.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase() || "?";
 }
-export function Avatar({ name, tone = "violet", logoUrl, logoFallbackUrl }: { name: string; tone?: "violet" | "orange"; logoUrl?: string | null; logoFallbackUrl?: string | null }) {
-  const [failed, setFailed] = useState<string[]>([]);
-  const src = [logoUrl, logoFallbackUrl].find(url => url && !failed.includes(url));
-  if (src) {
-    return (
-      <img
-        src={src}
-        alt={name}
-        onError={() => setFailed(urls => [...urls, src])}
-        className="h-11 w-11 shrink-0 rounded-[10px] border border-border bg-white object-contain"
-      />
-    );
-  }
-  return (
-    <div className={cn("grid h-11 w-11 shrink-0 place-items-center rounded-[10px] text-[15px] font-bold text-white",
-      tone === "violet" ? "bg-gradient-to-br from-[#8b5cf6] to-[#6d28d9]" : "bg-gradient-to-br from-[#fb923c] to-[#ea580c]")}>
-      {initials(name)}
-    </div>
-  );
+export function Avatar({ name, logoUrl, pending = false }: { name: string; logoUrl?: string | null; pending?: boolean }) {
+  const [failed, setFailed] = useState<string | null>(null);
+  const src = !pending && logoUrl && logoUrl !== failed ? logoUrl : null;
+  return <div className="deal-logo-box" data-tone={pending ? "pending" : "violet"}>
+    {src ? <img src={src} alt={name} onError={() => setFailed(src)} /> : initials(name)}
+  </div>;
 }
 function Pill({ children, tone }: { children: React.ReactNode; tone: "blue" | "green" | "amber" | "gray" }) {
   const c = { blue: "bg-info/10 text-info", green: "bg-success/15 text-success", amber: "bg-warning/20 text-accent-dark", gray: "bg-muted text-muted-foreground" }[tone];
@@ -215,13 +202,9 @@ export function TrackingCard({ p, seller, open, onToggle, onEnded, t, starred, o
     <div id={`deal-${p.id}`} className={cn("overflow-hidden rounded-[14px] border border-[#E5E7EB] bg-card transition-shadow hover:border-[#D9DCE2]", open && "shadow-[0_6px_20px_rgba(16,24,40,.06)]")}>
       <div role="button" tabIndex={0} onClick={onToggle} aria-expanded={open}
         onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); onToggle(); } }}
-        className="grid w-full cursor-pointer grid-cols-[40px_minmax(0,1fr)_auto] items-center gap-[14px] px-5 pt-4 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#2563EB]">
-        <div className="[&>*]:!h-10 [&>*]:!w-10 [&>*]:!text-[14px]">
-          {wd
-            ? <span className="grid place-items-center rounded-full bg-gradient-to-b from-[#A3A9B6] to-[#7C8496] font-bold text-white">{p.counterparty.name.split(/\s+/).filter(Boolean).slice(0, 2).map((x) => x[0]).join("").toUpperCase()}</span>
-            : pendingNda ? <span className="pipeline-request-tile">{initials(p.counterparty.name)}</span> : <Avatar name={p.counterparty.name} tone={seller ? "violet" : "orange"} logoUrl={p.counterparty.logoUrl} logoFallbackUrl={p.counterparty.logoFallbackUrl} />}
-        </div>
-        <div className="min-w-0">
+        className="deal-card-top">
+        <Avatar name={p.counterparty.name} logoUrl={p.counterparty.logoUrl} pending={pendingNda} />
+        <div className="deal-card-identity">
           <div className="flex min-w-0 items-center gap-2 whitespace-nowrap">
             <span className={cn("truncate text-[16px] font-bold", wd && "text-[#374151] dark:text-[#D1D5DB]")}>{p.counterparty.name}</span>
             {wd && <WithdrawnPill t={t} />}
@@ -236,7 +219,7 @@ export function TrackingCard({ p, seller, open, onToggle, onEnded, t, starred, o
             {[p.counterparty.sub, p.loiAmount ? `${(p.loiFrom??"buyer")===(seller?"seller":"buyer")?t(seller?"your price":"your offer"):t((p.loiFrom??"buyer")==="seller"?"seller’s price":"offer")} ${money(p.loiAmount)}` : null].filter(Boolean).join(" · ")}
             {" · "}
             {wd ? <span className="font-semibold text-[#4B5563]">{withdrewText(wd, t)}</span> : <span className={cn("font-semibold", w.onYou ? "text-[#B45309]" : "text-[#6B7280]")}>
-              {!p.loiSentAt&&p.ndaApprovedAt?t("next: a letter of intent, from either side"):p.loiAcceptedAt?t("LOI accepted · next: optional steps, then payment"):`${t("waiting on")} ${w.onYou?t("you"):other}: ${t(w.what)}`}
+              {dealNextAction(p, seller, t)}
             </span>}
           </div>
         </div>
