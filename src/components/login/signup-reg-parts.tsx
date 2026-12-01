@@ -155,7 +155,6 @@ export function UnavailableDialog({ open, lang, reg, onClose, onRetry, onContact
   return (
     <SrDialog open={open} onClose={onClose} closable title={R.unReachTitle[lang]} lang={lang} mainRef={main}>
       <Head title={R.unReachTitle[lang]} sub={tx(lang, R.regNo, { number: reg })} />
-      <p className="sr-p">{R.unReachA[lang]}</p>
       <p className="sr-p">{R.unReachB[lang]}</p>
       <div className="sr-stack">
         <button ref={main} type="button" className="sr-btn navy" onClick={onRetry}>{R.tryAgain[lang]}</button>

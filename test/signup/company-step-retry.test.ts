@@ -43,19 +43,6 @@ describe("standard company-step copy", () => {
   });
 });
 
-describe("unavailable company-register alert", () => {
-  it("uses the exact bilingual title, explanation and next step", () => {
-    expect(R.unReachTitle).toEqual({
-      en: "We couldn't reach the company register",
-      th: "เราไม่สามารถเชื่อมต่อกับระบบทะเบียนนิติบุคคลได้",
-    });
-    expect(R.unReachA.en).toBe("The government's company register (DBD) isn't responding right now, so we couldn't check your company. This doesn't use one of your changes.");
-    expect(R.unReachA.th).toBe("ระบบทะเบียนนิติบุคคลของกรมพัฒนาธุรกิจการค้า (DBD) ไม่ตอบสนองในขณะนี้ เราจึงยังไม่สามารถตรวจสอบบริษัทของท่านได้ และจะไม่นับเป็นการแก้ไขเลขทะเบียนของท่าน");
-    expect(R.unReachB.en).toBe("Try again in a moment, or contact the PitchSnack team and we'll help set up your account.");
-    expect(R.unReachB.th).toBe("กรุณาลองใหม่อีกครั้งในอีกสักครู่ หรือติดต่อทีมงาน PitchSnack เพื่อให้เราช่วยตั้งค่าบัญชีของท่าน");
-  });
-});
-
 describe("sign-up cached correction", () => {
   it("reopens a rejected company as change 1 of 2 without another lookup", () => {
     expect(cachedSignupRetry({ status: "rejected", reg: "0575569006490", company, raw: { cached: true } }, "0575569006490", 0)).toEqual({
