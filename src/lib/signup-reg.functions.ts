@@ -336,7 +336,7 @@ export const sendSetupRequest = createServerFn({ method: "POST" })
     const email = data.email.toLowerCase();
     const since = new Date(Date.now() - 3600_000).toISOString();
     const { count } = await sb.from("contact_enquiries").select("id", { count: "exact", head: true }).gte("created_at", since).or(ipHash ? `email.eq.${email},ip_hash.eq.${ipHash}` : `email.eq.${email}`);
-    if ((count ?? 0) >= 5) throw new Error("Too many requests. Please try again later.");
+    if ((count ?? 0) >= 4) throw new Error("Too many requests. Please try again later.");
 
     let userId: string | null = null;
     let tried: string[] = [];
@@ -353,24 +353,12 @@ export const sendSetupRequest = createServerFn({ method: "POST" })
     }
     const REASON_EN: Record<string, string> = { no_number: "No Thai registration number", individual: "Individual Investor without a company", outside_buyer: "Investment firm outside Thailand", outside_advisor: "Advisory firm outside Thailand", check_failed: "Company check failed", too_many: "Too many checks" };
     const message = [`Set-up request: ${REASON_EN[data.reason]}`, `Role: ${data.role}`, `Country: ${data.country}`, `Phone: ${data.phone}`, tried.length ? `Registration numbers tried: ${tried.join(", ")}` : null, data.note ? `Note: ${data.note}` : null].filter(Boolean).join("\n");
-    const ym = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Bangkok", year: "2-digit", month: "2-digit" }).formatToParts(new Date());
-    const yymm = `${ym.find((p) => p.type === "year")!.value}${ym.find((p) => p.type === "month")!.value}`;
-    let reference = "";
-    for (let i = 0; i < 6; i++) {
-      reference = `ENQ-${yymm}-${String(Math.floor(Math.random() * 10000)).padStart(4, "0")}`;
-      const { error } = await sb.from("contact_enquiries").insert({
-        reference, role: data.role === "advisor" ? "partner" : data.role, topic: "account", name: data.name, company: data.company || null, email, phone: null,
+    const { insertSetupRequest, sendSetupEmails } = await import("./setup-request-email.server");
+    const reference = await insertSetupRequest(sb, {
+        role: data.role === "advisor" ? "partner" : data.role, topic: "account", name: data.name, company: data.company || null, email, phone: data.phone,
         message, language: data.lang, consent_at: new Date().toISOString(), user_id: null, ip_hash: ipHash, setup_reason: data.reason, reg_tried: tried,
       });
-      if (!error) break;
-      if (!String(error.message).includes("duplicate") || i === 5) throw new Error("Could not send the request");
-    }
-    try {
-      const { sendTemplateEmail } = await import("@/lib/email-templates/send-email");
-      const rows: [string, string][] = [["Reference", reference], ["Reason", REASON_EN[data.reason]!], ["Role", data.role], ["Name", data.name], ["Company", data.company || "—"], ["Email", email], ["Phone", data.phone], ["Country", data.country], ["Numbers tried", tried.join(", ") || "—"]];
-      const r = await sendTemplateEmail("contact-team", "support@pitchsnack.com", { templateData: { reference, role: data.role, topic: "Set-up request", rows, message }, idempotencyKey: `setup-team-${reference}` });
-      await sb.from("email_alert_log").insert({ alert_key: "Contact enquiry", role: "team", user_id: null, email: "support@pitchsnack.com", subject: `Set-up request · ${reference}`, ref_key: `contact:${reference}:team`, status: r.sent ? "sent" : "suppressed" });
-    } catch (e) { console.error("setup request email", e); }
+    await sendSetupEmails(sb, { reference, source: "signup", role: data.role, reason: data.reason, name: data.name, email, phone: data.phone, country: data.country, company: data.company, note: data.note, lang: data.lang, message, tried, userId: null });
 
     // After a failed check or too many checks, the pending sign-up goes: sign-in user, answers and logo.
     if (userId && pendingRow && !pendingRow.registered_at && (data.reason === "check_failed" || data.reason === "too_many")) {

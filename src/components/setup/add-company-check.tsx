@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { DialogOverlay, DialogPortal } from "@/components/ui/dialog";
 import { ConfirmRegDialog, FoundDialog, NotFoundDialog, SetupRequest, SimpleDialog, VerifyingDialog } from "@/components/login/signup-reg-parts";
@@ -42,6 +42,7 @@ export function AddCompanyCheck({ kind, open, onClose, onYes }: { kind: Kind; op
   const run = useServerFn(runAddCheck);
   const answerFn = useServerFn(answerAddCheck);
   const sendReq = useServerFn(sendAddSetupRequest);
+  const qc = useQueryClient();
   const contactFn = useServerFn(getAddContactDefaults);
   const me = useQuery({ queryKey: ["add-contact-defaults"], queryFn: () => contactFn(), staleTime: 5 * 60_000 });
   const session = useRef(sessionKey());
@@ -128,6 +129,7 @@ export function AddCompanyCheck({ kind, open, onClose, onYes }: { kind: Kind; op
   const init = { name: me.data?.name ?? "", email: me.data?.email ?? "", phone: me.data?.phone ?? "", company: b.coName, country: kind === "seller" ? "Thailand" : b.country };
   const onSend = async (reason: SetupReason, v: { name: string; email: string; phone: string; company: string | null; country: string; note: string | null }) => {
     await sendReq({ data: { kind, reason, lang, session: session.current, ...v } });
+    await Promise.all([qc.invalidateQueries({ queryKey: ["own-setup-request"] }), qc.invalidateQueries({ queryKey: ["approvals"] })]);
   };
 
   function backFromSetupCard() {

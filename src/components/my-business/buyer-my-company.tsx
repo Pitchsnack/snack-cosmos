@@ -1,4 +1,5 @@
 import { CompanyScrollLayout } from "./company-scroll-layout";
+import { SetupRequestNotice } from "./setup-request-notice";
 import { CARD_COLUMN_GRID } from "@/components/my-business/card-column";
 import { setupText, tr } from "@/i18n/language";
 import { buyerListingName, buyerWantFilled } from "@/lib/buyer-listing-identity";
@@ -242,6 +243,7 @@ export function BuyerMyCompany() {
           </div>
           {addProfile.dialog}{isAdmin && <AddInvestorProfileButton onClick={() => void addProfile.run()} busy={addProfile.busy} />}
         </div>
+        <SetupRequestNotice />
         {extras}
         <div className={`grid ${CARD_COLUMN_GRID}`} style={{ fontFamily: '"DM Sans", system-ui, sans-serif' }}>
           <BuyerDirectoryItem p={p} org={org} d={inv.data} mode="split" selected onClick={() => setView("public")} />
@@ -257,6 +259,7 @@ export function BuyerMyCompany() {
     return (
       <div className="space-y-6">
         <h1 className="text-3xl font-semibold tracking-tight">{setupText("My Company")}</h1>
+        <SetupRequestNotice />
         <CompanyScrollLayout listLabel={tr("Your investor profiles")} panelLabel={org.name || tr("My Company")} selectedKey={`${selectedExtra ?? p.user_id}:${view}`} resetKey={buyerScrollReset}
           list={<div className="space-y-5">{extraList}<div data-company-selected={!selectedExtra} onClick={() => setSelectedExtra(null)}><BuyerFolderCard p={p} org={org} view={view} onView={setView} /></div></div>} panel={extraPanel ?? rightPanel} />
         {edit && <EditDialog section={edit} p={p} org={org} onClose={() => setEdit(null)} />}
@@ -288,6 +291,7 @@ export function BuyerMyCompany() {
             : <AddInvestorProfileButton onClick={() => (setup ? openWizard() : setNewOpen(true))} />}
         </div>
       </div>
+      <SetupRequestNotice />
       <div className="flex flex-wrap items-center gap-2">
         <div className="flex min-w-[16rem] flex-1 items-center gap-2 rounded-md bg-muted/60 px-3">
           <Search className="h-4 w-4 text-muted-foreground" />

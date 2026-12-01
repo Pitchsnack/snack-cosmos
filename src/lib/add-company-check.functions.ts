@@ -196,19 +196,19 @@ export const sendAddSetupRequest = createServerFn({ method: "POST" })
     const sb = await admin();
     const since = new Date(Date.now() - 3600_000).toISOString();
     const { count } = await sb.from("contact_enquiries").select("id", { count: "exact", head: true }).eq("user_id", context.userId).gte("created_at", since);
-    if ((count ?? 0) >= 5) throw new Error("Too many requests. Try again later.");
+    if ((count ?? 0) >= 4) throw new Error("Too many requests. Try again later.");
     const { data: u } = await sb.from("users").select("email, first_name, last_name").eq("id", context.userId).maybeSingle();
     const email = data.email || u?.email || ((context.claims as any)?.email as string) || "";
     const name = data.name || [u?.first_name, u?.last_name].filter(Boolean).join(" ") || email;
     const tried = data.session ? ((await sb.from("registration_attempts").select("reg_no").eq("session_key", data.session).eq("user_id", context.userId)).data ?? []).map((r: any) => r.reg_no) : [];
-    const ref = `SU-${Date.now().toString(36).toUpperCase()}`;
+    const { insertSetupRequest, sendSetupEmails } = await import("./setup-request-email.server");
     const message = [`+ Add profile set-up request (${data.kind}): ${data.reason}`, `Country: ${data.country}`, data.phone ? `Phone: ${data.phone}` : null, tried.length ? `Registration numbers tried: ${tried.join(", ")}` : null, data.note ? `Note: ${data.note}` : null].filter(Boolean).join("\n");
-    const { error } = await sb.from("contact_enquiries").insert({
-      reference: ref, role: data.kind === "seller" ? "seller" : data.kind === "buyer" ? "buyer" : "partner", topic: "account", name, company: data.company || null, email,
+    const ref = await insertSetupRequest(sb, {
+      role: data.kind === "seller" ? "seller" : data.kind === "buyer" ? "buyer" : "partner", topic: "account", name, company: data.company || null, email, phone: data.phone,
       message, language: data.lang, consent_at: new Date().toISOString(), user_id: context.userId, setup_reason: data.reason, reg_tried: tried,
     });
-    if (error) throw new Error(error.message);
-    return { ok: true };
+    await sendSetupEmails(sb, { reference: ref, source: "add", role: data.kind, reason: data.reason, name, email, phone: data.phone, country: data.country, company: data.company, note: data.note, lang: data.lang, message, tried, userId: context.userId });
+    return { ok: true, reference: ref };
   });
 
 /** The contact form's defaults: name, email and phone from the signed-in account. */

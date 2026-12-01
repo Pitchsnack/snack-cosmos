@@ -1,4 +1,5 @@
 import { CompanyScrollLayout } from "@/components/my-business/company-scroll-layout";
+import { SetupRequestNotice } from "@/components/my-business/setup-request-notice";
 import { CARD_COLUMN_GRID } from "@/components/my-business/card-column";
 import { licenceName } from "@/lib/advisor-licences";
 import { setupText, useTranslation } from "@/i18n/language";
@@ -146,6 +147,7 @@ export function AdvisorMyCompany({ initialOpen }: { initialOpen?: string } = {})
       <div className="space-y-5">
         {addDialog}
         <h1 className="text-3xl font-semibold tracking-tight text-foreground">{setupText("My Company")}</h1>
+        <SetupRequestNotice />
         {isLoading ? (
           <div className={`grid ${CARD_COLUMN_GRID}`}><Skeleton className="h-[420px]" /><Skeleton className="h-[620px]" /></div>
         ) : firms.length === 0 ? (
@@ -190,6 +192,7 @@ export function AdvisorMyCompany({ initialOpen }: { initialOpen?: string } = {})
         </div>
       </div>
 
+      <SetupRequestNotice />
       <div className="flex flex-wrap items-center gap-2">
         <div className="relative min-w-[16rem] flex-1">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />

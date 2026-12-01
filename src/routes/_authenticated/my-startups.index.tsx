@@ -1,4 +1,5 @@
 import { setupText } from "@/i18n/language";
+import { SetupRequestNotice } from "@/components/my-business/setup-request-notice";
 import { CARD_COLUMN_GRID } from "@/components/my-business/card-column";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "@/i18n/language";
@@ -167,6 +168,7 @@ function MyStartupsPageInner() {
     return (
       <div className="space-y-6">
         <h1 className="text-3xl font-semibold tracking-tight">{t("My Company")}</h1>
+        <SetupRequestNotice />
         {isLoading && items.length === 0 ? (
           <div className={`grid ${CARD_COLUMN_GRID}`}><Skeleton className="h-[320px]" /><Skeleton className="h-[420px]" /></div>
         ) : items.length === 0 ? (
@@ -235,6 +237,7 @@ function MyStartupsPageInner() {
         </div>
       </div>
 
+      <SetupRequestNotice />
       <div className="flex flex-wrap items-center gap-2">
         <div className="flex flex-1 min-w-[16rem] items-center gap-2 rounded-md bg-muted/60 px-3">
           <Search className="h-4 w-4 text-muted-foreground" />

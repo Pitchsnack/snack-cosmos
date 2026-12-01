@@ -1,3 +1,9 @@
+# Requests to PitchSnack (Dec 1)
+- [x] Add Admin-only request notes and transactional status/note history without altering existing requests.
+- [x] Share ENQ references, trimmed phone storage, team emails and bilingual set-up confirmations across sign-up and + Add; enforce the brief's four-per-hour set-up limit.
+- [x] Add Approvals Requests queue, review actions and live counts; show the latest open + Add request on My Company.
+- [x] Code-only verification: 68 new tests, 7 existing queue tests and 56 other regressions pass; three unchanged buyer-identity tests still assert the earlier optional Wants-to-buy rule. Preview build OK. Supplied reference opened; current five requests remain New (two set-up, three Contact), with zero notes/history events. No sign-ins, real requests or app-browser checks; detailed change report provided in Files.
+
 # Approvals Published-as fallback (Nov 30)
 - [x] Fall back to the listing's own published name when a Control-written code_name has no seller suggestion, so the Published as box opens filled in; the seller-suggested column still reads Not given.
 - [x] Five fallback tests plus the existing one-step review and queue-column regressions pass; preview build OK. No data or record changes and no sign-in.

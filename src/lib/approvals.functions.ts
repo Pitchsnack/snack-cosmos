@@ -243,6 +243,8 @@ export const pendingApprovalsCount = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     const { data: isAdmin } = await (context.supabase as any).rpc("is_control", { _user_id: context.userId });
     if (!isAdmin) return 0;
+    const { data: role } = await (context.supabase as any).rpc("account_role_of", { _uid: context.userId });
+    if (role !== "admin") return 0;
     const sb = await admin();
     // One-step approval: one count for Sellers + Buyers + Advisors waiting.
     // Buyer profile and verification move together, so they count once.
@@ -252,7 +254,8 @@ export const pendingApprovalsCount = createServerFn({ method: "GET" })
     const { count: e } = await sb.from("advisor_firms").select("id", { count: "exact", head: true }).eq("advisor_verification", "pending");
     const { listAdminExtraBuyerApprovals } = await import("./buyer-approval-profile.server");
     const extraBuyers = await listAdminExtraBuyerApprovals(sb, ["in_review"]);
-    return (a ?? 0) + (d ?? 0) + extraBuyers.length + (e ?? 0);
+    const { count: requests } = await sb.from("contact_enquiries").select("id", { count: "exact", head: true }).eq("status", "new");
+    return (a ?? 0) + (d ?? 0) + extraBuyers.length + (e ?? 0) + (requests ?? 0);
   });
 
 export const getListingReview = createServerFn({ method: "GET" })

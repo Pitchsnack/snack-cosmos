@@ -1,2 +1,3 @@
 - Review Translation/Save uses saveOneStepReview: Thai twins always, English only where empty; unverified published values live in server-only review_draft so live listings never change before Verify and publish.
 - Handler regression tests use vitest.handlers.config.ts to bypass Start's SSR RPC transform; ordinary review tests retain the default config.
+- Requests uses a Control+Admin-checked server reader and an atomic status/note RPC; My Company gets only a user-scoped banner DTO and emails share collision-checked references and event-keyed logs, preventing private request notes leaking to users.

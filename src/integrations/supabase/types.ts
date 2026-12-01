@@ -2236,6 +2236,7 @@ export type Database = {
       }
       contact_enquiries: {
         Row: {
+          admin_note: string | null
           company: string | null
           consent_at: string
           created_at: string
@@ -2255,6 +2256,7 @@ export type Database = {
           user_id: string | null
         }
         Insert: {
+          admin_note?: string | null
           company?: string | null
           consent_at: string
           created_at?: string
@@ -2274,6 +2276,7 @@ export type Database = {
           user_id?: string | null
         }
         Update: {
+          admin_note?: string | null
           company?: string | null
           consent_at?: string
           created_at?: string
@@ -2293,6 +2296,44 @@ export type Database = {
           user_id?: string | null
         }
         Relationships: []
+      }
+      contact_enquiry_events: {
+        Row: {
+          admin_user_id: string
+          created_at: string
+          enquiry_id: string
+          from_status: string | null
+          id: string
+          kind: string
+          to_status: string | null
+        }
+        Insert: {
+          admin_user_id: string
+          created_at?: string
+          enquiry_id: string
+          from_status?: string | null
+          id?: string
+          kind: string
+          to_status?: string | null
+        }
+        Update: {
+          admin_user_id?: string
+          created_at?: string
+          enquiry_id?: string
+          from_status?: string | null
+          id?: string
+          kind?: string
+          to_status?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "contact_enquiry_events_enquiry_id_fkey"
+            columns: ["enquiry_id"]
+            isOneToOne: false
+            referencedRelation: "contact_enquiries"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       contact_requests: {
         Row: {
@@ -8412,6 +8453,10 @@ export type Database = {
       address_place: {
         Args: { _country: string; _district: string; _province: string }
         Returns: string
+      }
+      admin_contact_enquiry_save: {
+        Args: { _id: string; _kind: string; _note?: string; _status?: string }
+        Returns: undefined
       }
       admin_create_ownerless_advisor_firm: {
         Args: { _name: string }

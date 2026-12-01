@@ -21,6 +21,7 @@
 @import "./styles/standard-browse-card.css";
 @import "./styles/approval-banners.css";
 @import "./styles/approval-review.css";
+@import "./styles/admin-requests.css";
 @import "./styles/advisor-compact.css";
 @import "./styles/seller-website-setup.css";
 @import "./styles/my-company-scroll.css";
@@ -102,6 +103,20 @@
 
 :root {
   --seller-action-border: #DCDFE5;
+  --enquiry-new-bg: #EFF6FF;
+  --enquiry-new-ink: #1D4ED8;
+  --enquiry-new-line: #BFDBFE;
+  --enquiry-contacted-bg: #FFFBEB;
+  --enquiry-contacted-ink: #B45309;
+  --enquiry-contacted-line: #FCD34D;
+  --enquiry-done-bg: #ECFDF5;
+  --enquiry-done-ink: #047857;
+  --enquiry-done-line: #A7F3D0;
+  --enquiry-kind-bg: #EEF2FF;
+  --enquiry-kind-ink: #4338CA;
+  --enquiry-kind-line: #C7D2FE;
+  --enquiry-reason-bg: #F5F3FF;
+  --enquiry-reason-line: #DDD6FE;
   --seller-action-ink: #1E2A4A;
   --seller-action-hover: #EFF6FF;
   --seller-action-hover-border: #93C5FD;

@@ -12,7 +12,7 @@ const input = z.object({
   name: z.string().trim().min(2).max(120),
   company: z.string().trim().max(160).optional().nullable(),
   email: z.string().trim().email().max(254),
-  phone: z.string().regex(/^\d{8,10}$/).optional().nullable(),
+  phone: z.string().trim().regex(/^\d{8,10}$/).optional().nullable(),
   message: z.string().trim().min(20).max(2000),
   language: z.enum(["th", "en"]),
   consent: z.literal(true),
@@ -44,9 +44,9 @@ export const sendContactEnquiry = createServerFn({ method: "POST" })
       const { data: u } = await sb.auth.getUser(auth.slice(7));
       userId = u?.user?.id ?? null;
     }
-    const phone = data.phone ? `+66${data.phone.replace(/^0/, "")}` : null;
+    const phone = data.phone?.trim() || null;
     const ym = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Bangkok", year: "2-digit", month: "2-digit" }).formatToParts(new Date());
-    const yymm = `${ym.find((p) => p.type === "year")!.value}${ym.find((p) => p.type === "month")!.value}`;
+    const yymm = `${ym.find((p) => p.type === "year")?.value ?? ""}${ym.find((p) => p.type === "month")?.value ?? ""}`;
     let reference = "";
     for (let i = 0; i < 6; i++) {
       reference = `ENQ-${yymm}-${String(Math.floor(Math.random() * 10000)).padStart(4, "0")}`;
@@ -70,7 +70,7 @@ export const sendContactEnquiry = createServerFn({ method: "POST" })
     const first = data.name.split(/\s+/)[0]!;
     await log(email, th ? `เราได้รับคำถามของท่านแล้ว · ${reference}` : `We have your enquiry · ${reference}`, "sender", () =>
       sendTemplateEmail("contact-confirm", email, { templateData: { lang: data.language, name: first, reference, topic: topicText, message: data.message }, idempotencyKey: `contact-confirm-${reference}` }));
-    const rows: [string, string][] = [["Reference", reference], ["I am", data.role], ["Topic", TOPIC_EN[data.topic]!], ["Name", data.name], ["Company", data.company || "—"], ["Email", email], ["Phone", phone ?? "—"], ["Language", data.language], ["Signed in", userId ? "Yes" : "No"]];
+    const rows: [string, string][] = [["Reference", reference], ["I am", data.role], ["Topic", TOPIC_EN[data.topic]!], ["Name", data.name], ["Company", data.company || "—"], ["Email", email], ["Phone", data.phone ? `+66${data.phone.replace(/^0/, "")}` : "—"], ["Language", data.language], ["Signed in", userId ? "Yes" : "No"]];
     await log("support@pitchsnack.com", `New enquiry · ${data.role} · ${TOPIC_EN[data.topic]} · ${reference}`, "team", () =>
       sendTemplateEmail("contact-team", "support@pitchsnack.com", { templateData: { reference, role: data.role, topic: TOPIC_EN[data.topic], rows, message: data.message }, idempotencyKey: `contact-team-${reference}` }));
     return { reference, first, email };
