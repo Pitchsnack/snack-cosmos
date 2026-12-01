@@ -146,6 +146,25 @@ export function NotFoundDialog({ open, lang, reg, onEdit, onContact, nfA, nfB }:
   );
 }
 
+/** DBD could not be checked: retrying never consumes a registration-number change. */
+export function UnavailableDialog({ open, lang, reg, onClose, onRetry, onContact }: {
+  open: boolean; lang: Lang; reg: string; onClose: () => void; onRetry: () => void; onContact?: () => void;
+}) {
+  const R = useRegCopy();
+  const main = useRef<HTMLButtonElement>(null);
+  return (
+    <SrDialog open={open} onClose={onClose} closable title={R.unReachTitle[lang]} lang={lang} mainRef={main}>
+      <Head title={R.unReachTitle[lang]} sub={tx(lang, R.regNo, { number: reg })} />
+      <p className="sr-p">{R.unReachA[lang]}</p>
+      <p className="sr-p">{R.unReachB[lang]}</p>
+      <div className="sr-stack">
+        <button ref={main} type="button" className="sr-btn navy" onClick={onRetry}>{R.tryAgain[lang]}</button>
+        <button type="button" className="sr-btn" onClick={onContact ?? onClose}>{onContact ? R.contact[lang] : R.cancel[lang]}</button>
+      </div>
+    </SrDialog>
+  );
+}
+
 /** 6.5 Too many checks · 6.6 Please contact the team · register not answering (retry). */
 export function SimpleDialog({ open, lang, kind, count, onMain, onEdit, busy }: { open: boolean; lang: Lang; kind: "limit" | "contact" | "unavailable"; count?: number; onMain: () => void; onEdit?: () => void; busy?: boolean }) {
   const R = useRegCopy();

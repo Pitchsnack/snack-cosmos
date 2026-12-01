@@ -24,6 +24,11 @@ export function cachedSignupRetry(held: HeldRegistration | null | undefined, req
   return { status: "found", reg: requestedReg, changes: changes + 1, company: held.company as RegCompany, raw: held.raw ?? null };
 }
 
+/** Re-entering the same unchecked number is a retry, not one of the two corrections. */
+export function isUnavailableSameNumberRetry(held: HeldRegistration | null | undefined, requestedReg: string, currentReg: string): boolean {
+  return held?.status === "unavailable" && held.reg === requestedReg && requestedReg === currentReg;
+}
+
 export type AddAttemptForRetry = { reg_no: string; result: string; held?: unknown };
 export type AddCheckPlan =
   | { status: "limit"; why: "changes" }
@@ -36,9 +41,11 @@ export type AddCheckPlan =
  * still consume a correction; only an uncached number reaches the external lookup.
  */
 export function planAddCheck(attempts: AddAttemptForRetry[], reg: string): AddCheckPlan {
-  if (attempts.length >= 1 + REG_CHANGES) return { status: "limit", why: "changes" };
-  const changesLeft = Math.max(0, 1 + REG_CHANGES - (attempts.length + 1));
-  const previous = [...attempts].reverse().find((a) => a.reg_no === reg && (a.result === "no" || a.result === "not_found"));
+  // An unreachable register is diagnostic only: it never consumes a number or a correction.
+  const counted = attempts.filter((a) => a.result !== "unavailable");
+  if (counted.length >= 1 + REG_CHANGES) return { status: "limit", why: "changes" };
+  const changesLeft = Math.max(0, 1 + REG_CHANGES - (counted.length + 1));
+  const previous = [...counted].reverse().find((a) => a.reg_no === reg && (a.result === "no" || a.result === "not_found"));
   if (previous?.result === "not_found") return { status: "cached_not_found", changesLeft };
   const held = previous?.held && typeof previous.held === "object" ? previous.held as { company?: unknown; raw?: unknown } : null;
   if (previous?.result === "no" && held?.company && typeof held.company === "object") {

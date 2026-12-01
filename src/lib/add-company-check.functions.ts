@@ -24,7 +24,7 @@ export const runAddCheck = createServerFn({ method: "POST" })
   .handler(async ({ data, context }): Promise<AddCheck> => {
     if (!isValidThaiReg(data.reg)) throw new Error("This registration number isn't valid. Check the 13 digits.");
     const sb = await admin();
-    const { lookupCheck, logAttempt, deviceLimit } = await import("./reg-lookup.server");
+    const { lookupCheckTimed, logAttempt, logLookupChecks, deviceLimit } = await import("./reg-lookup.server");
     const email = ((context.claims as any)?.email as string | undefined)?.toLowerCase() ?? null;
     const { data: prev } = await sb.from("registration_attempts").select("reg_no, result, held").eq("session_key", data.session).eq("user_id", context.userId).neq("result", "limit");
     const plan = planAddCheck((prev ?? []) as AddAttemptForRetry[], data.reg);
@@ -35,12 +35,12 @@ export const runAddCheck = createServerFn({ method: "POST" })
     // Rejected and not-found numbers reuse this session's server-held result. The retry consumes
     // one change but does not consume the shared device lookup budget or contact the register again.
     if (plan.status === "cached_not_found") {
-      await logAttempt(sb, { reg: data.reg, userId: context.userId, email, source: "add", kind: data.kind, session: data.session, result: "not_found" });
+      await logAttempt(sb, { reg: data.reg, userId: context.userId, email, source: "add", kind: data.kind, session: data.session, result: "not_found", attemptNo: 1, durationMs: 0 });
       return { status: "not_found", reg: data.reg, changesLeft: plan.changesLeft };
     }
     if (plan.status === "cached_found") {
       const id = await logAttempt(sb, { reg: data.reg, userId: context.userId, email, source: "add", kind: data.kind, session: data.session,
-        result: "pending", company: plan.company, held: plan.held });
+        result: "pending", company: plan.company, held: plan.held, attemptNo: 1, durationMs: 0 });
       if (!id) throw new Error("Try again.");
       return { status: "found", attemptId: id, reg: data.reg, company: plan.company, changesLeft: plan.changesLeft };
     }
@@ -49,16 +49,24 @@ export const runAddCheck = createServerFn({ method: "POST" })
       await logAttempt(sb, { reg: data.reg, userId: context.userId, email, source: "add", kind: data.kind, session: data.session, result: "limit" });
       return { status: "limit", why: "device" };
     }
-    const check = await lookupCheck(data.reg);
-    // Register didn't answer: nothing counts, as in sign-up.
-    if (check.status === "unavailable") return { status: "unavailable" };
-    await sb.from("signup_reg_checks").insert({ user_id: context.userId, email: email ?? "", device_hash: lim.deviceHash, ip_hash: lim.ipHash, reg_no: data.reg, result: check.status });
+    const timed = await lookupCheckTimed(data.reg, 1);
+    const check = timed.check;
+    const log = timed.logs.at(-1);
+    await logLookupChecks(sb, { reg: data.reg, userId: context.userId, email, deviceHash: lim.deviceHash, ipHash: lim.ipHash }, timed.logs);
+    // Register didn't answer: retain diagnostics, but no correction or lookup slot is consumed.
+    if (check.status === "unavailable") {
+      await logAttempt(sb, { reg: data.reg, userId: context.userId, email, source: "add", kind: data.kind, session: data.session,
+        result: "unavailable", attemptNo: log?.attemptNo ?? null, durationMs: log?.durationMs ?? null });
+      return { status: "unavailable" };
+    }
     if (check.status !== "found") {
-      await logAttempt(sb, { reg: data.reg, userId: context.userId, email, source: "add", kind: data.kind, session: data.session, result: "not_found" });
+      await logAttempt(sb, { reg: data.reg, userId: context.userId, email, source: "add", kind: data.kind, session: data.session,
+        result: "not_found", attemptNo: log?.attemptNo ?? null, durationMs: log?.durationMs ?? null });
       return { status: "not_found", reg: data.reg, changesLeft: plan.changesLeft };
     }
     // The held result (with the raw register answer) stays server-side until Yes.
-    const id = await logAttempt(sb, { reg: data.reg, userId: context.userId, email, source: "add", kind: data.kind, session: data.session, result: "pending", company: check.company, held: { company: check.company, raw: check.raw ?? null } });
+    const id = await logAttempt(sb, { reg: data.reg, userId: context.userId, email, source: "add", kind: data.kind, session: data.session,
+      result: "pending", company: check.company, held: { company: check.company, raw: check.raw ?? null }, attemptNo: log?.attemptNo ?? null, durationMs: log?.durationMs ?? null });
     if (!id) throw new Error("Try again.");
     return { status: "found", attemptId: id, reg: data.reg, company: check.company, changesLeft: plan.changesLeft };
   });

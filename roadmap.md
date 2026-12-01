@@ -1,3 +1,10 @@
+# Reliable DBD company checks (Dec 1)
+- [x] Wait for rendered company details for up to 30 seconds; classify only DBD's explicit missing-company answer as not found.
+- [x] Retry the background check up to three times, keep waiting checks to one try, and prevent unavailable results from consuming changes or limits.
+- [x] Add bilingual unavailable alerts for sign-up and + Add, preserving existing found/not-found/request flows.
+- [x] Record attempt number, duration and result; audit every historical not-found with one unsaved fixed check per number.
+- [x] Reset only Rita's specified test seller check state, run focused tests and report changed files and observed timings without accounts or live sign-up tests.
+
 # Pipeline logos and All deals Grid (Dec 1)
 - [x] Sign active-NDA counterpart logos from `startup-media` in one batch, without transforms or raw paths, in deal lists and profile boxes.
 - [x] Reuse a 114×52px logo/initials box across List, Grid, watchlist and History while preserving pending/ended privacy.

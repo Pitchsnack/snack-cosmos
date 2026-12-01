@@ -14,7 +14,7 @@ import { getSignupState, saveSignupAnswers, saveSignupSector } from "@/lib/signu
 import { confirmRegCompany, getRegState, rejectRegCompany, runRegCheck, startRegPrecheck, savePendingSignup, sendSetupRequest, type RegCheck, type RegCompany } from "@/lib/signup-reg.functions";
 import { REG_CHANGES, signupSteps, type SignupStepKey as StepKey } from "@/lib/thai-reg";
 import { R, type SetupReason } from "@/components/login/signup-reg-copy";
-import { ConfirmRegDialog, FoundDialog, NotFoundDialog, SetupRequest, SimpleDialog, VerifyingDialog } from "@/components/login/signup-reg-parts";
+import { ConfirmRegDialog, FoundDialog, NotFoundDialog, SetupRequest, SimpleDialog, UnavailableDialog, VerifyingDialog } from "@/components/login/signup-reg-parts";
 import { BIZ_STEPS, BackBtn as SharedBack, BusinessStep, Choice as SharedChoice, Err as BizErr, Primary as SharedPrimary, companySetupReason, useBusinessAnswers, type BizStep, type Held } from "@/components/login/business-steps";
 import { useTranslation } from "@/i18n/language";
 import logoWhite from "@/assets/pitchsnack-white.png";
@@ -149,7 +149,6 @@ function SignupInner() {
   const [tried, setTried] = useState<string[]>([]);
   const [setupCard, setSetupCard] = useState<null | "check_failed" | "too_many">(null);
   const [checkBusy, setCheckBusy] = useState(false);
-  const [unavailableEdit, setUnavailableEdit] = useState(false);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const codeRefs = useRef<(HTMLInputElement | null)[]>([]);
   const emailRef = useRef<HTMLInputElement>(null);
@@ -190,13 +189,11 @@ function SignupInner() {
     setCheckBusy(false);
     if (newReg && (r.status === "found" || r.status === "not_found")) { setChanges((c) => c + 1); setReg(newReg); setFix(null); setRegLocked(true); }
     if (r.status === "found" || r.status === "not_found") setTried((l) => Array.from(new Set([...l, r.reg])));
+    else if (r.status === "unavailable") setTried((l) => Array.from(new Set([...l, reg])));
     if (r.status === "found") { setFound(r.company); setDlg("found"); }
     else if (r.status === "not_found") setDlg((newReg ? changes + 1 : changes) < REG_CHANGES ? "nf" : "contact");
     else if (r.status === "rejected") { setFix({ why: "no", old: r.reg, co: r.company }); setRegLocked(false); setDlg(null); setStep("company"); }
-    else {
-      setUnavailableEdit(r.status !== "limit");
-      setDlg(r.status === "limit" ? "limit" : "unavailable");
-    }
+    else setDlg(r.status === "limit" ? "limit" : "unavailable");
   }
 
   function cancelCheck() {
@@ -435,7 +432,7 @@ function SignupInner() {
       writePending(null); clearPre();
       await qc.invalidateQueries();
       goHome(res.role);
-    } catch { setCheckBusy(false); setUnavailableEdit(false); setDlg("unavailable"); }
+    } catch { setCheckBusy(false); setDlg("unavailable"); }
   }
   async function sendRequest(reason: SetupReason, v: { name: string; email: string; phone: string; company: string | null; country: string; note: string | null }) {
     await sendSetup({ data: { reason, role: role ?? "seller", lang, ...v } });
@@ -665,8 +662,8 @@ function SignupInner() {
       <NotFoundDialog open={dlg === "nf"} lang={lang} reg={reg} onEdit={() => openFix("nf")} onContact={() => { setFix({ why: "nf", old: reg }); setRegLocked(false); setDlg(null); setSetupCard("check_failed"); }} />
       <SimpleDialog open={dlg === "limit"} lang={lang} kind="limit" onMain={() => { setDlg(null); setSetupCard("too_many"); }} />
       <SimpleDialog open={dlg === "contact"} lang={lang} kind="contact" count={tried.length} onMain={() => { setDlg(null); setSetupCard("check_failed"); }} />
-      <SimpleDialog open={dlg === "unavailable"} lang={lang} kind="unavailable" busy={checkBusy}
-        onMain={() => void startCheck()} onEdit={unavailableEdit ? () => openFix("unavailable") : undefined} />
+      <UnavailableDialog open={dlg === "unavailable"} lang={lang} reg={reg} onClose={() => setDlg(null)}
+        onRetry={() => void startCheck()} onContact={() => { setFix({ why: "unavailable", old: reg }); setRegLocked(false); setDlg(null); setSetupCard("check_failed"); }} />
     </div>
   );
 }

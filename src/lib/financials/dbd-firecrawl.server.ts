@@ -120,7 +120,7 @@ function toYear(raw: string): number | null {
   return y >= 1900 && y <= 2999 ? y : null;
 }
 
-async function scrape(url: string, actions: Action[], waitFor = 8000): Promise<string | null> {
+async function scrape(url: string, actions: Action[], waitFor = 0, timeout = 120000): Promise<string | null> {
   const key = process.env["FIRECRAWL_API_KEY"];
   if (!key) return null;
   const res = await fetch(FIRECRAWL, {
@@ -131,7 +131,7 @@ async function scrape(url: string, actions: Action[], waitFor = 8000): Promise<s
       formats: ["rawHtml"],
       onlyMainContent: false,
       waitFor,
-      timeout: 120000,
+      timeout,
       // DBD serves Thai or English depending on the visitor's locale — always ask for Thai.
       location: { country: "TH", languages: ["th-TH", "th"] },
       headers: { "Accept-Language": "th-TH,th;q=0.9" },
@@ -206,6 +206,20 @@ function ensure(map: Map<number, DbdStatement>, year: number): DbdStatement {
     map.set(year, s);
   }
   return s;
+}
+
+/** Only DBD's own missing-company/404 answer may produce a countable not-found result. */
+export function isDbdCompanyNotFound(html: string): boolean {
+  const text = clean(html);
+  if (/404 - Page not found|Oops!/.test(text.slice(0, 500))) return true;
+  return [
+    "ไม่พบข้อมูลนิติบุคคล",
+    "ไม่พบข้อมูลบริษัท",
+    "ไม่พบเลขทะเบียนนิติบุคคล",
+    "Company not found",
+    "No company found",
+    "Juristic person not found",
+  ].some((marker) => text.toLowerCase().includes(marker.toLowerCase()));
 }
 
 /** Reads the company header block (name + registration number) from the profile page. */
@@ -309,16 +323,20 @@ async function lookup(input: {
   }
 
   const profileUrl = dbdProfileUrl(number);
-  // Sign-up needs identity only. One untouched profile read replaces the four
-  // financial-section reads, which used to hold the verifying dialog for ~90 seconds.
-  const firstHtml = await scrape(profileUrl, input.companyOnly ? [] : financialActions(1));
+  // Wait only as long as the rendered identity block needs. Firecrawl's element
+  // wait is capped by the 30-second request; a missing block is not a missing company.
+  const ready = { type: "wait", selector: ".info-r" };
+  const firstHtml = await scrape(
+    profileUrl,
+    input.companyOnly ? [ready] : [ready, ...financialActions(1)],
+    0,
+    input.companyOnly ? 30000 : 120000,
+  );
   if (!firstHtml) return { status: "unavailable", detail: "DBD_UNREACHABLE" };
-  if (/404 - Page not found|Oops!/.test(clean(firstHtml).slice(0, 500))) {
-    return { status: "not_found" };
-  }
+  if (isDbdCompanyNotFound(firstHtml)) return { status: "not_found" };
 
   const company = parseCompany(firstHtml);
-  if (!company) return { status: "not_found" };
+  if (!company) return { status: "unavailable", detail: "DBD_RENDER_TIMEOUT" };
   if (
     matchedBy === "registered_name" &&
     name &&
@@ -382,7 +400,7 @@ export async function lookupDbdFinancialsViaFirecrawl(input: {
     input.registeredName,
   )}|${input.companyOnly ? "company" : "financials"}`;
   const hit = cache.get(key);
-  if (hit && Date.now() - hit.at < CACHE_TTL_MS) return hit.outcome;
+  if (hit && hit.outcome.status !== "unavailable" && Date.now() - hit.at < CACHE_TTL_MS) return hit.outcome;
 
   const outcome = await lookup(input).catch(
     (e): DbdOutcome => ({
@@ -390,6 +408,7 @@ export async function lookupDbdFinancialsViaFirecrawl(input: {
       detail: e instanceof Error ? e.message : "network error",
     }),
   );
-  cache.set(key, { at: Date.now(), outcome });
+  if (outcome.status !== "unavailable") cache.set(key, { at: Date.now(), outcome });
+  else cache.delete(key);
   return outcome;
 }

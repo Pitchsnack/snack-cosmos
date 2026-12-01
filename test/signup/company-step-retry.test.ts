@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cachedSignupRetry, planAddCheck } from "@/lib/registration-retry";
+import { cachedSignupRetry, isUnavailableSameNumberRetry, planAddCheck } from "@/lib/registration-retry";
 import { R, R_ADD } from "@/components/login/signup-reg-copy";
 import { companySetupReason } from "@/components/login/business-steps";
 import type { RegCompany } from "@/lib/signup-reg.functions";
@@ -43,6 +43,19 @@ describe("standard company-step copy", () => {
   });
 });
 
+describe("unavailable company-register alert", () => {
+  it("uses the exact bilingual title, explanation and next step", () => {
+    expect(R.unReachTitle).toEqual({
+      en: "We couldn't reach the company register",
+      th: "เราไม่สามารถเชื่อมต่อกับระบบทะเบียนนิติบุคคลได้",
+    });
+    expect(R.unReachA.en).toBe("The government's company register (DBD) isn't responding right now, so we couldn't check your company. This doesn't use one of your changes.");
+    expect(R.unReachA.th).toBe("ระบบทะเบียนนิติบุคคลของกรมพัฒนาธุรกิจการค้า (DBD) ไม่ตอบสนองในขณะนี้ เราจึงยังไม่สามารถตรวจสอบบริษัทของท่านได้ และจะไม่นับเป็นการแก้ไขเลขทะเบียนของท่าน");
+    expect(R.unReachB.en).toBe("Try again in a moment, or contact the PitchSnack team and we'll help set up your account.");
+    expect(R.unReachB.th).toBe("กรุณาลองใหม่อีกครั้งในอีกสักครู่ หรือติดต่อทีมงาน PitchSnack เพื่อให้เราช่วยตั้งค่าบัญชีของท่าน");
+  });
+});
+
 describe("sign-up cached correction", () => {
   it("reopens a rejected company as change 1 of 2 without another lookup", () => {
     expect(cachedSignupRetry({ status: "rejected", reg: "0575569006490", company, raw: { cached: true } }, "0575569006490", 0)).toEqual({
@@ -58,9 +71,23 @@ describe("sign-up cached correction", () => {
     expect(cachedSignupRetry({ status: "not_found", reg: "0575569006490" }, "0575569006490", 1)).toMatchObject({ status: "not_found", changes: 2 });
     expect(cachedSignupRetry({ status: "rejected", reg: "0575569006490", company }, "0575569006490", 2)).toBeNull();
   });
+
+  it("never reuses unavailable or charges for re-entering the same unchecked number", () => {
+    const held = { status: "unavailable", reg: "0835565013189" };
+    expect(cachedSignupRetry(held, "0835565013189", 0)).toBeNull();
+    expect(isUnavailableSameNumberRetry(held, "0835565013189", "0835565013189")).toBe(true);
+    expect(isUnavailableSameNumberRetry(held, "0105559108340", "0835565013189")).toBe(false);
+    expect(isUnavailableSameNumberRetry({ status: "not_found", reg: "0835565013189" }, "0835565013189", "0835565013189")).toBe(false);
+  });
 });
 
 describe("+ Add cached correction", () => {
+  it("never counts unavailable tries as changes and checks the same number again", () => {
+    const unavailable = { reg_no: "0835565013189", result: "unavailable" };
+    expect(planAddCheck([unavailable, unavailable, unavailable], "0835565013189")).toEqual({ status: "lookup", changesLeft: 2 });
+    expect(planAddCheck([{ reg_no: "0575569006490", result: "not_found" }, unavailable], "0575569006490")).toEqual({ status: "cached_not_found", changesLeft: 1 });
+  });
+
   it("uses one change when the same rejected number is submitted again", () => {
     const plan = planAddCheck([{ reg_no: "0575569006490", result: "no", held: { company, raw: null } }], "0575569006490");
     expect(plan).toMatchObject({ status: "cached_found", changesLeft: 1, company });

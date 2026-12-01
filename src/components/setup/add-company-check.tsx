@@ -5,7 +5,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { DialogOverlay, DialogPortal } from "@/components/ui/dialog";
-import { ConfirmRegDialog, FoundDialog, NotFoundDialog, SetupRequest, SimpleDialog, VerifyingDialog } from "@/components/login/signup-reg-parts";
+import { ConfirmRegDialog, FoundDialog, NotFoundDialog, SetupRequest, SimpleDialog, UnavailableDialog, VerifyingDialog } from "@/components/login/signup-reg-parts";
 import { RegCopyContext, R_ADD, type SetupReason } from "@/components/login/signup-reg-copy";
 import { BusinessStep, bizStepName, businessSteps, companySetupReason, useBusinessAnswers, type BizStep } from "@/components/login/business-steps";
 import { S } from "@/components/login/signup-copy";
@@ -179,7 +179,8 @@ export function AddCompanyCheck({ kind, open, onClose, onYes }: { kind: Kind; op
       <NotFoundDialog open={open && dlg === "nf"} lang={lang} reg={b.reg} onEdit={() => openFix("nf")} onContact={() => { setDlg(null); setSetupCard("check_failed"); }} />
       <SimpleDialog open={open && dlg === "limit"} lang={lang} kind="limit" onMain={() => { setDlg(null); setSetupCard("too_many"); }} />
       <SimpleDialog open={open && dlg === "contact"} lang={lang} kind="contact" count={tried.length} onMain={() => { setDlg(null); setSetupCard("check_failed"); }} />
-      <SimpleDialog open={open && dlg === "unavailable"} lang={lang} kind="unavailable" onMain={() => void check()} onEdit={changesLeft > 0 ? () => openFix("unavailable") : undefined} />
+      <UnavailableDialog open={open && dlg === "unavailable"} lang={lang} reg={b.reg}
+        onClose={() => setDlg(null)} onRetry={() => void check()} />
     </RegCopyContext.Provider>
   );
 }

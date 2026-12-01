@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { canCorrectRegistrationCheck, isValidThaiReg, REG_CHANGES } from "@/lib/thai-reg";
-import { cachedSignupRetry } from "@/lib/registration-retry";
+import { cachedSignupRetry, isUnavailableSameNumberRetry } from "@/lib/registration-retry";
 
 /**
  * Sign-up company check (section 9). The account stays a pending sign-up — no role,
@@ -75,11 +75,6 @@ export const savePendingSignup = createServerFn({ method: "POST" })
 
 async function deviceLimit(sb: any, deviceId: string) { const { deviceLimit: d } = await import("./reg-lookup.server"); return d(sb, deviceId); }
 
-async function lookupCheck(reg: string): Promise<any> {
-  const { lookupCheck: run } = await import("./reg-lookup.server");
-  return run(reg);
-}
-
 const PRE_STALE_MS = 4 * 60_000;
 
 /**
@@ -95,26 +90,40 @@ export const startRegPrecheck = createServerFn({ method: "POST" })
     // Abandoned sign-ups: held results are discarded.
     await sb.from("signup_reg_prechecks").delete().lt("created_at", new Date(Date.now() - 2 * 3600_000).toISOString());
     const tokenHash = await sha(`p:${data.token}`);
-    const { data: cur } = await sb.from("signup_reg_prechecks").select("id, reg_no, status, created_at").eq("token_hash", tokenHash).maybeSingle();
+    const { data: cur } = await sb.from("signup_reg_prechecks").select("id, reg_no, status, created_at, check_row_id").eq("token_hash", tokenHash).maybeSingle();
     if (cur && cur.reg_no === data.reg && (cur.status === "done" || Date.now() - Date.parse(cur.created_at) < PRE_STALE_MS)) return { status: cur.status };
-    if (cur) await sb.from("signup_reg_prechecks").delete().eq("id", cur.id);
+    if (cur) {
+      await sb.from("signup_reg_prechecks").delete().eq("id", cur.id);
+      if (cur.check_row_id) await sb.from("signup_reg_checks").delete().eq("id", cur.check_row_id).eq("result", "running");
+    }
     const lim = await deviceLimit(sb, data.deviceId);
     if (lim.over) {
       await sb.from("signup_reg_prechecks").insert({ token_hash: tokenHash, reg_no: data.reg, status: "done", result: { status: "limit" }, done_at: new Date().toISOString() });
       return { status: "done" };
     }
-    // Counts against the sign-up and the device when it starts; the email is added once known.
+    // The running row reserves a device slot. Only real outcomes remain afterwards;
+    // unavailable tries stay in the log but are excluded from every limit.
     const { data: row } = await sb.from("signup_reg_checks").insert({ email: "", device_hash: lim.deviceHash, ip_hash: lim.ipHash, reg_no: data.reg, result: "running" }).select("id").single();
-    const { data: pre, error } = await sb.from("signup_reg_prechecks").insert({ token_hash: tokenHash, reg_no: data.reg, check_row_id: row?.id ?? null }).select("id").single();
-    if (error || !pre) return { status: "running" };
-    const check = await lookupCheck(data.reg);
-    const result = check.status;
-    if (row?.id) {
-      if (result === "unavailable") await sb.from("signup_reg_checks").delete().eq("id", row.id);
-      else await sb.from("signup_reg_checks").update({ result }).eq("id", row.id);
+    const { data: pre, error } = await sb.from("signup_reg_prechecks").insert({ token_hash: tokenHash, reg_no: data.reg, check_row_id: row?.id ?? null, check_row_ids: [] }).select("id").single();
+    if (error || !pre) {
+      if (row?.id) await sb.from("signup_reg_checks").delete().eq("id", row.id);
+      return { status: "running" };
     }
-    await sb.from("signup_reg_prechecks").update({ status: "done", result: check, done_at: new Date().toISOString() }).eq("id", pre.id);
-    return { status: "done" };
+    try {
+      const { lookupCheckTimed, logLookupChecks } = await import("./reg-lookup.server");
+      const timed = await lookupCheckTimed(data.reg, 3);
+      const ids = await logLookupChecks(sb, { reg: data.reg, deviceHash: lim.deviceHash, ipHash: lim.ipHash }, timed.logs);
+      const { data: done } = await sb.from("signup_reg_prechecks").update({
+        status: "done", result: timed.check, done_at: new Date().toISOString(),
+        check_row_id: ids.at(-1) ?? null, check_row_ids: ids,
+      }).eq("id", pre.id).eq("status", "running").select("id").maybeSingle();
+      // Confirm email claimed the waiting path: this background result is discarded,
+      // including its logs, so the user is never charged twice.
+      if (!done && ids.length) await sb.from("signup_reg_checks").delete().in("id", ids);
+      return { status: "done" };
+    } finally {
+      if (row?.id) await sb.from("signup_reg_checks").delete().eq("id", row.id).eq("result", "running");
+    }
   });
 
 /** Runs the check for the held number, or for a corrected number (`newReg`). */
@@ -138,8 +147,8 @@ export const runRegCheck = createServerFn({ method: "POST" })
       if (changes >= REG_CHANGES) throw new Error("You've used both changes.");
       if (!isValidThaiReg(data.newReg)) throw new Error("This registration number isn't valid.");
 
-      // A number already checked in this sign-up reuses its own server-held outcome. This includes
-      // the rejected number itself: Confirm consumes a change, but no register lookup is repeated.
+      // Only a real not-found or a rejected company may be replayed. Unavailable
+      // always reaches DBD again and never consumes a correction.
       let cached = cachedSignupRetry(held, data.newReg, changes);
       if (!cached) {
         const { data: previous } = await sb.from("registration_attempts").select("result, held")
@@ -161,11 +170,13 @@ export const runRegCheck = createServerFn({ method: "POST" })
         if (retryError || !retried?.length) throw new Error("The registration check changed. Try again.");
         const { logAttempt } = await import("./reg-lookup.server");
         await logAttempt(sb, { reg, userId: uid, email, source: "signup", result: cached.status === "found" ? "pending" : "not_found",
-          company: cached.company, kind: null, held: cached.company ? { company: cached.company, raw: cached.raw } : null });
+          company: cached.company, kind: null, held: cached.company ? { company: cached.company, raw: cached.raw } : null, attemptNo: 1, durationMs: 0 });
         return cached.status === "found" ? { status: "found", reg, company: cached.company! } : { status: "not_found", reg };
       }
-      if (data.newReg === a.reg_no) throw new Error("Change the registration number.");
-      reg = data.newReg; changes += 1;
+      const unavailableRetry = isUnavailableSameNumberRetry(held, data.newReg, a.reg_no);
+      if (data.newReg === a.reg_no && !unavailableRetry) throw new Error("Change the registration number.");
+      reg = data.newReg;
+      if (!unavailableRetry) changes += 1;
       // Claim the correction before awaiting the register. An older request for the
       // previous number can no longer write its late result over this correction.
       const { data: claimed, error: claimError } = await sb.from("signup_answers").update({
@@ -173,28 +184,48 @@ export const runRegCheck = createServerFn({ method: "POST" })
       }).eq("user_id", uid).eq("reg_no", a.reg_no).is("registered_at", null).select("reg_no");
       if (claimError || !claimed?.length) throw new Error("The registration check changed. Try again.");
     } else if (held?.status === "found" && held.reg === reg) {
-      return { status: "found", reg, company: held.company };   // reopen from the held result, no new lookup
+      return { status: "found", reg, company: held.company };
     } else if (held && held.reg === reg && ["not_found", "rejected"].includes(held.status)) {
       return { status: held.status, reg, ...(held.status === "rejected" && held.company ? { company: held.company } : {}) } as RegCheck;
     }
     if (!isValidThaiReg(reg)) throw new Error("This registration number isn't valid.");
 
-    // A check already started in the background for this number.
     let check: any = null;
+    let finalLog: { attempt_no: number | null; duration_ms: number | null } | null = null;
     if (!data.newReg && data.pre) {
-      const { data: pre } = await sb.from("signup_reg_prechecks").select("id, reg_no, status, result, check_row_id, created_at").eq("token_hash", await sha(`p:${data.pre}`)).maybeSingle();
+      const { data: pre } = await sb.from("signup_reg_prechecks").select("id, reg_no, status, result, check_row_id, check_row_ids, created_at").eq("token_hash", await sha(`p:${data.pre}`)).maybeSingle();
       if (pre && pre.reg_no === reg) {
-        if (pre.status === "running" && Date.now() - Date.parse(pre.created_at) < PRE_STALE_MS) return { status: "running", reg };
-        const r = pre.status === "done" ? pre.result : null;
-        if (r && r.status !== "unavailable") {
-          // The email is known now: count the check against it; over 3, the result isn't shown.
-          const q = sb.from("signup_reg_checks").select("id", { count: "exact", head: true }).eq("email", email).neq("result", "unavailable");
-          const { count } = await (pre.check_row_id ? q.neq("id", pre.check_row_id) : q);
-          if (pre.check_row_id) await sb.from("signup_reg_checks").update({ email, user_id: uid }).eq("id", pre.check_row_id);
+        if (pre.status === "running" && Date.now() - Date.parse(pre.created_at) < PRE_STALE_MS) {
+          // The user is waiting now: claim this check and make one 30-second try.
+          // The background loop notices the claim and discards its own result/logs.
+          const { data: claimed } = await sb.from("signup_reg_prechecks").update({ status: "claimed" }).eq("id", pre.id).eq("status", "running").select("id").maybeSingle();
+          if (!claimed) return { status: "running", reg };
           await sb.from("signup_reg_prechecks").delete().eq("id", pre.id);
-          if (r.status === "limit" || (count ?? 0) >= 3) { const { logAttempt } = await import("./reg-lookup.server"); await logAttempt(sb, { reg, userId: uid, email, source: "signup", result: "limit" }); return { status: "limit" }; }
-          check = r;
-        } else await sb.from("signup_reg_prechecks").delete().eq("id", pre.id);
+          if (pre.check_row_id) await sb.from("signup_reg_checks").delete().eq("id", pre.check_row_id).eq("result", "running");
+        } else {
+          const r = pre.status === "done" ? pre.result : null;
+          await sb.from("signup_reg_prechecks").delete().eq("id", pre.id);
+          if (r) {
+            const ids: string[] = Array.isArray(pre.check_row_ids) && pre.check_row_ids.length
+              ? pre.check_row_ids
+              : pre.check_row_id ? [pre.check_row_id] : [];
+            const q = sb.from("signup_reg_checks").select("id", { count: "exact", head: true }).eq("email", email).neq("result", "unavailable");
+            const { count } = await (ids.length ? q.not("id", "in", `(${ids.join(",")})`) : q);
+            if (ids.length) await sb.from("signup_reg_checks").update({ email, user_id: uid }).in("id", ids);
+            if (pre.check_row_id) {
+              const { data: log } = await sb.from("signup_reg_checks").select("attempt_no, duration_ms").eq("id", pre.check_row_id).maybeSingle();
+              finalLog = log ?? null;
+            }
+            if (r.status === "limit" || (r.status !== "unavailable" && (count ?? 0) >= 3)) {
+              const { logAttempt } = await import("./reg-lookup.server");
+              await logAttempt(sb, { reg, userId: uid, email, source: "signup", result: "limit" });
+              return { status: "limit" };
+            }
+            check = r;
+          } else if (pre.check_row_id) {
+            await sb.from("signup_reg_checks").delete().eq("id", pre.check_row_id).eq("result", "running");
+          }
+        }
       }
     }
 
@@ -205,23 +236,35 @@ export const runRegCheck = createServerFn({ method: "POST" })
         sb.from("signup_reg_checks").select("id", { count: "exact", head: true }).eq("email", email).neq("result", "unavailable"),
       ]);
       if ((byEmail ?? 0) >= 3 || lim.over) {
-        { const { logAttempt } = await import("./reg-lookup.server"); await logAttempt(sb, { reg, userId: uid, email, source: "signup", result: "limit" }); }
+        const { logAttempt } = await import("./reg-lookup.server");
+        await logAttempt(sb, { reg, userId: uid, email, source: "signup", result: "limit" });
         if (data.newReg) await sb.from("signup_answers").update({ reg_check: { status: "unavailable", reg } }).eq("user_id", uid).eq("reg_no", reg).is("registered_at", null);
         return { status: "limit" };
       }
-      check = await lookupCheck(reg);
-      await sb.from("signup_reg_checks").insert({ user_id: uid, email, device_hash: lim.deviceHash, ip_hash: lim.ipHash, reg_no: reg, result: check.status });
-      // Register didn't answer: no attempt or correction is consumed; the user may try again.
-      if (check.status === "unavailable") {
-        if (data.newReg) await sb.from("signup_answers").update({ reg_check: { status: "unavailable", reg } }).eq("user_id", uid).eq("reg_no", reg).is("registered_at", null);
-        return { status: "unavailable" };
-      }
+      const { lookupCheckTimed, logLookupChecks } = await import("./reg-lookup.server");
+      const timed = await lookupCheckTimed(reg, 1);
+      check = timed.check;
+      await logLookupChecks(sb, { reg, userId: uid, email, deviceHash: lim.deviceHash, ipHash: lim.ipHash }, timed.logs);
+      finalLog = timed.logs.at(-1) ? { attempt_no: timed.logs.at(-1)!.attemptNo, duration_ms: timed.logs.at(-1)!.durationMs } : null;
     }
-    const found = check.status === "found";
-    { const { logAttempt } = await import("./reg-lookup.server");
-      await logAttempt(sb, { reg, userId: uid, email, source: "signup", result: found ? "pending" : "not_found", company: found ? check.company : null, kind: null,
-        held: found ? { company: check.company, raw: check.raw ?? null } : null }); }
+
     const tried = Array.from(new Set([...(a.reg_tried ?? []), reg]));
+    const attemptNo = finalLog?.attempt_no ?? null;
+    const durationMs = finalLog?.duration_ms ?? null;
+    if (check.status === "unavailable") {
+      // Keep the new number for Try again, but restore the old correction count.
+      await sb.from("signup_answers").update({ reg_no: reg, reg_changes: a.reg_changes ?? 0, reg_tried: tried,
+        reg_check: { status: "unavailable", reg }, updated_at: new Date().toISOString() })
+        .eq("user_id", uid).eq("reg_no", reg).is("registered_at", null);
+      const { logAttempt } = await import("./reg-lookup.server");
+      await logAttempt(sb, { reg, userId: uid, email, source: "signup", result: "unavailable", attemptNo, durationMs });
+      return { status: "unavailable" };
+    }
+
+    const found = check.status === "found";
+    const { logAttempt } = await import("./reg-lookup.server");
+    await logAttempt(sb, { reg, userId: uid, email, source: "signup", result: found ? "pending" : "not_found", company: found ? check.company : null, kind: null,
+      held: found ? { company: check.company, raw: check.raw ?? null } : null, attemptNo, durationMs });
     // reg_no is also the optimistic lock: a superseded request cannot overwrite a correction.
     await sb.from("signup_answers").update({ reg_no: reg, reg_changes: changes, reg_tried: tried, reg_check: check, updated_at: new Date().toISOString() })
       .eq("user_id", uid).eq("reg_no", reg).is("registered_at", null);

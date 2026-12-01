@@ -25,34 +25,71 @@ async function translateAddress(th: string): Promise<string | null> {
   } catch { return null; }
 }
 
-/** One register lookup; the held check keeps `raw` server-side only. */
-export async function lookupCheck(reg: string): Promise<any> {
+export type LookupAttemptLog = { attemptNo: number; durationMs: number; result: "found" | "not_found" | "unavailable" };
+export type TimedLookup = { check: any; logs: LookupAttemptLog[] };
+
+async function lookupCheckAttempt(reg: string, attemptNo: number): Promise<TimedLookup> {
   const { lookupDbdFinancials } = await import("./financials/dbd-provider.server");
+  const started = Date.now();
   let outcome: any;
   try { outcome = await lookupDbdFinancials({ registeredNumber: reg, companyOnly: true }); }
   catch (e: any) { outcome = { status: "unavailable", detail: String(e?.message ?? e) }; }
+  const durationMs = Date.now() - started;
   const found = outcome.status === "ok" || outcome.status === "no_financials";
+  const result = found ? "found" : outcome.status === "not_found" ? "not_found" : "unavailable";
+  const log = { attemptNo, durationMs, result } satisfies LookupAttemptLog;
   if (found) {
     const company = companyFrom(outcome);
     if (company.addressTh && !company.addressEn) {
       const en = await translateAddress(company.addressTh);
       if (en) { company.addressEn = en; company.translated = true; }
     }
-    return { status: "found", reg, company, raw: { ...outcome, lookupScope: "company" } };
+    return { check: { status: "found", reg, company, raw: { ...outcome, lookupScope: "company" } }, logs: [log] };
   }
-  return outcome.status === "not_found" ? { status: "not_found", reg } : { status: "unavailable" };
+  return { check: outcome.status === "not_found" ? { status: "not_found", reg } : { status: "unavailable", reg }, logs: [log] };
+}
+
+/** One waiting try, or up to three background tries ten seconds apart. Unavailable outcomes are never cached. */
+export async function lookupCheckTimed(reg: string, maxAttempts = 1): Promise<TimedLookup> {
+  const logs: LookupAttemptLog[] = [];
+  const total = Math.max(1, Math.min(3, maxAttempts));
+  for (let attemptNo = 1; attemptNo <= total; attemptNo += 1) {
+    const current = await lookupCheckAttempt(reg, attemptNo);
+    logs.push(...current.logs);
+    if (current.check.status !== "unavailable") return { check: current.check, logs };
+    if (attemptNo < total) await new Promise((resolve) => setTimeout(resolve, 10_000));
+    if (attemptNo === total) return { check: current.check, logs };
+  }
+  throw new Error("Register lookup did not return a result.");
+}
+
+/** One register lookup; the held check keeps `raw` server-side only. */
+export async function lookupCheck(reg: string): Promise<any> {
+  return (await lookupCheckAttempt(reg, 1)).check;
 }
 
 
 /** Saves one registration number tried (sign-up or + Add). Never throws. */
-export async function logAttempt(sb: any, row: { reg: string; userId?: string | null; email?: string | null; source: "signup" | "add"; kind?: string | null; profileId?: string | null; session?: string | null; result: string; company?: RegCompany | null; held?: unknown }) {
+export async function logAttempt(sb: any, row: { reg: string; userId?: string | null; email?: string | null; source: "signup" | "add"; kind?: string | null; profileId?: string | null; session?: string | null; result: string; company?: RegCompany | null; held?: unknown; attemptNo?: number | null; durationMs?: number | null }) {
   try {
     const { data } = await sb.from("registration_attempts").insert({
       reg_no: row.reg, user_id: row.userId ?? null, email: row.email ?? null, source: row.source, profile_kind: row.kind ?? null, profile_id: row.profileId ?? null,
       session_key: row.session ?? null, result: row.result, company_name: row.company ? row.company.nameTh ?? row.company.nameEn : null, held: row.held ?? null,
+      attempt_no: row.attemptNo ?? null, duration_ms: row.durationMs ?? null,
     }).select("id").single();
     return (data?.id as string | undefined) ?? null;
   } catch (e) { console.error("registration attempt", e); return null; }
+}
+
+/** Persists each external try separately; unavailable rows remain visible for diagnostics but never count toward limits. */
+export async function logLookupChecks(sb: any, row: { reg: string; userId?: string | null; email?: string | null; deviceHash: string; ipHash: string | null }, logs: LookupAttemptLog[]): Promise<string[]> {
+  if (!logs.length) return [];
+  const { data, error } = await sb.from("signup_reg_checks").insert(logs.map((log) => ({
+    user_id: row.userId ?? null, email: row.email ?? "", device_hash: row.deviceHash, ip_hash: row.ipHash,
+    reg_no: row.reg, result: log.result, attempt_no: log.attemptNo, duration_ms: log.durationMs,
+  }))).select("id");
+  if (error) { console.error("registration check log", error.message); return []; }
+  return (data ?? []).map((r: any) => String(r.id));
 }
 /** Answers the newest pending sign-up attempt of a user. */
 export async function answerSignupAttempt(sb: any, userId: string, result: "yes" | "no" | "cancelled") {
