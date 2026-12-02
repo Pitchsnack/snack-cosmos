@@ -100,6 +100,38 @@ describe('Control and Corporate report rules (database)', () => {
     await expect(t.db.query(`DELETE FROM public.subscriptions WHERE user_id=$1`, [ID.corp])).rejects.toThrow('Only an Admin');
   });
 
+  it('Control free-time orders do not use up its seller numbers', async () => {
+    const t = await reportDb();
+    await t.sides('control', 'statements', { seller: 1 });
+    await t.db.exec(`UPDATE public.report_prices SET price_type='free', free_for_control=true WHERE report_key='statements'`);
+    const o = await t.order(ID.control, ID.co1, 'financials');
+    expect([o.method, o.via]).toEqual(['Free period', 'control']);
+    await t.db.exec(`UPDATE public.report_prices SET price_type='paid' WHERE report_key='statements'`);
+    const q = await t.quote(ID.control, 'statements', 'seller');
+    expect([q.method, q.left]).toEqual(['Plan', 1]);
+  });
+
+  it('an account cannot put itself on Corporate by writing its own subscription', async () => {
+    const t = await reportDb();
+    const corp = await t.plan('corporate');
+    await t.as(ID.buyer);
+    await expect(t.db.query(`INSERT INTO public.subscriptions(user_id,plan_id) VALUES ($1,$2)`, [ID.buyer, corp])).rejects.toThrow('Only an Admin');
+    await expect(t.db.query(`SELECT public.admin_set_corporate_plan($1,$2)`, [ID.buyer, corp])).rejects.toThrow('Only an Admin');
+    await t.as(null);
+    await t.db.query(`INSERT INTO public.subscriptions(user_id,plan_id) VALUES ($1,$2)`, [ID.buyer, ID.buyerPlan]);
+    await t.as(ID.buyer);
+    await expect(t.db.query(`UPDATE public.subscriptions SET plan_id=$1 WHERE user_id=$2`, [corp, ID.buyer])).rejects.toThrow('Only an Admin');
+    await t.as(null);
+    expect((await t.one(`SELECT plan_id FROM public.subscriptions WHERE user_id=$1`, [ID.buyer])).plan_id).toBe(ID.buyerPlan);
+  });
+
+  it('checkout and other server writes cannot move an account onto Corporate either', async () => {
+    const t = await reportDb();
+    const corp = await t.plan('corporate');
+    await t.db.query(`INSERT INTO public.subscriptions(user_id,plan_id) VALUES ($1,$2)`, [ID.buyer, ID.buyerPlan]);
+    await expect(t.db.query(`INSERT INTO public.subscriptions(user_id,plan_id) VALUES ($1,$2) ON CONFLICT (user_id) DO UPDATE SET plan_id=excluded.plan_id`, [ID.buyer, corp])).rejects.toThrow('Only an Admin');
+  });
+
   it("Control's orders and openings are marked so revenue and order counts can leave them out", async () => {
     const t = await reportDb();
     await t.order(ID.control, ID.co1, 'financials');
