@@ -1,3 +1,4 @@
+import type {CreditReport} from './credit-risk';
 import {computeValuation,readFilingInputs,DEFAULT_DISCOUNTS} from './valuation';
 import {normalise} from './valuation-adjustments';
 import type { StartupFinancials } from './financials.functions';
@@ -26,7 +27,7 @@ export type ReportGroup='plan'|'control'|'corporate';
 export function planFreeText(r:{group?:ReportGroup|string|null;unlimited?:boolean|null;left:number|null;total:number|null},c:(en:string,th:string)=>string){const head=r.group==='control'?c('Free for Control','ฟรีสำหรับ Control'):c('Free with your plan','ฟรีตามแพ็กเกจของท่าน');return r.unlimited?`${head} · ${c('no limit','ไม่จำกัด')}`:`${head} · ${c(`${r.left??0} of ${r.total??0} left this quarter`,`เหลือ ${r.left??0} จาก ${r.total??0} ไตรมาสนี้`)}`;}
 export type HubData = {buyerHasReadyReport?:boolean;mode:HubMode;companyId:string;pipelineId:string|null;company:string;companyTh:string|null;code:string|null;ref:string|null;registration:string|null;sector:string|null;province:string|null;companyStatus:string|null;fiscalYear:number|null;owner:string|null;runBy:string|null;buyer: {id:string;name:string;sub:string;ref:string|null;contact:string|null}|null;ndaAt:string|null;step:number;stepName:string;rows:HubRow[];count:number;waiting:number;fresh:boolean};
 export type ShareholderContent = {capital:number|null;shares:number|null;par:number|null;fullyPaid:boolean|null;thaiPct:number|null;ultimateOwner:string|null;ultimatePct:number|null;holders:{name:string;registration:string|null;role:string|null;type:string;nationality:string;shares:number|null;pct:number}[];chains:{description:string;effective:string}[];notes:{title:string;text:string}[];sources:string[];filedOn:string|null;checkedOn:string|null};
-export type HubContent = {financials?:StartupFinancials;valuation?:HubValuation;verification?:VerificationState;shareholders?:ShareholderContent;credit?:{title:string;text:string}[]};
+export type HubContent = {financials?:StartupFinancials;valuation?:HubValuation;verification?:VerificationState;shareholders?:ShareholderContent;credit?:CreditReport};
 export type HubValuation = {match:import('./peer-comparables').PeerMatchResult;peerSet:import('./peer-comparables').PeerSetDetail;selection:import('./startup-peers.functions').StartupPeerSelection;adjustments:import('./valuation-adjustments.functions').ValuationAdjustmentsPayload};
 
 export function valuationCanGenerate(content:HubContent):boolean {

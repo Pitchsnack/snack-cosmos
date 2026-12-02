@@ -154,7 +154,7 @@ export const authoriseSeller = createServerFn({ method: "POST" })
     if(!prev||!['paid','generated'].includes(prev.status))throw new Error('Active paid order required');
     if(!prev.generated_at)throw new Error('Generate and review the report before authorising');
     if(['valuation','bundle'].includes(prev.kind)){const {hubContent}=await import('./reports-hub.server');const {valuationCanGenerate}=await import('./reports-hub');if(!valuationCanGenerate(await hubContent(context,'admin',prev.startup_id,undefined,'valuation',true)))throw new Error('Valuation needs usable peer-based inputs before authorisation');}
-    if(['shareholders','credit'].includes(prev.kind)){const {data:r}=await sb.from('company_report_records').select('generated_at,content').eq('company_id',prev.startup_id).eq('report_key',prev.kind).maybeSingle();if(!r?.generated_at||!r?.content)throw new Error('The real analyst report must be recorded first');}
+    if(['shareholders','credit'].includes(prev.kind)){const {data:r}=await sb.from('company_report_records').select('generated_at,content').eq('company_id',prev.startup_id).eq('report_key',prev.kind).maybeSingle();if(!r?.generated_at||!r?.content)throw new Error(prev.kind==='credit'?'Make Credit risk from the register data first':'The real analyst report must be recorded first');}
     const now = new Date().toISOString();
     const { data: o, error } = await sb.from("report_orders").update({ status: "delivered", delivered_at: now, delivered_by: ctx.userId,
       generated_at: prev.generated_at ?? now, analyst_id: prev.analyst_id ?? ctx.userId }).eq("id", data.orderId).in('status',['paid','generated']).select("*").single();
@@ -231,7 +231,7 @@ export const publishReport = createServerFn({ method: "POST" })
     if(!prev||!['paid','generated'].includes(prev.status))throw new Error('Active paid order required');
     if(!prev.generated_at)throw new Error('Generate and review the report before authorising');
     if(['valuation','bundle'].includes(prev.kind)){const {hubContent}=await import('./reports-hub.server');const {valuationCanGenerate}=await import('./reports-hub');if(!valuationCanGenerate(await hubContent(context,'admin',prev.startup_id,undefined,'valuation',true)))throw new Error('Valuation needs usable peer-based inputs before authorisation');}
-    if(['shareholders','credit'].includes(prev.kind)){const {data:r}=await sb.from('company_report_records').select('generated_at,content').eq('company_id',prev.startup_id).eq('report_key',prev.kind).maybeSingle();if(!r?.generated_at||!r?.content)throw new Error('The real analyst report must be recorded first');}
+    if(['shareholders','credit'].includes(prev.kind)){const {data:r}=await sb.from('company_report_records').select('generated_at,content').eq('company_id',prev.startup_id).eq('report_key',prev.kind).maybeSingle();if(!r?.generated_at||!r?.content)throw new Error(prev.kind==='credit'?'Make Credit risk from the register data first':'The real analyst report must be recorded first');}
     const now = new Date().toISOString();
     const { data: o, error } = await sb.from("report_orders").update({ status: "delivered", delivered_at: now, delivered_by: ctx.userId,
       invoice_no: undefined }).eq("id", data.orderId).in('status',['paid','generated']).select("*").single();

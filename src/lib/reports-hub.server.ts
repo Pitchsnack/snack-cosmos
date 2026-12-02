@@ -102,9 +102,12 @@ export async function hubContent(ctx:any,mode:HubMode,cid:string,pipelineId:stri
     if(mode==='buyer'&&!state.record)throw new Error('Company verification access unavailable');
     return {verification:state};
   }
-  if(key==='shareholders'||key==='credit'){
+  if(key==='credit'){
+    const records=await getRows(sb.from('company_report_records').select('content').eq('company_id',cid).eq('report_key','credit'));const {isCreditReport}=await import('./credit-risk');
+    if(!isCreditReport(records[0]?.content))throw new Error('No report has been generated yet');return {credit:records[0].content};
+  }
+  if(key==='shareholders'){
     const records=await getRows(sb.from('company_report_records').select('content,source_filed_on,checked_on').eq('company_id',cid).eq('report_key',key));const r=records[0];if(!r?.content)throw new Error('An analyst has not recorded this report yet');const x=r.content;
-    if(key==='credit')return {credit:(Array.isArray(x.sections)?x.sections:[]).slice(0,20).map((s:any)=>({title:text(s.title)??'',text:text(s.text)??''}))};
     const s:ShareholderContent={capital:num(x.capital),shares:num(x.shares),par:num(x.par),fullyPaid:typeof x.fully_paid==='boolean'?x.fully_paid:null,thaiPct:num(x.thai_pct),ultimateOwner:text(x.ultimate_owner),ultimatePct:num(x.ultimate_pct),holders:(Array.isArray(x.holders)?x.holders:[]).map((h:any)=>({name:text(h.name)??'',registration:text(h.registration),role:text(h.role),type:text(h.type)??'',nationality:text(h.nationality)??'',shares:num(h.shares),pct:Math.max(0,Math.min(100,num(h.pct)??0))})),chains:(Array.isArray(x.chains)?x.chains:[]).map((c:any)=>({description:text(c.description)??'',effective:text(c.effective)??''})),notes:(Array.isArray(x.notes)?x.notes:[]).slice(0,3).map((c:any)=>({title:text(c.title)??'',text:text(c.text)??''})),sources:(Array.isArray(x.sources)?x.sources:[]).filter((s:any)=>typeof s==='string'),filedOn:r.source_filed_on,checkedOn:r.checked_on};return {shareholders:s};
   }
   const [ss,ci,inc,pos,cf,rat]=await Promise.all([getRows(sb.from('startups').select('startup_name,registered_name,registered_number').eq('id',cid)),getRows(sb.from('company_info_th').select('legal_name_th,legal_name_en,legal_entity_status_th,registration_number').eq('startup_id',cid)),getRows(sb.from('income_statement_items').select('*').eq('startup_id',cid)),getRows(sb.from('financial_position_items').select('*').eq('startup_id',cid)),getRows(sb.from('cash_flow_items').select('*').eq('startup_id',cid)),getRows(sb.from('financial_ratios').select('*').eq('startup_id',cid))]);

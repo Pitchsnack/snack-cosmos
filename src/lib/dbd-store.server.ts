@@ -158,7 +158,7 @@ export async function storeState(sb: any, rawReg: string | null | undefined): Pr
 
 /**
  * After data is stored for a seller: produce Financial statements, P&L, Company
- * Risk and (when peers allow) Valuation, and move paid orders to Generated so
+ * Risk, Credit risk and (when peers allow) Valuation, and move paid orders to Generated so
  * they wait for Authorise seller. Never authorises anything.
  */
 export async function produceSellerReports(context: any, sb: any, startupIds: string[], actorId: string) {
@@ -171,6 +171,8 @@ export async function produceSellerReports(context: any, sb: any, startupIds: st
     let valuationReady = false;
     try { valuationReady = valuationCanGenerate(await hubContent(context, "admin", sid, undefined, "valuation", true)); } catch { valuationReady = false; }
     const keys = ["statements", "pnl", "risk", ...(valuationReady ? ["valuation"] : [])];
+    // Credit risk is worked out and stored from the same register data; a missing line leaves its row as it is.
+    try { const { makeCreditReport } = await import("./credit-risk.server"); await makeCreditReport(sb, sid, true); } catch (e) { console.error("[credit-risk] not made", sid, (e as Error).message); }
     const { data: cur } = await sb.from("company_report_records").select("report_key, status").eq("company_id", sid).in("report_key", keys);
     const ready = new Set((cur ?? []).filter((r: any) => r.status === "ready").map((r: any) => r.report_key));
     const rows = keys.filter((k) => !ready.has(k)).map((k) => ({ company_id: sid, report_key: k, status: "generated", generated_at: now }));
