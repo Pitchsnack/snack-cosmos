@@ -13,7 +13,7 @@ import {HubShareAccessDialog} from '@/components/reports/hub-share-dialog';
 import {useHubCopy} from '@/components/reports/hub-copy';
 import {getReportsHub,openHubWithPlan,askHubReport,resolveHubRequest} from '@/lib/reports-hub.functions';
 import {reportReadyToView} from '@/lib/pipeline-report-state';
-import type {HubData,HubRow,HubKey,Audience} from '@/lib/reports-hub';
+import {planFreeText,type HubData,type HubRow,type HubKey,type Audience} from '@/lib/reports-hub';
 const ICONS={verification:ShieldCheck,shareholders:PieChart,statements:FileText,valuation:Calculator,pnl:BarChart3,risk:TriangleAlert,credit:TrendingUp};
 export function FinancialReports({p,hub,seller,onFold}:{p:PipelineRow;hub?:HubData;seller:boolean;onFold:()=>void}){
  const get=useServerFn(getReportsHub);const query=useQuery({queryKey:['reports-hub',seller?'seller':'buyer',undefined,p.id],queryFn:()=>get({data:{mode:seller?'seller':'buyer',pipelineId:p.id}}),enabled:!hub,retry:false});
@@ -25,7 +25,7 @@ export function FinancialReports({p,hub,seller,onFold}:{p:PipelineRow;hub?:HubDa
  const run=async(f:()=>Promise<unknown>)=>{setBusy(true);try{await f();await Promise.all([qc.invalidateQueries({queryKey:['reports-hub']}),qc.invalidateQueries({queryKey:['pipeline']})]);}catch(e){toast.error((e as Error).message);}finally{setBusy(false);}};
  if(!data&&query.isPending)return <div className="pipeline-financial-reports" role="status">{c('Loading reports…','กำลังโหลดรายงาน…')}</div>;
  if(!data)return <div className="pipeline-financial-reports" role="status">{c('Reports are not available for this account or deal.','บัญชีหรือดีลนี้ยังเปิดรายงานไม่ได้')}</div>;
- const priceLine=(r:HubRow)=>r.freePeriod&&!r.freeUntil?c('Free period','ช่วงฟรี'):r.freePeriod?c(`Free until ${date(r.freeUntil??null)}`,`ฟรีถึง ${date(r.freeUntil??null)}`):r.inPlan?c(`Free with your plan, ${r.left??'∞'} of ${r.total??'∞'} left`,`ฟรีตามแพ็กเกจของท่าน เหลือ ${r.left??'∞'} จาก ${r.total??'∞'}`):'';
+ const priceLine=(r:HubRow)=>r.freePeriod&&!r.freeUntil?c('Free period','ช่วงฟรี'):r.freePeriod?c(`Free until ${date(r.freeUntil??null)}`,`ฟรีถึง ${date(r.freeUntil??null)}`):r.inPlan?planFreeText(r,c):'';
  const render=(r:HubRow)=>{
   const Icon=ICONS[r.key],ready=reportReadyToView(r,seller),shared=r.audience.find(a=>a.state==='shared'),requested=r.audience.find(a=>a.state==='asked'),own=r.audience.find(a=>a.state==='yours');
   const buyer=data.buyer;const forShare:Audience|null=buyer&&data.pipelineId?{pipelineId:data.pipelineId,buyerId:buyer.id,name:buyer.name,sub:buyer.sub,ref:buyer.ref,contact:buyer.contact,state:'asked',at:r.askedAt??'',openedAt:null,allowDownload:false}:null;

@@ -43,4 +43,9 @@
 @container (max-width:560px){.report-plan-tables,.report-price-history {grid-template-columns:minmax(0,1fr)}}
 @media(max-width:1180px){.report-price-layout {grid-template-columns:minmax(0,1fr)}.report-price-list {display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr))}.report-price-row {border-right:1px solid var(--border)}}
 @media(max-width:640px){.admin-report-prices {padding:18px 14px}.report-price-section,.report-price-editor header {padding:16px}.report-price-list {grid-template-columns:minmax(0,1fr)}}
-.dark .admin-plans {--plan-draft-bg:color-mix(in srgb,var(--info) 15%,var(--card));--plan-draft-fg:var(--info);--plan-live-bg:color-mix(in srgb,var(--success) 15%,var(--card));--plan-live-fg:var(--success);--plan-scheduled-bg:color-mix(in srgb,var(--warning) 15%,var(--card));--plan-scheduled-fg:var(--warning);}
+.dark .admin-plans {--plan-draft-bg:color-mix(in srgb,var(--info) 15%,var(--card));--plan-draft-fg:var(--info);--plan-live-bg:color-mix(in srgb,var(--success) 15%,var(--card));--plan-live-fg:var(--success);--plan-scheduled-bg:color-mix(in srgb,var(--warning) 15%,var(--card));--plan-scheduled-fg:var(--warning);}.report-side-blocks {display:grid;gap:18px;margin-top:22px;}
+.report-side-block table {width:100%;font-size:13.5px;}
+.report-side-block td,.report-side-block th {padding:9px 0;border-bottom:1px solid var(--border);vertical-align:middle;}
+.report-side-block th {font-weight:600;}
+.report-side {display:inline-flex;align-items:center;gap:10px;flex-wrap:wrap;}
+.report-side-unlimited {display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--muted-foreground);}

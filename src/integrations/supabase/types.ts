@@ -1638,6 +1638,7 @@ export type Database = {
           company_id: string
           id: string
           last_opened_at: string | null
+          method: string | null
           opened_at: string
           order_id: string | null
           pipeline_id: string
@@ -1650,6 +1651,7 @@ export type Database = {
           company_id: string
           id?: string
           last_opened_at?: string | null
+          method?: string | null
           opened_at?: string
           order_id?: string | null
           pipeline_id: string
@@ -1661,6 +1663,7 @@ export type Database = {
           company_id?: string
           id?: string
           last_opened_at?: string | null
+          method?: string | null
           opened_at?: string
           order_id?: string | null
           pipeline_id?: string
@@ -5548,26 +5551,38 @@ export type Database = {
       }
       plan_reports: {
         Row: {
+          buyer_free_per_quarter: number
+          buyer_unlimited: boolean
           free_per_quarter: number
           mode: string
           per_term: number | null
           plan_id: string
           report_key: string
+          seller_free_per_quarter: number
+          seller_unlimited: boolean
         }
         ComputedFields: never
         Insert: {
+          buyer_free_per_quarter?: number
+          buyer_unlimited?: boolean
           free_per_quarter?: number
           mode: string
           per_term?: number | null
           plan_id: string
           report_key: string
+          seller_free_per_quarter?: number
+          seller_unlimited?: boolean
         }
         Update: {
+          buyer_free_per_quarter?: number
+          buyer_unlimited?: boolean
           free_per_quarter?: number
           mode?: string
           per_term?: number | null
           plan_id?: string
           report_key?: string
+          seller_free_per_quarter?: number
+          seller_unlimited?: boolean
         }
         Relationships: [
           {
@@ -6099,6 +6114,7 @@ export type Database = {
           ref: string
           startup_id: string
           status: string
+          via: string | null
         }
         ComputedFields: never
         Insert: {
@@ -6120,6 +6136,7 @@ export type Database = {
           ref?: string
           startup_id: string
           status?: string
+          via?: string | null
         }
         Update: {
           amount?: number
@@ -6140,6 +6157,7 @@ export type Database = {
           ref?: string
           startup_id?: string
           status?: string
+          via?: string | null
         }
         Relationships: [
           {
@@ -6229,6 +6247,8 @@ export type Database = {
       report_prices: {
         Row: {
           free_for_buyers: boolean
+          free_for_control: boolean
+          free_for_corporate: boolean
           free_for_sellers: boolean
           free_until: string | null
           price_thb: number | null
@@ -6240,6 +6260,8 @@ export type Database = {
         ComputedFields: never
         Insert: {
           free_for_buyers?: boolean
+          free_for_control?: boolean
+          free_for_corporate?: boolean
           free_for_sellers?: boolean
           free_until?: string | null
           price_thb?: number | null
@@ -6250,6 +6272,8 @@ export type Database = {
         }
         Update: {
           free_for_buyers?: boolean
+          free_for_control?: boolean
+          free_for_corporate?: boolean
           free_for_sellers?: boolean
           free_until?: string | null
           price_thb?: number | null
@@ -8406,6 +8430,7 @@ export type Database = {
           tax_invoice_no: string | null
           total: number
           vat: number
+          via: string | null
         }
         ComputedFields: never
         Insert: {
@@ -8425,6 +8450,7 @@ export type Database = {
           tax_invoice_no?: string | null
           total: number
           vat: number
+          via?: string | null
         }
         Update: {
           amount?: number
@@ -8443,6 +8469,7 @@ export type Database = {
           tax_invoice_no?: string | null
           total?: number
           vat?: number
+          via?: string | null
         }
         Relationships: [
           {
@@ -8637,6 +8664,10 @@ export type Database = {
         Args: { _name: string }
         Returns: string
       }
+      admin_set_corporate_plan: {
+        Args: { _plan: string; _target: string }
+        Returns: undefined
+      }
       advisor_child_move: {
         Args: { _fid: string; _field: string }
         Returns: undefined
@@ -8746,6 +8777,7 @@ export type Database = {
           ref: string
           startup_id: string
           status: string
+          via: string | null
         }
         SetofOptions: {
           from: "*"
@@ -8902,11 +8934,23 @@ export type Database = {
         Returns: boolean
       }
       record_sign_in_day: { Args: Record<PropertyKey, never>; Returns: boolean }
+      report_calendar_quarter: { Args: { _now?: string }; Returns: string }
+      report_control_account: { Args: { _uid: string }; Returns: boolean }
+      report_corporate_plan: {
+        Args: { _uid: string }
+        Returns: {
+          plan_id: string
+          term_start: string
+        }[]
+      }
       report_quarter_start: {
         Args: { _now?: string; _start: string }
         Returns: string
       }
-      report_quote: { Args: { _key: string; _uid: string }; Returns: Json }
+      report_quote: {
+        Args: { _key: string; _side?: string; _uid: string }
+        Returns: Json
+      }
       reports_open_plan: {
         Args: {
           _buyer: string

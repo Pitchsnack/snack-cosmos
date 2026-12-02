@@ -17,7 +17,7 @@ export async function verificationState(sb: any, userId: string, companyId: stri
   const plan = await planAccess(userId);
   const {data:me}=await sb.from('users').select('account_role').eq('id',userId).maybeSingle();
   const isAdmin=me?.account_role==='admin';
-  const {data:quote,error:quoteError}=await sb.rpc('report_quote',{_uid:userId,_key:'verification'});if(quoteError)throw new Error('Report price unavailable');
+  const {data:quote,error:quoteError}=await sb.rpc('report_quote',{_uid:userId,_key:'verification',_side:buyer?'buyer':'seller'});if(quoteError)throw new Error('Report price unavailable');
   const [{data:s,error:se},{data:v,error:ve},{data:hp},{data:u},{data:a},{data:orders},{data:rate},{data:report},{data:uses},{data:bp}] = await Promise.all([
     sb.from('startups').select('id,startup_name,registered_name,registered_number,logo_url').eq('id',companyId).single(),
     sb.from('company_verifications').select('*').eq('company_id',companyId).maybeSingle(),

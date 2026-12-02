@@ -289,6 +289,29 @@ export const setUserAccess = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const sb = supabaseAdmin as any;
     const { data: before } = await sb.from("users").select("account_role").eq("id", data.targetUserId).maybeSingle();
+    // Corporate plans: only a Control Admin account puts an account on one or takes it off, through admin_set_corporate_plan.
+    // The database refuses every other write that moves an account onto or off a corporate plan, and any account on the Control row.
+    const { data: target } = data.planId ? await sb.from("plans").select("id, role").eq("id", data.planId).maybeSingle() : { data: null };
+    if (target?.role === "control") throw new Error("No account can be put on the Control settings");
+    const { data: curSub } = await sb.from("subscriptions").select("plans(role)").eq("user_id", data.targetUserId).maybeSingle();
+    const wasCorporate = (curSub as any)?.plans?.role === "corporate";
+    if (target?.role === "corporate" || wasCorporate) {
+      const { data: adminOk } = await supabase.rpc("report_control_account", { _uid: userId });
+      if (!adminOk) throw new Error("Only an Admin can put an account on a corporate plan or take it off");
+    }
+    if (target?.role === "corporate") {
+      if (data.role !== "seller" && data.role !== "buyer") throw new Error("A corporate plan is for a seller or buyer account");
+      const { error: re } = await sb.from("users").update({ account_role: data.role }).eq("id", data.targetUserId);
+      if (re) throw new Error(re.message);
+      const { error: ce } = await supabase.rpc("admin_set_corporate_plan", { _target: data.targetUserId, _plan: data.planId! });
+      if (ce) throw new Error(ce.message);
+      await supabase.from("security_events").insert({ user_id: userId, event_type: "ROLE_CHANGE", details: { targetUserId: data.targetUserId, accountRole: data.role, planId: data.planId } });
+      return { ok: true };
+    }
+    if (wasCorporate) {
+      const { error: ce } = await supabase.rpc("admin_set_corporate_plan", { _target: data.targetUserId, _plan: null as unknown as string });
+      if (ce) throw new Error(ce.message);
+    }
     const { data: was } = await sb.from("subscriptions").select("plan_id, status, source").eq("user_id", data.targetUserId).maybeSingle();
     const freeRunning = was?.source === "access_code" && was.status === "active";
     // Admin ends a running free plan at once (no reminder, end email or notice) on another plan, "make normal", or a role change.

@@ -84,7 +84,7 @@ export async function pipelineReportSummaries(ctx: any, as: 'seller' | 'buyer'):
   ]);
   // Plan membership contributes to the existing Reports count; quote each key once, not per deal.
   const prices = await pooled(REPORT_KEYS.map(key => async () => {
-    const { data, error } = await sb.rpc('report_quote', { _uid: ctx.userId, _key: key });
+    const { data, error } = await sb.rpc('report_quote', { _uid: ctx.userId, _key: key, _side: as });
     if (error) throw new Error('Report summaries could not be loaded');
     return [key, data] as const;
   }));

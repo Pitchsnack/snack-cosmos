@@ -183,7 +183,7 @@ function AccessDialog({ u, plans, admins, onClose, onSaved }: { u: any; plans: a
   const [makeNormal, setMakeNormal] = useState(false);
   const freeSub = u.subscription?.source === "access_code" && u.subscription?.status === "active" ? u.subscription : null;
   const name = [u.first_name, u.last_name].filter(Boolean).join(" ") || u.email;
-  const choices = role && role !== "admin" ? plans.filter((p) => p.role === role && (p.status === "live" || p.id === u.subscription?.plan_id)) : [];
+  const choices = role && role !== "admin" ? plans.filter((p) => (p.role === role && (p.status === "live" || p.id === u.subscription?.plan_id)) || ((role === "seller" || role === "buyer") && p.role === "corporate")) : [];
   const plan = plans.find((p) => p.id === planId);
   const pickRole = (r: AccRole) => {
     setRole(r);

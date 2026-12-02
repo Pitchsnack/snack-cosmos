@@ -3,13 +3,15 @@ import {typeName} from './investor-bands';
 import { currentStep,STEPS } from './pipeline-state';
 import { planAccess,requireRole } from './plan-access.server';
 
+/** Control (Control role + Admin account) or an account on a corporate plan; null for everyone else. */
+export async function reportGroupOf(ctx:any):Promise<'control'|'corporate'|null>{const [{data:ctl},{data:corp}]=await Promise.all([ctx.supabase.rpc('report_control_account',{_uid:ctx.userId}),ctx.supabase.rpc('report_corporate_plan',{_uid:ctx.userId})]);return ctl?'control':Array.isArray(corp)&&corp.length?'corporate':null;}
 export async function hubScope(ctx:any, mode:HubMode, companyId?:string,pipelineId?:string) {
   let p:any=null;
   if(pipelineId){const {data,error}=await ctx.supabase.from('deal_pipelines').select('*').eq('id',pipelineId).maybeSingle();if(error||!data)throw new Error('Deal unavailable');p=data;companyId=p.startup_id;}
   if(!companyId)throw new Error('Choose a company');
   if(mode==='admin') {const {data}=await ctx.supabase.rpc('is_control',{_user_id:ctx.userId});if(!data)throw new Error('Control Admin only');}
-  else if(mode==='buyer'){await requireRole(ctx.userId,['buyer']);if(!p||p.buyer_user_id!==ctx.userId||!hubNdaActive(p))throw new Error('An approved active NDA is required');}
-  else {if(!sellerHubRoleAllowed(await requireRole(ctx.userId,['seller'])))throw new Error('Seller view unavailable');const {data}=await ctx.supabase.rpc('verification_owner',{_uid:ctx.userId,_company:companyId});if(!data)throw new Error('Not your company');const {scopeStartupIds}=await import('./workspace-scope.server');if(!(await scopeStartupIds(ctx.userId,[companyId])).includes(companyId))throw new Error('Not in your workspace');}
+  else if(mode==='buyer'){if(!(await reportGroupOf(ctx))) await requireRole(ctx.userId,['buyer']);if(!p||p.buyer_user_id!==ctx.userId||!hubNdaActive(p))throw new Error('An approved active NDA is required');}
+  else {if(!(await reportGroupOf(ctx))&&!sellerHubRoleAllowed(await requireRole(ctx.userId,['seller'])))throw new Error('Seller view unavailable');const {data}=await ctx.supabase.rpc('verification_owner',{_uid:ctx.userId,_company:companyId});if(!data)throw new Error('Not your company');const {scopeStartupIds}=await import('./workspace-scope.server');if(!(await scopeStartupIds(ctx.userId,[companyId])).includes(companyId))throw new Error('Not in your workspace');}
   const {supabaseAdmin}=await import('@/integrations/supabase/client.server');return {sb:supabaseAdmin as any,companyId,p};
 }
 const getRows=async(q:any)=>{const {data,error}=await q;if(error){console.error('[reports-hub] query failed',error.message);throw new Error('Report data could not be loaded');}return data??[];};
@@ -43,7 +45,7 @@ export async function hubData(ctx:any,mode:HubMode,companyId?:string,pipelineId?
   const userIds=[...new Set([...ids,...owners.map((o:any)=>o.owning_agent_user_id),...sellerUsers.map((o:any)=>o.user_id)])].filter(Boolean);
   const users=userIds.length?await getRows(sb.from('users').select('id,first_name,last_name').in('id',userIds)):[];
   const buyerFor=(id:string)=>{const bp=bps.find((b:any)=>b.user_id===id),u=users.find((u:any)=>u.id===id);return {id,name:bp?.investors?.investor_name??([u?.first_name,u?.last_name].filter(Boolean).join(' ')||'Buyer'),sub:[typeName(bp?.investors?.investor_type,bp?.investors?.acts_for_types),bp?.city].filter(Boolean).join(' · '),ref:bp?.ref_no??null,contact:[u?.first_name,u?.last_name].filter(Boolean).join(' ')||null};};
-  const quotes=await Promise.all(REPORT_KEYS.map(async key=>{const {data,error}=await sb.rpc('report_quote',{_uid:ctx.userId,_key:key});if(error)throw new Error('Report prices unavailable');return [key,data] as const;}));
+  const quotes=await Promise.all(REPORT_KEYS.map(async key=>{const {data,error}=await sb.rpc('report_quote',{_uid:ctx.userId,_key:key,...(mode==='admin'?{}:{_side:mode})});if(error)throw new Error('Report prices unavailable');return [key,data] as const;}));
   const prices=Object.fromEntries(quotes);
   const yearCount=new Set(fs.map((r:any)=>r.fiscal_year)).size;const years=yearCount>=5?5:yearCount>=3?3:1;
   const rows:HubRow[]=REPORT_KEYS.map(key=>{
@@ -67,7 +69,7 @@ export async function hubData(ctx:any,mode:HubMode,companyId?:string,pipelineId?
     const mine=p?audience.filter(x=>x.pipelineId===p.id):[];const sh=mine.find(x=>x.state==='shared'),own=mine.find(x=>x.state==='yours'),asked=mine.find(x=>x.state==='asked');const declined=p?requests.find((x:any)=>x.pipeline_id===p.id&&x.report_key===key&&x.status==='declined'):null;
     if(mode==='buyer'&&own&&generatedAt)status='ready';
     const price=quote.priceType==='on_request'?null:Number(quote.price);
-    return {key,planKey,years:key==='statements'?years:0,name:HUB_NAMES[key],status,generatedAt,authorisedAt,readyBy,orderId:o?.id??null,paidAt:o?.paid_at??(key==='verification'?vos.find((o:any)=>o.status==='paid')?.paid_at:null),paidAmount:o?Number(o.amount):null,price,freePeriod:quote.freePeriod,freeUntil:quote.freeUntil,orderAmount:quote.amount,priceType:quote.priceType,buyerState:buyerReportState({shared:!!sh,yours:!!own,asked:!!asked,ready:status==='ready',inPlan}),openedAt:sh?.openedAt??own?.openedAt??null,askedAt:asked?.at??null,declinedAt:declined?.resolved_at??null,inPlan,left,total,included:key==='verification'&&!!v?.included,audience:mode==='buyer'?[]:p?mine:audience,allowDownload:sh?.allowDownload??!!own};
+    return {key,planKey,years:key==='statements'?years:0,name:HUB_NAMES[key],status,generatedAt,authorisedAt,readyBy,orderId:o?.id??null,paidAt:o?.paid_at??(key==='verification'?vos.find((o:any)=>o.status==='paid')?.paid_at:null),paidAmount:o?Number(o.amount):null,price,freePeriod:quote.freePeriod,freeUntil:quote.freeUntil,orderAmount:quote.amount,priceType:quote.priceType,group:quote.group??'plan',unlimited:!!quote.unlimited,buyerState:buyerReportState({shared:!!sh,yours:!!own,asked:!!asked,ready:status==='ready',inPlan}),openedAt:sh?.openedAt??own?.openedAt??null,askedAt:asked?.at??null,declinedAt:declined?.resolved_at??null,inPlan,left,total,included:key==='verification'&&!!v?.included,audience:mode==='buyer'?[]:p?mine:audience,allowDownload:sh?.allowDownload??!!own};
   });
   const step=p?Math.min(6,currentStep({ndaApprovedAt:p.nda_approved_at,reportSharedAt:p.report_shared_at,loiAcceptedAt:p.loi_accepted_at,contactAt:p.contact_at,legalAt:p.legal_at,spaAt:p.spa_at,paymentAt:p.payment_at} as any)):0;
   const buyerHasReadyReport=!!p&&hubNdaActive(p)&&rows.some(r=>(r.buyerState==='shared'&&r.status==='ready')||(r.buyerState==='yours'&&(r.status==='ready'||!!r.generatedAt)));
