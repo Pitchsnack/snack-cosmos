@@ -24,10 +24,7 @@ export const getHubReport=createServerFn({method:'POST'}).middleware([requireSup
   }return result;
 });
 export const openHubWithPlan=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator(d=>z.object({pipelineId:z.string().uuid(),key:z.enum(REPORT_KEYS)}).parse(d)).handler(async({data,context})=>{
-  const {hubData,hubScope}=await import('./reports-hub.server');const hub=await hubData(context,'buyer',undefined,data.pipelineId);const row=hub.rows.find(r=>r.key===data.key);if(!row)throw new Error('Report unavailable');const {sb,companyId}=await hubScope(context,'buyer',undefined,data.pipelineId);
-  // Credit risk not made yet: make it now from register data; if it can't be made, stop before any plan count or payment.
-  if(data.key==='credit'&&row.status!=='ready'){const {makeCreditReport}=await import('./credit-risk.server');const made=await makeCreditReport(sb,companyId,true);if('missing' in made)throw new Error('Not made yet');}
-  const {data:r,error}=await sb.rpc('reports_open_plan',{_buyer:context.userId,_pipeline:data.pipelineId,_report:data.key,_plan_key:row.planKey});if(error)throw new Error(error.message);return r;
+  const {hubData,hubScope}=await import('./reports-hub.server');const hub=await hubData(context,'buyer',undefined,data.pipelineId);const row=hub.rows.find(r=>r.key===data.key);if(!row)throw new Error('Report unavailable');const {sb,companyId}=await hubScope(context,'buyer',undefined,data.pipelineId);if(data.key==='credit'&&row.status!=='ready'){const {makeCreditReport}=await import('./credit-risk.server');const made=await makeCreditReport(sb,companyId,true);if('missing' in made)throw new Error('Not made yet');}const {data:r,error}=await sb.rpc('reports_open_plan',{_buyer:context.userId,_pipeline:data.pipelineId,_report:data.key,_plan_key:row.planKey});if(error)throw new Error(error.message);return r;
 });
 export const askHubReport=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator(d=>z.object({pipelineId:z.string().uuid(),key:z.enum(REPORT_KEYS)}).parse(d)).handler(async({data,context})=>{
   const {hubScope}=await import('./reports-hub.server');const {sb,companyId,p}=await hubScope(context,'buyer',undefined,data.pipelineId);
