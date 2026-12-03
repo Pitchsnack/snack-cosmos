@@ -1,5 +1,6 @@
 import { accessibleCount,buyerReportState,hubNdaActive,HUB_NAMES,REPORT_KEYS,sellerHubRoleAllowed,type HubData,type HubKey,type HubMode,type HubRow,type Audience,type HubContent,type ShareholderContent } from './reports-hub';
 import {typeName} from './investor-bands';
+import {isCreditReport} from './credit-risk';
 import { currentStep,STEPS } from './pipeline-state';
 import { planAccess,requireRole } from './plan-access.server';
 
@@ -24,7 +25,7 @@ export async function hubData(ctx:any,mode:HubMode,companyId?:string,pipelineId?
     getRows(sb.from('startups').select('id,startup_name,registered_name,registered_number,sector,address_province_state,status,run_by').eq('id',cid)),
     getRows(sb.from('hidden_profiles').select('code_name,ref_no,approval_status').eq('startup_id',cid)),
     getRows(sb.from('company_info_th').select('legal_name_en,legal_name_th,registration_number,legal_entity_status_th').eq('startup_id',cid)),
-    getRows(sb.from('company_report_records').select('report_key,status,generated_at,authorised_at,ready_by').eq('company_id',cid)),
+    getRows(sb.from('company_report_records').select('report_key,status,generated_at,authorised_at,ready_by,content').eq('company_id',cid)),
     getRows(sb.from('report_orders').select('id,kind,status,ordered_by,paid_at,amount,generated_at,delivered_at,due_at').eq('startup_id',cid).not('status','in','(cancelled,refunded)')),
     getRows(sb.from('company_verifications').select('status,checked_at,ready_by,included,started_at').eq('company_id',cid)),
     getRows(sb.from('verification_orders').select('status,paid_at,total,ordered_by').eq('company_id',cid)),
@@ -56,6 +57,8 @@ export async function hubData(ctx:any,mode:HubMode,companyId?:string,pipelineId?
     let readyBy=r?.ready_by??o?.due_at??null;
     let status:HubRow['status']=authorisedAt?'ready':o||r?.status==='in_progress'?'in_progress':'not_ordered';
     if(key==='verification'){authorisedAt=['certified','needs_fix'].includes(v?.status)?v.checked_at:null;generatedAt=authorisedAt;readyBy=v?.ready_by??null;status=authorisedAt?'ready':v&&v.status!=='not_ordered'?'in_progress':'not_ordered';}
+    // Credit risk is made from register data: a stored valid report is Ready, anything else (e.g. empty legacy records) is Not made yet.
+    if(key==='credit'){if(isCreditReport(r?.content)){generatedAt=r.generated_at??generatedAt;authorisedAt=authorisedAt??generatedAt;status='ready';readyBy=null;}else{authorisedAt=null;generatedAt=null;readyBy=null;status='not_ordered';}}
     if(key==='statements'&&fs.length&&!generatedAt)generatedAt=fs.map((f:any)=>f.retrieved_at??f.created_at).filter(Boolean).sort().at(-1)??null;
     if(key==='pnl'&&!o&&!r){const f=orders.find((o:any)=>['financials','bundle'].includes(o.kind));authorisedAt=f?.delivered_at??null;generatedAt=f?.generated_at??null;status=authorisedAt?'ready':f?'in_progress':'not_ordered';}
     // Persisted grant metadata is distinct from report readiness: ordering never fabricates content.
