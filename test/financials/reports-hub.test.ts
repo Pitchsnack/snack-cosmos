@@ -2,7 +2,7 @@ import {describe,it,expect} from 'vitest';
 import {REPORT_KEYS,buyerReportState,accessibleCount,hubNdaActive,hubIsNew,HUB_LAUNCH,sellerHubRoleAllowed,valuationCanGenerate,type HubState} from '../../src/lib/reports-hub';
 import catalog from '../../src/config/report-catalog.json';
 describe('Seven-report hub rules',()=>{
- it('has the seven required report types in order',()=>expect(REPORT_KEYS).toEqual(['verification','shareholders','statements','valuation','pnl','risk','credit']));
+ it('has the seven required report types in order',()=>expect(REPORT_KEYS).toEqual(['verification','pnl','statements','valuation','shareholders','risk','credit']));
  it('allows Control Admin to read seller reports',()=>expect(sellerHubRoleAllowed('admin')).toBe(true));
  it('allows sellers but not buyers or advisors in the seller report view',()=>{expect(sellerHubRoleAllowed('seller')).toBe(true);expect(sellerHubRoleAllowed('buyer')).toBe(false);expect(sellerHubRoleAllowed('advisor')).toBe(false);});
  it('does not generate valuation without valuation inputs',()=>expect(valuationCanGenerate({})).toBe(false));
