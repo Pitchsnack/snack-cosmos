@@ -1149,6 +1149,13 @@
       "when": 1796407433751,
       "tag": "0163_verification_canonical_registration",
       "breakpoints": true
+    },
+    {
+      "idx": 164,
+      "version": "7",
+      "when": 1796410392413,
+      "tag": "0164_verification_capital_only",
+      "breakpoints": true
     }
   ]
 }

@@ -37,6 +37,9 @@ export async function verificationDb() {
   const regFile = readdirSync(dir).find((f) => f.includes("verification_canonical_registration"));
   if (!regFile) throw new Error("Canonical registration migration is missing");
   await t.db.exec(readFileSync(join(dir, regFile), "utf8"));
+  const capitalFile = readdirSync(dir).find((f) => f.includes("verification_capital_only"));
+  if (!capitalFile) throw new Error("Capital-only migration is missing");
+  await t.db.exec(readFileSync(join(dir, capitalFile), "utf8"));
   return t;
 }
 

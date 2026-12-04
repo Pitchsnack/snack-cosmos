@@ -59,16 +59,22 @@ describe("Automatic register verification", () => {
     ).toBe(false);
     expect((await calculate())?.[2]).toBe(true);
   });
-  it("check 4 requires capital, shares AND par; never derives missing shares", async () => {
+  it("check 4 matches whenever registered capital is on record, without shares or par", async () => {
     expect(
       (
         await calculate((f) => {
-          f.info.shares = 0;
+          delete (f.info as Partial<typeof f.info>).shares;
           delete (f.info as Partial<typeof f.info>).par_value;
         })
       )?.[3],
+    ).toBe(true);
+    expect(
+      (
+        await calculate((f) => {
+          delete (f.info as Partial<typeof f.info>).registered_capital_thb;
+        })
+      )?.[3],
     ).toBe(false);
-    expect((await calculate())?.[3]).toBe(true);
   });
   it("check 5 requires both directors and a signing rule", async () => {
     expect(

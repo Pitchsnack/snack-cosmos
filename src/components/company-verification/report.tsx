@@ -122,7 +122,7 @@ export function VerificationReport({
     `${r.registration ?? "—"} · ${r.type ?? "—"} · ${r.registeredDate ?? "—"}`,
     `${r.nameTh ?? ""} · ${r.nameEn ?? ""}`,
     r.status ?? "—",
-    r.shares && r.par ? `${r.capital ?? "—"} · ${r.shares} × ${r.par} THB` : (r.capital ?? "—"),
+    r.capital ?? "—",
   ];
   return (
     <div className="cv-report">
@@ -412,10 +412,6 @@ export function VerificationReport({
                 [c("Status"), r.status],
                 [c("Registered date"), r.registeredDate],
                 [c("Registered capital"), r.capital],
-                [
-                  c("Shares and par value", "หุ้นและมูลค่าหุ้น"),
-                  r.shares && r.par ? `${r.shares} × ${r.par} THB` : null,
-                ],
                 [c("Business size"), r.size],
                 [c("Fiscal year end"), r.fiscalYearEnd],
               ])}
