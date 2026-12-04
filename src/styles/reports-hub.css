@@ -138,4 +138,13 @@
  .hub-dialog>.reports-hub[data-mode=buyer] .hub-list{min-height:0;max-height:100%;overflow-y:auto;scrollbar-width:thin;align-self:start}
  .hub-dialog>.reports-hub[data-mode=buyer] .hub-right{min-height:0;display:flex;flex-direction:column}
  .hub-dialog>.reports-hub[data-mode=buyer] .hub-report{flex:0 1 auto;min-height:200px;overflow-y:auto;scrollbar-width:thin}
+ /* The tag, Expand, title, unit, year picker and Export PDF stay put; only the bordered fitted box scrolls */
+ .hub-dialog>.reports-hub[data-mode=buyer] .hub-report:has(.rs-wrap[data-fit]){display:flex;flex-direction:column;overflow:hidden}
+ .hub-dialog>.reports-hub[data-mode=buyer] .hub-report:has(.rs-wrap[data-fit])>*{flex:none}
+ .hub-dialog>.reports-hub[data-mode=buyer] .hub-report>article:has(>.rs-wrap[data-fit]){display:flex;flex-direction:column;flex:1 1 auto;min-height:0}
+ .hub-dialog>.reports-hub[data-mode=buyer] .hub-report>article>*{flex:none}
+ .hub-dialog>.reports-hub[data-mode=buyer] .hub-report .rs-wrap[data-fit]{display:flex;flex-direction:column;flex:1 1 auto;min-height:0}
+ .hub-dialog>.reports-hub[data-mode=buyer] .rs-wrap[data-fit]>.rs-fit-note{flex:none}
+ .hub-dialog>.reports-hub[data-mode=buyer] .rs-wrap[data-fit]>.rs-box{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
+ .hub-dialog>.reports-hub[data-mode=buyer] .rs-wrap[data-fit] .rs{flex:1 1 auto;min-height:0;overflow-x:hidden;overflow-y:auto;scrollbar-width:thin}
 }

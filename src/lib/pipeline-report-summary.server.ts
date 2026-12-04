@@ -1,4 +1,5 @@
 import { REPORT_KEYS, hubNdaActive, buyerReportState, accessibleCount } from './reports-hub';
+import { isCreditReport } from './credit-risk';
 import type { PipelineReportSummary } from './pipeline-performance';
 
 type SummaryTables = { records: any[]; orders: any[]; verifications: any[]; filings: any[]; shares: any[]; access: any[]; requests: any[]; verificationAccess: any[]; quotes: Record<string, any> };
@@ -17,6 +18,8 @@ export function projectPipelineReportSummary(p: any, seller: boolean, t: Summary
       authorised = ['certified', 'needs_fix'].includes(v?.status) ? v.checked_at : null;
       generated = authorised; ready = !!authorised;
     }
+    // Credit risk is ready only once its report is made from the register data, exactly as in hubData.
+    if (key === 'credit') { const made = isCreditReport(r?.content); generated = made ? r.generated_at ?? null : null; ready = made; }
     if (key === 'statements' && !generated) generated = t.filings.filter(f => f.startup_id === p.startup_id).map(f => f.retrieved_at ?? f.created_at).filter(Boolean).sort().at(-1) ?? null;
     if (key === 'pnl' && !o && !r) {
       const f = orders.find(o => ['financials', 'bundle'].includes(o.kind));
@@ -73,7 +76,7 @@ export async function pipelineReportSummaries(ctx: any, as: 'seller' | 'buyer'):
   if (!deals.length) return {};
   const companies = [...new Set(deals.map(p => p.startup_id))], pipelines = deals.map(p => p.id);
   const tables = await pooled([
-    () => read(sb.from('company_report_records').select('company_id,report_key,authorised_at,generated_at').in('company_id', companies)),
+    () => read(sb.from('company_report_records').select('company_id,report_key,authorised_at,generated_at,content').in('company_id', companies)),
     () => read(sb.from('report_orders').select('startup_id,kind,delivered_at,generated_at').in('startup_id', companies).not('status', 'in', '(cancelled,refunded)')),
     () => read(sb.from('company_verifications').select('company_id,status,checked_at').in('company_id', companies)),
     () => read(sb.from('financial_statements').select('startup_id,retrieved_at,created_at').in('startup_id', companies)),

@@ -10,6 +10,7 @@ function query(table: string) {
 vi.mock('@/integrations/supabase/client.server', () => ({ supabaseAdmin: { from: query, rpc: async () => ({ data: { method: 'Paid' } }) } }));
 import { pipelineReportSummaries, projectPipelineReportSummary } from '../../src/lib/pipeline-report-summary.server';
 import { hubData } from '../../src/lib/reports-hub.server';
+const MADE = { version: 1, source: 'register', years: [] };
 
 const p = { id: 'a', startup_id: 'mine', buyer_user_id: 'me', nda_approved_at: '2026-11-01', nda_expires_at: '2027-11-01', status: 'active', report_viewed_at: null };
 const tables = () => ({ records: [], orders: [], verifications: [], filings: [], shares: [], access: [], requests: [], verificationAccess: [], quotes: {} });
@@ -29,7 +30,7 @@ describe('read-only report summary access and precedence', () => {
   });
   it('counts an authorised unopened shared report and preserves its new indicator', () => {
     const t: any = tables();
-    t.records = [{ company_id: 'mine', report_key: 'credit', authorised_at: '2026-11-02', generated_at: '2026-11-01' }];
+    t.records = [{ company_id: 'mine', report_key: 'credit', authorised_at: '2026-11-02', generated_at: '2026-11-01', content: MADE }];
     t.shares = [{ pipeline_id: 'a', report_keys: ['credit'] }];
     expect(projectPipelineReportSummary(p, false, t)).toEqual({ count: 1, fresh: true, waitingCount: 1 });
     t.shares[0].report_opened_at = { credit: '2026-11-03' };
@@ -41,16 +42,23 @@ describe('read-only report summary access and precedence', () => {
     t.shares = [{ pipeline_id: 'a', report_keys: ['credit'] }];
     expect(projectPipelineReportSummary(p, true, t).waitingCount).toBe(0);
   });
+  it('does not count Credit risk that has no report made yet, even with an old authorised date', () => {
+    const t: any = tables(); t.quotes.credit = { method: 'Plan' };
+    t.records = [{ company_id: 'mine', report_key: 'credit', authorised_at: '2026-11-02', generated_at: '2026-11-01' }];
+    t.shares = [{ pipeline_id: 'a', report_keys: ['credit'] }];
+    expect(projectPipelineReportSummary(p, false, t).count).toBe(0);
+    expect(projectPipelineReportSummary(p, true, t).count).toBe(0);
+  });
   it('preserves plan count only for ready reports, without granting report content', () => {
     const t: any = tables(); t.quotes.credit = { method: 'Plan' };
     expect(projectPipelineReportSummary(p, false, t).count).toBe(0);
-    t.records = [{ company_id: 'mine', report_key: 'credit', authorised_at: '2026-11-02' }];
+    t.records = [{ company_id: 'mine', report_key: 'credit', authorised_at: '2026-11-02', content: MADE }];
     expect(projectPipelineReportSummary(p, false, t)).toEqual({ count: 1, fresh: true, waitingCount: 0 });
   });
   it('matches the existing full hub count, fresh flag and waiting rows for both sides', async () => {
     fake.tables = {
       startups: [{ id: 'mine', startup_name: 'Company' }], deal_pipelines: [p],
-      company_report_records: [{ company_id: 'mine', report_key: 'credit', authorised_at: '2026-11-02', generated_at: '2026-11-01' }],
+      company_report_records: [{ company_id: 'mine', report_key: 'credit', authorised_at: '2026-11-02', generated_at: '2026-11-01', content: MADE }],
       report_shares: [{ business_id: 'mine', pipeline_id: 'a', report_keys: ['credit'], report_opened_at: {} }],
       report_share_requests: [{ company_id: 'mine', pipeline_id: 'a', buyer_id: 'me', report_key: 'risk', status: 'open' }],
       buyer_report_access: [{ company_id: 'mine', buyer_id: 'me', report_key: 'pnl', opened_at: '2026-11-03' }],

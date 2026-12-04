@@ -3,7 +3,7 @@ import { CARD_COLUMN_GRID } from "@/components/my-business/card-column";
 import {CreatedDirectoryRow} from "@/components/common/created-directory-row";
 import {REPORT_KEYS} from '@/lib/reports-hub';
 import { useEffect, useMemo, useRef, useState } from "react";
-import {useHubSummaries} from '@/components/reports/reports-hub';
+import {useHubSummaries} from '@/components/reports/hub-summaries';
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { Plus, Search, Rocket, RefreshCw, X, Star, ArrowLeft, Eye, EyeOff } from "lucide-react";
 import { z } from "zod";

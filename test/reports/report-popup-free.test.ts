@@ -1,7 +1,8 @@
 import {describe,it,expect} from 'vitest';
 import {readFileSync} from 'node:fs';
 import {REPORT_KEYS,thb,buyerFreeLabel,freeQuarterLine,type HubRow} from '../../src/lib/reports-hub';
-import {fitScale,clickOpensLarger,REPORT_MIN_WIDTH} from '../../src/components/reports/report-scroll';
+import {REPORT_MIN_WIDTH} from '../../src/components/reports/report-scroll';
+import {fitScale,clickOpensLarger} from '../../src/lib/report-fit';
 
 const row=(o:Partial<HubRow>)=>({buyerState:'plan',freePeriod:false,unlimited:false,left:null,total:null,price:1500,group:'plan',quarterStart:'2026-09-30T17:00:00Z',...o}) as HubRow;
 const hubSrc=readFileSync('src/components/reports/reports-hub.tsx','utf8');
@@ -30,4 +31,13 @@ describe('the line under the list',()=>{
 describe('the open report fits its box',()=>{
  it('scales by the box width ÷ the full width, never above 1, with no smallest size',()=>{expect(fitScale(520,REPORT_MIN_WIDTH)).toBeCloseTo(0.5);expect(fitScale(2000,REPORT_MIN_WIDTH)).toBe(1);expect(fitScale(200,REPORT_MIN_WIDTH)*REPORT_MIN_WIDTH).toBeCloseTo(200);});
  it('a click opens the larger box; a text selection or a scroll does not',()=>{expect(clickOpensLarger({selection:'',moved:0})).toBe(true);expect(clickOpensLarger({selection:'Revenue',moved:0})).toBe(false);expect(clickOpensLarger({selection:'',moved:40})).toBe(false);});
+});
+
+import {planCardText} from '../../src/lib/reports-hub';
+const en=(a:string)=>a;
+describe('unopened report card: Control has no plan', () => {
+  it('Control with free ones left says Free for Control', () => { expect(planCardText({group:'control',inPlan:true,left:1,total:2},en)).toBe('Free for Control: 1 of 2 left this quarter.'); });
+  it('Control Unlimited says Free for Control: no limit.', () => { expect(planCardText({group:'control',inPlan:true,unlimited:true,left:null,total:null},en)).toBe('Free for Control: no limit.'); });
+  it('Control never mentions a plan', () => { for(const r of [{inPlan:true,left:0,total:3},{inPlan:false,left:0,total:0}]) expect(planCardText({group:'control',...r},en)).not.toMatch(/plan/i); });
+  it('an account on a plan keeps Included in your plan', () => { expect(planCardText({group:'plan',inPlan:true,unlimited:true,left:null,total:null},en)).toBe('Included in your plan: no limit.'); });
 });
