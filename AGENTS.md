@@ -47,7 +47,7 @@
 
 - Sidebar sharing: email-bound retry-safe claims, no deletion or code seats/free plans; requests only to Help Desk.
 
-- Company verification: whitelisted DTOs; selected-deal NDA + entitlement on buyer reads; DB-enforced quotas and six-check badge.
+- Company verification: whitelisted DTOs and unchanged NDA/entitlement gates; produceSellerReports calls service-only make_register_verification, with atomic six checks and fingerprinted reruns; profile/founder triggers recheck only opted-in companies, preventing backfill or transient badge loss.
 
 - Invitation dialogs reuse extracted watchlist profile bodies; no route-module component imports and no private profile payload before a valid approved NDA.
 - NDA Invitations: one row per NDA (linked requests show only on the invitation row); Invite again (invite_count ≤ 2) via inviteAgain; approval boxes come from nda-approval.tsx and the buyer's box shows once via deal_pipelines.buyer_approval_seen_at.
@@ -74,3 +74,5 @@
 
 
 - Credit risk is computed by pure credit-risk.ts from stored register lines and saved as company_report_records 'credit' content via credit-risk.server.ts (register runs + Admin Generate); the component only displays stored content, so every viewer sees the same figures.
+
+- Verification SQL regressions run local PGlite against the real migrations; report producer/order handler tests use the shared report handlers config so SSR RPC transforms cannot bypass the tested handlers.

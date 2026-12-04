@@ -398,3 +398,10 @@
 - [x] Add shared failed-save retry and serial saving across all three wizards.
 - [x] Run step-list and save regression tests: 40 pass, including live temporary-table checks.
 - [x] Verify EN/TH buyer Listing → Review → Finish and reload persistence with a temporary test account; forced save failure shows Retry and recovers; test profile and account deleted.
+
+# Automatic Company verification and unavailable Shareholders
+- [x] Compute and save six checks on future register runs, atomically and idempotently; re-check opted-in profiles on name/founder changes.
+- [x] Preserve report design/access; use PitchSnack wording and disable new Shareholders orders across all lists and server paths, retaining existing holders.
+- [x] Run automatic rule/regression checks, inspect checker results and report exact changed lines and stored field limitations; no sign-in or browser checks.
+
+- Verification result: 92 focused tests passed; automatic builds passed; UI/new-test lint clean. Legacy lint and the same nine architecture failures were reported, not concealed. No live register run or record backfill.

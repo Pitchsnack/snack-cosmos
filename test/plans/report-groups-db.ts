@@ -3,7 +3,7 @@
 import { PGlite } from '@electric-sql/pglite';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-const root = join(import.meta.dir, '../..');
+const root = new URL('../../', import.meta.url).pathname;
 const quarterStart = readFileSync(join(root, 'drizzle/migrations/0124_central_report_prices_and_quarters.sql'), 'utf8').split('\n').find(l => l.startsWith('CREATE OR REPLACE FUNCTION public.report_quarter_start'))!;
 const migration = readFileSync(join(root, 'drizzle/migrations/0160_corporate_and_control_report_settings.sql'), 'utf8');
 export const ID = { control: '00000000-0000-0000-0000-00000000c001', corp: '00000000-0000-0000-0000-00000000c002', buyer: '00000000-0000-0000-0000-00000000b001', seller: '00000000-0000-0000-0000-00000000a001', advisor: '00000000-0000-0000-0000-00000000d001', plainAdmin: '00000000-0000-0000-0000-00000000e001',

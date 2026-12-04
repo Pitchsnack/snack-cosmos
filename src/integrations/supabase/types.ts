@@ -8887,6 +8887,10 @@ export type Database = {
         Args: { _new: Json; _old: Json; _table: string }
         Returns: Json
       }
+      make_register_verification: {
+        Args: { _company: string }
+        Returns: undefined
+      }
       mark_welcome_tour_seen: {
         Args: Record<PropertyKey, never>
         Returns: string
@@ -8988,6 +8992,16 @@ export type Database = {
         Args: { _days: number; _from: string }
         Returns: string
       }
+      verification_calculate: {
+        Args: {
+          _data: Json
+          _founders: string[]
+          _names: string[]
+          _now?: string
+          _reg: string
+        }
+        Returns: Json
+      }
       verification_can_read: {
         Args: { _company: string; _uid: string }
         Returns: boolean
@@ -8995,6 +9009,10 @@ export type Database = {
       verification_nda_valid: {
         Args: { _company: string; _uid: string }
         Returns: boolean
+      }
+      verification_normal_name: {
+        Args: { _name: string; _person?: boolean }
+        Returns: string
       }
       verification_open: {
         Args: { _company: string; _uid: string }

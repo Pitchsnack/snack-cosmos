@@ -159,7 +159,7 @@ export const generateFromStore = createServerFn({ method: "POST" })
       const { error } = await sb.rpc("dbd_store_save", { _actor: ctx.userId, _reg: reg, _action: "extract", _source: "dbd", _source_note: "DBD Data Warehouse", _data: outcomeToData(outcome), _raw: outcome, _actor_name: await actorName(sb, ctx.userId) });
       if (error) throw new Error(error.message);
     }
-    await produceSellerReports(context, sb, [data.startupId], ctx.userId);
+    await produceSellerReports(context, sb, [data.startupId], ctx.userId, !rec);
     const { data: fs } = await sb.from("financial_statements").select("id").eq("startup_id", data.startupId).limit(1);
     if (!fs?.length) return { ok: false as const, error: "The stored data has no financial statements to build the report from." };
     return { ok: true as const };

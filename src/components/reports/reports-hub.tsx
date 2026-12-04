@@ -50,6 +50,7 @@ import { autoEnrichFinancials, saveStartupFinancials } from "@/lib/financials-ed
 import { DbdStorePanel } from "@/components/approvals/dbd-store-panel";
 import {
   hubIsNew,
+  reportUnavailable,
   planFreeText,
   planCardText,
   REPORT_KEYS,
@@ -217,45 +218,53 @@ export function ReportsHub({
         </Button>
       </div>
     );
-  const row = hub.rows.find((r) => r.key === selected) ?? hub.rows[0];
+  const picked = hub.rows.find((r) => r.key === selected) ?? hub.rows[0];
+  const row = reportUnavailable(picked, mode)
+    ? (hub.rows.find((r) => !reportUnavailable(r, mode)) ?? picked)
+    : picked;
   const Icon = ICONS[row.key];
   const perBuyer = mode === "seller" && !!pipelineId;
   const buyer = hub.buyer;
   const person = row.audience.find((a) => a.state === "asked") ?? row.audience[0];
   const label = (r: HubRow) =>
-    mode === "buyer"
-      ? buyerLabel(r)
-      : mode === "admin"
-        ? r.status === "ready"
-          ? "✓ Seller sees it"
-          : r.orderId
-            ? r.generatedAt
-              ? "Authorise"
-              : "Generate"
-            : r.generatedAt
-              ? "Ready"
-              : r.status === "in_progress"
-                ? "In progress"
-                : "—"
-        : perBuyer
-          ? r.audience.some((a) => a.state === "shared")
-            ? c("Shared", "แชร์แล้ว")
-            : r.audience.some((a) => a.state === "asked")
-              ? c("Asked", "ขอแล้ว")
-              : r.audience.some((a) => a.state === "yours")
-                ? c("Has it", "มีแล้ว")
-                : r.status === "ready"
-                  ? c("Share", "แชร์")
+    reportUnavailable(r, mode)
+      ? ""
+      : mode === "buyer"
+        ? buyerLabel(r)
+        : mode === "admin"
+          ? r.status === "ready"
+            ? "✓ Seller sees it"
+            : r.orderId
+              ? r.generatedAt
+                ? "Authorise"
+                : "Generate"
+              : r.generatedAt
+                ? "Ready"
+                : r.status === "in_progress"
+                  ? "In progress"
                   : "—"
-          : r.status === "ready"
-            ? c("✓ Ready", "✓ พร้อมแล้ว")
-            : r.status === "in_progress"
-              ? c(`In progress · ready ${date(r.readyBy)}`, `กำลังจัดทำ · พร้อม ${date(r.readyBy)}`)
-              : r.price === null
-                ? c("Ask for a quote", "ขอใบเสนอราคา")
-                : r.inPlan
-                  ? c("Order free", "สั่งฟรี")
-                  : c(`Order · ${price(r.price)}`, `สั่งซื้อ · ${price(r.price)}`);
+          : perBuyer
+            ? r.audience.some((a) => a.state === "shared")
+              ? c("Shared", "แชร์แล้ว")
+              : r.audience.some((a) => a.state === "asked")
+                ? c("Asked", "ขอแล้ว")
+                : r.audience.some((a) => a.state === "yours")
+                  ? c("Has it", "มีแล้ว")
+                  : r.status === "ready"
+                    ? c("Share", "แชร์")
+                    : "—"
+            : r.status === "ready"
+              ? c("✓ Ready", "✓ พร้อมแล้ว")
+              : r.status === "in_progress"
+                ? c(
+                    `In progress · ready ${date(r.readyBy)}`,
+                    `กำลังจัดทำ · พร้อม ${date(r.readyBy)}`,
+                  )
+                : r.price === null
+                  ? c("Ask for a quote", "ขอใบเสนอราคา")
+                  : r.inPlan
+                    ? c("Order free", "สั่งฟรี")
+                    : c(`Order · ${price(r.price)}`, `สั่งซื้อ · ${price(r.price)}`);
   const buyerLabel = (r: HubRow) => {
     const f = buyerFreeLabel(r);
     switch (f.kind) {
@@ -300,6 +309,7 @@ export function ReportsHub({
   };
   const freeLine = mode === "buyer" ? freeQuarterLine(hub.rows) : null;
   const line = (r: HubRow) => {
+    if (reportUnavailable(r, mode)) return c("Not available", "ยังไม่เปิดให้บริการ");
     if (mode === "buyer") {
       if (r.buyerState === "shared") return c("Shared by the seller", "ผู้ขายแชร์ให้");
       if (r.buyerState === "yours")
@@ -673,6 +683,7 @@ export function ReportsHub({
                 key={r.key}
                 variant="ghost"
                 className="hub-row"
+                disabled={reportUnavailable(r, mode)}
                 role="tab"
                 aria-selected={r.key === row.key}
                 onClick={() => {
@@ -1222,8 +1233,8 @@ export function ReportsHub({
       <p className="hub-footer">
         {mode === "buyer"
           ? c(
-              "The seller sees which reports you open. Reports are prepared by PitchSnack analysts from public company filings; the seller's own documents stay in the data room.",
-              "ผู้ขายเห็นว่าท่านเปิดรายงานใด รายงานจัดทำโดยนักวิเคราะห์ PitchSnack จากข้อมูลที่บริษัทยื่นต่อหน่วยงานรัฐ เอกสารของผู้ขายเองยังอยู่ในห้องข้อมูล",
+              "The seller sees which reports you open. Reports are prepared by PitchSnack from public company filings; the seller's own documents stay in the data room.",
+              "ผู้ขายเห็นว่าท่านเปิดรายงานใด รายงานจัดทำโดย PitchSnack จากข้อมูลที่บริษัทยื่นต่อหน่วยงานรัฐ เอกสารของผู้ขายเองยังอยู่ในห้องข้อมูล",
             )
           : mode === "admin"
             ? "Only Admin sees this. Admin generates and authorises reports; only the seller shares them with buyers."

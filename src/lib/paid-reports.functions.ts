@@ -168,7 +168,7 @@ export const linkStoredDbd = createServerFn({ method: "POST" })
     const { data: res, error } = await sb.rpc("dbd_link_startup", { _actor: ctx.userId, _sid: data.startupId });
     if (error) return { ok: false as const, error: error.message };
     const { produceSellerReports } = await import("./dbd-store.server");
-    await produceSellerReports(context, sb, [data.startupId], ctx.userId);
+    await produceSellerReports(context, sb, [data.startupId], ctx.userId, false);
     return { ok: true as const, retrievedAt: res?.retrieved_at as string };
   });
 

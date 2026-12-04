@@ -1128,6 +1128,27 @@
       "when": 1796202258144,
       "tag": "0160_corporate_and_control_report_settings",
       "breakpoints": true
+    },
+    {
+      "idx": 161,
+      "version": "7",
+      "when": 1796406998521,
+      "tag": "0161_automatic_register_verification",
+      "breakpoints": true
+    },
+    {
+      "idx": 162,
+      "version": "7",
+      "when": 1796407277644,
+      "tag": "0162_verification_fact_fingerprint",
+      "breakpoints": true
+    },
+    {
+      "idx": 163,
+      "version": "7",
+      "when": 1796407433751,
+      "tag": "0163_verification_canonical_registration",
+      "breakpoints": true
     }
   ]
 }
