@@ -157,7 +157,8 @@ export function financialActions(section: 1 | 2 | 3): Action[] {
       ? []
       : [
           { type: "click", selector: `.finMenu:nth-of-type(${section})` },
-          { type: "wait", milliseconds: 6000 },
+          // Slow DBD pages can take over 6s to draw the chosen statement table.
+          { type: "wait", milliseconds: 12000 },
         ]),
   ];
 }
@@ -359,7 +360,8 @@ async function lookup(input: {
     scrape(profileUrl, financialActions(2)),
     scrape(profileUrl, financialActions(3)),
     // The Thai Company Info blocks live on the untouched profile page.
-    scrape(profileUrl, [{ type: "wait", milliseconds: 8000 }]),
+    // Wait for the rendered identity block, then let the info/directors cards fill in.
+    scrape(profileUrl, [ready, { type: "wait", milliseconds: 5000 }]),
   ]);
 
   const companyInfo = parseCompanyInfoTh(infoHtml ?? positionHtml);

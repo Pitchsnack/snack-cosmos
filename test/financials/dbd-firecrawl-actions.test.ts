@@ -19,7 +19,7 @@ describe("DBD financial-statement navigation", () => {
       { type: "click", selector: ".tab1fiscal" },
       { type: "wait", milliseconds: 9000 },
       { type: "click", selector },
-      { type: "wait", milliseconds: 6000 },
+      { type: "wait", milliseconds: 12000 },
     ]);
   });
 
