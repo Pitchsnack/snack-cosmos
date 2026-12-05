@@ -45,7 +45,11 @@ export const extractDbd = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const ctx = context as Ctx;
     const sb = await control(ctx);
-    const { data: cur } = await sb.from("dbd_company_records").select("source").eq("registration_number", data.reg).maybeSingle();
+    const { data: cur } = await sb
+      .from("dbd_company_records")
+      .select("source, retrieved_at")
+      .eq("registration_number", data.reg)
+      .maybeSingle();
     if (cur && !data.refresh) return { ok: false as const, error: "Data is already stored. Use Refresh from DBD to fetch it again." };
     if (cur?.source === "manual" && !data.replaceManual) return { ok: false as const, error: "This company has data entered by hand. Confirm to replace it with DBD data." };
     const action = data.refresh ? "refresh" : "extract";
@@ -53,10 +57,23 @@ export const extractDbd = createServerFn({ method: "POST" })
     let outcome: any;
     try { outcome = await lookupDbdFinancials({ registeredNumber: data.reg }); }
     catch (e: any) { outcome = { status: "unavailable", detail: String(e?.message ?? e) }; }
+    // Anything but a complete copy (or one where the register shows no statements) saves nothing.
     if (outcome.status !== "ok" && outcome.status !== "no_financials") {
-      const error = FAIL[outcome.status] ?? "DBD did not answer";
-      await sb.from("dbd_fetch_logs").insert({ registration_number: data.reg, action, result: outcome.status === "not_found" ? "not_found" : "failed", error, actor_id: ctx.userId, source: "dbd" });
-      return { ok: false as const, error, kept: !!cur };
+      const { recordFetchFailure } = await import("./dbd-store.server");
+      const failure = await recordFetchFailure(sb, {
+        reg: data.reg,
+        action,
+        actorId: ctx.userId,
+        outcome,
+        fallback: FAIL[outcome.status] ?? "DBD did not answer",
+        keptOn: cur?.retrieved_at ?? null,
+      });
+      return {
+        ok: false as const,
+        error: failure.error,
+        kept: !!cur,
+        missing: failure.missing ?? null,
+      };
     }
     const { outcomeToData, produceSellerReports } = await import("./dbd-store.server");
     const { data: res, error } = await sb.rpc("dbd_store_save", {
@@ -151,9 +168,15 @@ export const generateFromStore = createServerFn({ method: "POST" })
       const { lookupDbdFinancials } = await import("./financials/dbd-provider.server");
       const outcome: any = await lookupDbdFinancials({ registeredNumber: reg }).catch((e: any) => ({ status: "unavailable", detail: String(e?.message ?? e) }));
       if (outcome.status !== "ok" && outcome.status !== "no_financials") {
-        const error = FAIL[outcome.status] ?? "DBD did not answer";
-        await sb.from("dbd_fetch_logs").insert({ registration_number: reg, action: "extract", result: outcome.status === "not_found" ? "not_found" : "failed", error, actor_id: ctx.userId, source: "dbd" });
-        return { ok: false as const, error };
+        const { recordFetchFailure } = await import("./dbd-store.server");
+        const failure = await recordFetchFailure(sb, {
+          reg,
+          action: "extract",
+          actorId: ctx.userId,
+          outcome,
+          fallback: FAIL[outcome.status] ?? "DBD did not answer",
+        });
+        return { ok: false as const, error: failure.error };
       }
       const { outcomeToData } = await import("./dbd-store.server");
       const { error } = await sb.rpc("dbd_store_save", { _actor: ctx.userId, _reg: reg, _action: "extract", _source: "dbd", _source_note: "DBD Data Warehouse", _data: outcomeToData(outcome), _raw: outcome, _actor_name: await actorName(sb, ctx.userId) });

@@ -242,7 +242,14 @@ export const checkAdvisorDbd = createServerFn({ method: "POST" })
     const { lookupDbdFinancials } = await import("@/lib/financials/dbd-provider.server");
     const r: any = await lookupDbdFinancials({ registeredNumber: f.registration_no }).catch(() => ({ status: "unavailable" }));
     if (r?.status !== "ok" && r?.status !== "no_financials") {
-      await sb.from("dbd_fetch_logs").insert({ registration_number: f.registration_no, action: "extract", result: r?.status === "not_found" ? "not_found" : "failed", error: r?.status ?? "unavailable", actor_id: context.userId, source: "dbd" });
+      const { recordFetchFailure } = await import("./dbd-store.server");
+      await recordFetchFailure(sb, {
+        reg: f.registration_no,
+        action: "extract",
+        actorId: context.userId,
+        outcome: r,
+        fallback: r?.status ?? "unavailable",
+      });
       return { status: r?.status === "not_found" ? ("not_found" as const) : ("unavailable" as const) };
     }
     const { outcomeToData } = await import("./dbd-store.server");

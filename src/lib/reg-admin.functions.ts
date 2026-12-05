@@ -74,6 +74,17 @@ export const adminChangeRegistration = createServerFn({ method: "POST" })
       const { lookupDbdFinancials } = await import("./financials/dbd-provider.server");
       const outcome: any = await lookupDbdFinancials({ registeredNumber: data.reg }).catch((e: any) => ({ status: "unavailable", detail: String(e?.message ?? e) }));
       if (outcome.status === "not_found") return { ok: false as const, error: "No company is registered under this number." };
+      if (outcome.status === "incomplete") {
+        const { recordFetchFailure } = await import("./dbd-store.server");
+        const failure = await recordFetchFailure(sb, {
+          reg: data.reg,
+          action: "extract",
+          actorId: ctx.userId,
+          outcome,
+          fallback: "",
+        });
+        return { ok: false as const, error: `${failure.error} Try again.` };
+      }
       if (outcome.status !== "ok" && outcome.status !== "no_financials") return { ok: false as const, error: "The register didn't answer. Try again." };
       const { outcomeToData } = await import("./dbd-store.server");
       const { error } = await sb.rpc("dbd_store_save", { _actor: ctx.userId, _reg: data.reg, _action: "extract", _source: "dbd", _source_note: "Change registration number", _data: outcomeToData(outcome), _raw: outcome, _actor_name: "Admin" });

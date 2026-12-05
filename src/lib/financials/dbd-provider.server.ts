@@ -56,6 +56,14 @@ export type DbdOutcome =
   | { status: "not_found" }
   | { status: "ambiguous"; candidates: DbdCompany[] }
   | { status: "no_financials"; company: DbdCompany; matchedBy: DbdLookupKey }
+  /** Full extraction only: a part had not loaded. Never saved; `missing` names the parts. */
+  | {
+      status: "incomplete";
+      company: DbdCompany;
+      matchedBy: DbdLookupKey;
+      missing: import("./dbd-scrape-settings").DbdPart[];
+      reasons: string[];
+    }
   | {
       status: "ok";
       company: DbdCompany;

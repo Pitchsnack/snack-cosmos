@@ -38,13 +38,19 @@ describe("sign-up company-only register lookup", () => {
     expect(firstBody.waitFor).toBe(0);
     expect(firstBody.timeout).toBe(30000);
 
-    // A later Admin/report extraction must not reuse the identity-only cached result.
+    // A later Admin/report extraction must not reuse the identity-only cached result,
+    // and an identity-only copy is never a complete full extraction.
     const full = await lookupDbdFinancialsViaFirecrawl({ registeredNumber: "0107568000248" });
-    expect(full.status).toBe("no_financials");
+    expect(full.status).toBe("incomplete");
     expect(fetchMock).toHaveBeenCalledTimes(5);
     const fullFirst = JSON.parse(String(fetchMock.mock.calls[1]?.[1]?.body)) as { actions: unknown[]; timeout: number };
     expect(fullFirst.actions[0]).toEqual({ type: "wait", selector: ".info-r" });
+    expect(fullFirst.actions.length).toBeGreaterThan(1);
     expect(fullFirst.timeout).toBe(120000);
+
+    // The sign-up check keeps its 30-minute memory.
+    await lookupDbdFinancialsViaFirecrawl({ registeredNumber: "0107568000248", companyOnly: true });
+    expect(fetchMock).toHaveBeenCalledTimes(5);
   });
 
   it("returns unavailable for an unrendered shell and asks DBD again on the next try", async () => {

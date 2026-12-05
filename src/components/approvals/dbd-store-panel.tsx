@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { deleteDbd, extractDbd, getDbdStore, saveManualDbd } from "@/lib/dbd-store.functions";
+import { isIncompleteText, storedOn } from "@/lib/dbd-fetch-result";
 import type { DbdStoreState } from "@/lib/dbd-store.server";
 
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Bangkok" }) : "");
@@ -32,7 +33,16 @@ export function DbdStorePanel({ reg, initial, onChanged }: { reg: string | null;
     mutationFn: (v: { refresh: boolean; replaceManual?: boolean }) => extractFn({ data: { reg: reg!, refresh: v.refresh, replaceManual: !!v.replaceManual } }),
     onSuccess: (r, v) => {
       if (r.ok) toast.success(v.refresh ? "Refreshed from DBD. Analyst edits are kept on top." : "DBD data extracted and stored.");
-      else toast.error(v.refresh && r.kept ? `${r.error}. The data stored before is kept.` : r.error);
+      else {
+        const f = r as { error: string; kept?: boolean; missing?: string[] | null };
+        toast.error(
+          f.missing
+            ? f.error
+            : v.refresh && f.kept
+              ? `${f.error}. The data stored before is kept.`
+              : f.error,
+        );
+      }
       done();
     },
     onError: (e) => { toast.error((e as Error).message); done(); },
@@ -61,9 +71,23 @@ export function DbdStorePanel({ reg, initial, onChanged }: { reg: string | null;
                 : <>DBD data fetched {when(s.retrievedAt)}</>}
               {s.years.length ? ` · FY${s.years[0]}–${s.years[s.years.length - 1]}` : ""}
               {s.edits ? ` · ${s.edits} analyst edit${s.edits > 1 ? "s" : ""}` : ""}
-              {s.lastError ? <span className="text-[#B91C1C]"> · Last refresh failed: {s.lastError}</span> : null}
+              {s.lastError && !isIncompleteText(s.lastError) ? (
+                <span className="text-[#B91C1C]"> · Last refresh failed: {s.lastError}</span>
+              ) : null}
+              {isIncompleteText(s.lastError) ? (
+                <span className="text-[#B91C1C]">
+                  {" "}
+                  · {s.lastError}. Nothing was saved.
+                  {s.retrievedAt ? ` The data stored on ${storedOn(s.retrievedAt)} is kept.` : ""}
+                </span>
+              ) : null}
             </span>
           </span>
+          {isIncompleteText(s.lastError) && s.source !== "manual" ? (
+            <Button size="sm" className="h-8" onClick={() => extract.mutate({ refresh: true })}>
+              Try again
+            </Button>
+          ) : null}
           {s.source === "manual" ? (
             <>
               <Button size="sm" variant="outline" className="h-8" onClick={() => setManual(true)}><Pencil className="mr-1 h-3.5 w-3.5" />Edit data</Button>
@@ -76,7 +100,13 @@ export function DbdStorePanel({ reg, initial, onChanged }: { reg: string | null;
         </div>
       ) : s?.status === "failed" ? (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-          <span className="flex-1 text-[#B91C1C]">Couldn't get the data from DBD: {s.lastError}. Nothing was stored.</span>
+          <span className="flex-1 text-[#B91C1C]">
+            {isIncompleteText(s.lastError) ? (
+              <>{s.lastError}. Nothing was saved.</>
+            ) : (
+              <>Couldn't get the data from DBD: {s.lastError}. Nothing was stored.</>
+            )}
+          </span>
           <Button size="sm" className="h-8" onClick={() => extract.mutate({ refresh: false })}>Try again</Button>
           <Button size="sm" variant="outline" className="h-8" onClick={() => setManual(true)}>Enter data by hand</Button>
         </div>

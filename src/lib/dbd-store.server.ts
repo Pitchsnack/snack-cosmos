@@ -425,3 +425,43 @@ export async function producedKeys(sb: any, sid: string): Promise<Set<string>> {
     .in("status", ["generated", "ready"]);
   return new Set((data ?? []).map((r: any) => r.report_key));
 }
+
+/**
+ * Logs a full extraction that did not save (failed, not found or incomplete) and returns
+ * the Admin text. An incomplete copy names its missing parts; nothing is ever written
+ * to the store, the statements or the reports from here.
+ */
+type LogClient = {
+  from: (table: "dbd_fetch_logs") => {
+    insert: (row: Record<string, unknown>) => PromiseLike<unknown>;
+  };
+};
+type FetchOutcome = { status?: string; missing?: string[]; reasons?: string[] } | null | undefined;
+
+export async function recordFetchFailure(
+  sb: LogClient,
+  row: {
+    reg: string;
+    action: "extract" | "refresh";
+    actorId: string;
+    outcome: FetchOutcome;
+    fallback: string;
+    keptOn?: string | null;
+  },
+): Promise<{ error: string; missing?: string[] }> {
+  const { incompleteMessage, incompleteText } = await import("./dbd-fetch-result");
+  const incomplete = row.outcome?.status === "incomplete";
+  const missing: string[] | undefined = incomplete ? (row.outcome?.missing ?? []) : undefined;
+  await sb.from("dbd_fetch_logs").insert({
+    registration_number: row.reg,
+    action: row.action,
+    result: row.outcome?.status === "not_found" ? "not_found" : "failed",
+    error: missing ? incompleteText(missing) : row.fallback,
+    note: missing ? (row.outcome?.reasons ?? []).join("; ") || null : null,
+    actor_id: row.actorId,
+    source: "dbd",
+  });
+  return missing
+    ? { error: incompleteMessage(missing, row.keptOn), missing }
+    : { error: row.fallback };
+}

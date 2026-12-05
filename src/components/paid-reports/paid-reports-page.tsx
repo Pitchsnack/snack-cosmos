@@ -15,6 +15,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { DbdStorePanel } from "@/components/approvals/dbd-store-panel";
 import { listPaidReports, linkStoredDbd, viewStoredDbd } from "@/lib/paid-reports.functions";
 import { extractDbd, deleteDbd } from "@/lib/dbd-store.functions";
+import { isIncompleteText } from "@/lib/dbd-fetch-result";
 import { authoriseSeller, finaliseAuthorise } from "@/lib/report-orders.functions";
 import {
   ORDERABLE, PAID_NAMES, PAID_ORDER, PAID_SHORT, nextStep, readyOrders, waitingChip, hasData, noOrders,
@@ -84,7 +85,11 @@ export function PaidReportsPage() {
   const mark = (id: string, msg: string | null) => setBusy((b) => { const n = { ...b }; if (msg) n[id] = msg; else delete n[id]; return n; });
 
   /** Get DBD data for one company: the store is checked first; stored data is linked, never fetched twice. */
-  async function getData(c: PaidCompany): Promise<"linked" | "fetched" | "failed"> {
+  type Unfinished = { name: string; missing: string[] };
+  async function getData(
+    c: PaidCompany,
+    unfinished?: Unfinished[],
+  ): Promise<"linked" | "fetched" | "failed"> {
     if (!c.reg) { setFailed((f) => ({ ...f, [c.startupId]: "Add the 13-digit registration number first" })); return "failed"; }
     mark(c.startupId, "Checking the store…");
     setFailed((f) => { const n = { ...f }; delete n[c.startupId]; return n; });
@@ -99,6 +104,8 @@ export function PaidReportsPage() {
       const r = await extractFn({ data: { reg: c.reg, refresh: false, replaceManual: false } });
       if (!r.ok) {
         if (/already stored/i.test(r.error)) { mark(c.startupId, "Found in store · linking…"); const l = await linkFn({ data: { startupId: c.startupId } }); if (!l.ok) throw new Error(l.error); return "linked"; }
+        const miss = (r as { missing?: string[] | null }).missing;
+        if (miss) unfinished?.push({ name: c.name, missing: miss });
         throw new Error(r.error);
       }
       return "fetched";
@@ -107,28 +114,56 @@ export function PaidReportsPage() {
       return "failed";
     } finally { mark(c.startupId, null); }
   }
+  const unfinishedText = (list: Unfinished[]) =>
+    list.map((u) => `${u.name} (${u.missing.join(", ")})`).join("; ");
   async function useOrExtract(c: PaidCompany) {
-    const r = await getData(c);
+    const unfinished: Unfinished[] = [];
+    const r = await getData(c, unfinished);
     refreshAll();
     if (r === "linked") toast.success(`${c.name}: DBD data linked. Reused from the store, not fetched again.`);
     else if (r === "fetched") toast.success(`${c.name}: DBD data extracted. The reports are ready to authorise.`);
+    else if (unfinished.length)
+      toast.error(
+        `${c.name}: DBD didn't finish loading: ${unfinished[0]!.missing.join(", ")}. Nothing was saved.`,
+      );
     else toast.error(`${c.name}: couldn't get the DBD data. Try again or enter the data by hand.`);
   }
   async function bulkGet(list: PaidCompany[]) {
     let linked = 0, fetched = 0;
-    for (const c of list) { const r = await getData(c); if (r === "linked") linked++; if (r === "fetched") fetched++; }
+    const unfinished: Unfinished[] = [];
+    for (const c of list) {
+      const r = await getData(c, unfinished);
+      if (r === "linked") linked++;
+      if (r === "fetched") fetched++;
+    }
     setSel(new Set()); refreshAll();
     toast.success(`Checked the store first: ${linked} already stored (linked, no fetch), ${fetched} fetched from DBD.`);
+    if (unfinished.length)
+      toast.error(
+        `DBD didn't finish loading for ${unfinished.length === 1 ? "1 company" : `${unfinished.length} companies`}. Nothing was saved for: ${unfinishedText(unfinished)}.`,
+      );
   }
   async function doRefresh(list: PaidCompany[], link?: boolean) {
     const regs = new Map<string, PaidCompany>();
     for (const c of list) if (c.reg && !regs.has(c.reg)) regs.set(c.reg, c);
     let ok = 0;
+    const unfinished: Unfinished[] = [];
     for (const [reg, c] of regs) {
       list.filter((x) => x.reg === reg).forEach((x) => mark(x.startupId, "Fetching from DBD again…"));
       try {
         const r = await extractFn({ data: { reg, refresh: true, replaceManual: false } });
-        if (!r.ok) throw new Error(r.error);
+        if (!r.ok) {
+          const miss = (r as { missing?: string[] | null }).missing;
+          if (miss) {
+            unfinished.push({ name: c.name, missing: miss });
+            const msg = r.error;
+            list
+              .filter((x) => x.reg === reg)
+              .forEach((x) => setFailed((f) => ({ ...f, [x.startupId]: msg })));
+            continue;
+          }
+          throw new Error(r.error);
+        }
         if (link) { const l = await linkFn({ data: { startupId: c.startupId } }); if (!l.ok) throw new Error(l.error); }
         ok++;
       } catch (e) {
@@ -136,6 +171,15 @@ export function PaidReportsPage() {
       } finally { list.filter((x) => x.reg === reg).forEach((x) => mark(x.startupId, null)); }
     }
     setSel(new Set()); refreshAll();
+    if (unfinished.length) {
+      const done = ok
+        ? `${ok === 1 ? "1 company" : `${ok} companies`} refreshed, reports rebuilt. `
+        : "";
+      toast.error(
+        `${done}DBD didn't finish loading, nothing was saved and the stored data is kept for: ${unfinishedText(unfinished)}.`,
+      );
+      return;
+    }
     if (!ok) { toast.error("DBD data couldn't be refreshed. The data stored before is kept."); return; }
     toast.success(regs.size === 1 ? `${list[0].name}: DBD data refreshed. Reports rebuilt from the new data.` : `DBD data refreshed for ${ok} companies. Their reports were rebuilt.`);
   }
@@ -274,6 +318,22 @@ const chipTone = { red: "bg-[#FEE2E2] text-[#B91C1C]", grey: "bg-muted text-mute
 
 function DbdText({ c, busy, failed, onRefresh }: { c: PaidCompany; busy?: string; failed?: string; onRefresh?: () => void }) {
   if (busy) return <span className="inline-flex items-center gap-1.5 text-muted-foreground"><Loader2 className="h-3.5 w-3.5 animate-spin" />{busy}</span>;
+  if (failed && onRefresh && isIncompleteText(failed) && c.dbd.state === "linked")
+    return (
+      <span className="inline-flex flex-wrap items-center gap-1.5 text-destructive">
+        {failed}
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onRefresh();
+          }}
+          className="rounded-md border border-border px-2 py-0.5 text-foreground hover:bg-muted"
+        >
+          Try again
+        </button>
+      </span>
+    );
   if (failed) return <span className="text-destructive">{failed}</span>;
   const s = c.dbd;
   if (s.state === "linked") {

@@ -1,4 +1,5 @@
 import type { RegCompany } from "./signup-reg.functions";
+import { SIGNUP_CHECK } from "./financials/dbd-scrape-settings";
 
 /** The register lookup shared by sign-up and + Add. Server-only. */
 export function companyFrom(outcome: any): RegCompany {
@@ -52,12 +53,13 @@ async function lookupCheckAttempt(reg: string, attemptNo: number): Promise<Timed
 /** One waiting try, or up to three background tries ten seconds apart. Unavailable outcomes are never cached. */
 export async function lookupCheckTimed(reg: string, maxAttempts = 1): Promise<TimedLookup> {
   const logs: LookupAttemptLog[] = [];
-  const total = Math.max(1, Math.min(3, maxAttempts));
+  const total = Math.max(1, Math.min(SIGNUP_CHECK.backgroundTries, maxAttempts));
   for (let attemptNo = 1; attemptNo <= total; attemptNo += 1) {
     const current = await lookupCheckAttempt(reg, attemptNo);
     logs.push(...current.logs);
     if (current.check.status !== "unavailable") return { check: current.check, logs };
-    if (attemptNo < total) await new Promise((resolve) => setTimeout(resolve, 10_000));
+    if (attemptNo < total)
+      await new Promise((resolve) => setTimeout(resolve, SIGNUP_CHECK.retryGapMs));
     if (attemptNo === total) return { check: current.check, logs };
   }
   throw new Error("Register lookup did not return a result.");

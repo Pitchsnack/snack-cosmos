@@ -21,54 +21,25 @@ import type {
 import { normalizeRegisteredName, normalizeRegisteredNumber, parseDbdNumber } from "./dbd-parse";
 import { hasAnyCompanyInfo, parseCompanyInfoTh } from "./dbd-company-info";
 import { dbdProfileUrl } from "./dbd-profile-url";
+import {
+  DIRECTORS_NONE,
+  FULL_EXTRACTION,
+  INCOME_LABELS,
+  NAME_SEARCH_ACTIONS,
+  POSITION_LABELS,
+  READY_ID,
+  SIGNUP_CHECK,
+  type DbdPart,
+  type ScrapePlan,
+  type WatchKind,
+} from "./dbd-scrape-settings";
 
 const BASE = "https://datawarehouse.dbd.go.th";
 const FIRECRAWL = "https://api.firecrawl.dev/v2/scrape";
+/** Sign-up check memory only: the full extraction never reads or writes it. */
 const CACHE_TTL_MS = 30 * 60_000;
 
 const cache = new Map<string, { at: number; outcome: DbdOutcome }>();
-
-type Action = Record<string, unknown>;
-
-/** DBD statement row label → SnackPortal2 item code (as rendered today). */
-const INCOME_LABELS: Record<string, string> = {
-  "รายได้หลัก": "revenue_sales_services",
-  "รายได้จากการขายและบริการ": "revenue_sales_services",
-  "รายได้รวม": "total_revenue",
-  "ต้นทุนขาย": "cost_of_goods_sold",
-  "กำไร(ขาดทุน) ขั้นต้น": "gross_profit_loss",
-  "กำไร (ขาดทุน) ขั้นต้น": "gross_profit_loss",
-  "กำไรขั้นต้น": "gross_profit_loss",
-  "ค่าใช้จ่ายในการขายและบริหาร": "selling_admin_expenses",
-  "รายจ่ายรวม": "total_expenses",
-  "รวมค่าใช้จ่าย": "total_expenses",
-  "ดอกเบี้ยจ่าย": "interest_expenses",
-  "กำไร(ขาดทุน) ก่อนภาษี": "profit_loss_before_income_tax",
-  "กำไร (ขาดทุน) ก่อนภาษี": "profit_loss_before_income_tax",
-  "ภาษีเงินได้": "income_tax_expense",
-  "กำไร(ขาดทุน) สุทธิ": "net_profit_loss",
-  "กำไร (ขาดทุน) สุทธิ": "net_profit_loss",
-  "กำไรสุทธิ": "net_profit_loss",
-};
-
-const POSITION_LABELS: Record<string, string> = {
-  "ลูกหนี้การค้าสุทธิ": "accounts_receivable",
-  "สินค้าคงเหลือ": "inventories",
-  "สินทรัพย์หมุนเวียน": "total_current_assets",
-  "รวมสินทรัพย์หมุนเวียน": "total_current_assets",
-  "ที่ดิน อาคารและอุปกรณ์": "property_plant_equipment",
-  "สินทรัพย์ไม่หมุนเวียน": "total_non_current_assets",
-  "รวมสินทรัพย์ไม่หมุนเวียน": "total_non_current_assets",
-  "สินทรัพย์รวม": "total_assets",
-  "หนี้สินหมุนเวียน": "total_current_liabilities",
-  "รวมหนี้สินหมุนเวียน": "total_current_liabilities",
-  "หนี้สินไม่หมุนเวียน": "total_non_current_liabilities",
-  "รวมหนี้สินไม่หมุนเวียน": "total_non_current_liabilities",
-  "หนี้สินรวม": "total_liabilities",
-  "ส่วนของผู้ถือหุ้น": "equity",
-  "หนี้สินรวมและส่วนของผู้ถือหุ้น": "total_liabilities_equity",
-  "รวมหนี้สินและส่วนของผู้ถือหุ้น": "total_liabilities_equity",
-};
 
 /** Ratio rows are numbered 1–15 on the DBD page, in a stable published order. */
 const RATIO_BY_SEQ: Record<string, string> = {
@@ -120,9 +91,12 @@ function toYear(raw: string): number | null {
   return y >= 1900 && y <= 2999 ? y : null;
 }
 
-async function scrape(url: string, actions: Action[], waitFor = 0, timeout = 120000): Promise<string | null> {
+type Scraped = { html: string | null; problem: string | null };
+
+/** One rendered copy of a register page. Every caller states its own waits: there is no default. */
+async function scrapePage(url: string, plan: ScrapePlan): Promise<Scraped> {
   const key = process.env["FIRECRAWL_API_KEY"];
-  if (!key) return null;
+  if (!key) return { html: null, problem: "not configured" };
   const res = await fetch(FIRECRAWL, {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
@@ -130,37 +104,33 @@ async function scrape(url: string, actions: Action[], waitFor = 0, timeout = 120
       url,
       formats: ["rawHtml"],
       onlyMainContent: false,
-      waitFor,
-      timeout,
+      waitFor: plan.waitFor,
+      timeout: plan.timeout,
       // DBD serves Thai or English depending on the visitor's locale — always ask for Thai.
       location: { country: "TH", languages: ["th-TH", "th"] },
       headers: { "Accept-Language": "th-TH,th;q=0.9" },
-      actions,
+      actions: plan.actions,
     }),
   });
-  if (!res.ok) return null;
-  const body = (await res.json().catch(() => null)) as
-    | { success?: boolean; data?: { rawHtml?: string }; rawHtml?: string }
-    | null;
-  return body?.data?.rawHtml ?? body?.rawHtml ?? null;
+  if (!res.ok) return { html: null, problem: `scraping service answered ${res.status}` };
+  const body = (await res.json().catch(() => null)) as {
+    success?: boolean;
+    data?: { rawHtml?: string };
+    rawHtml?: string;
+  } | null;
+  const html = body?.data?.rawHtml ?? body?.rawHtml ?? null;
+  return { html, problem: html ? null : "empty copy" };
 }
 
-/** Opens the latest submitted fiscal year, then the requested financial section. */
-export function financialActions(section: 1 | 2 | 3): Action[] {
-  return [
-    { type: "wait", milliseconds: 6000 },
-    // DBD's #menu2 dropdown no longer opens. Its submitted-year pill loads the
-    // statement workspace directly, including the financial section controls.
-    { type: "click", selector: ".tab1fiscal" },
-    { type: "wait", milliseconds: 9000 },
-    ...(section === 1
-      ? []
-      : [
-          { type: "click", selector: `.finMenu:nth-of-type(${section})` },
-          // Slow DBD pages can take over 6s to draw the chosen statement table.
-          { type: "wait", milliseconds: 12000 },
-        ]),
-  ];
+async function scrape(url: string, plan: ScrapePlan): Promise<string | null> {
+  return (await scrapePage(url, plan).catch(() => ({ html: null }))).html;
+}
+
+/** "gave-up" when the page watcher stopped before the part appeared. */
+function watcherState(html: string | null, kind: WatchKind): "ready" | "gave-up" | null {
+  if (!html) return null;
+  const m = html.match(new RegExp(`id="${READY_ID}-${kind}"[^>]*data-state="([a-z-]+)"`));
+  return m ? (m[1] as "ready" | "gave-up") : null;
 }
 
 /** Amount tables print, per fiscal year, a pair of [amount, %change] columns. */
@@ -169,10 +139,14 @@ function parseAmountTable(
   labels: Record<string, string>,
   into: Map<number, DbdStatement>,
   group: "income" | "position",
-) {
+): number {
   const header = rows[0] ?? [];
-  const years = header.slice(1).map(toYear).filter((y): y is number => y !== null);
-  if (!years.length) return;
+  const years = header
+    .slice(1)
+    .map(toYear)
+    .filter((y): y is number => y !== null);
+  if (!years.length) return 0;
+  let found = 0;
   for (const row of rows.slice(1)) {
     const code = labels[row[0]?.trim() ?? ""];
     if (!code) continue;
@@ -181,14 +155,29 @@ function parseAmountTable(
       if (value === null) return;
       const stmt = ensure(into, year);
       stmt[group][code] = value;
+      found++;
     });
   }
+  return found;
 }
 
-function parseRatioTable(rows: string[][], into: Map<number, DbdStatement>) {
+/** The statement table carrying this statement's own rows (a stale table from another statement never counts). */
+function amountTable(html: string | null, labels: Record<string, string>): string[][] | undefined {
+  if (!html) return undefined;
+  return tables(html).find(
+    (t) =>
+      (t[0]?.[0] ?? "").includes("หน่วย") && t.slice(1).some((r) => labels[r[0]?.trim() ?? ""]),
+  );
+}
+
+function parseRatioTable(rows: string[][], into: Map<number, DbdStatement>): number {
   const header = rows[0] ?? [];
-  const years = header.slice(2).map(toYear).filter((y): y is number => y !== null);
-  if (!years.length) return;
+  const years = header
+    .slice(2)
+    .map(toYear)
+    .filter((y): y is number => y !== null);
+  if (!years.length) return 0;
+  let found = 0;
   for (const row of rows.slice(1)) {
     const code = RATIO_BY_SEQ[row[0]?.trim() ?? ""];
     if (!code || row.length < 2 + years.length) continue;
@@ -196,8 +185,10 @@ function parseRatioTable(rows: string[][], into: Map<number, DbdStatement>) {
       const value = parseDbdNumber(row[2 + i]);
       if (value === null) return;
       ensure(into, year).ratios[code] = value;
+      found++;
     });
   }
+  return found;
 }
 
 function ensure(map: Map<number, DbdStatement>, year: number): DbdStatement {
@@ -287,14 +278,7 @@ function parseCompany(html: string): DbdCompany | null {
 
 /** Resolves a company name to its DBD profile using the site's own search box. */
 async function findByName(name: string): Promise<{ number: string } | null> {
-  const html = await scrape(`${BASE}/juristic`, [
-    { type: "wait", milliseconds: 5000 },
-    { type: "click", selector: "input[autocomplete=off]" },
-    { type: "write", text: name },
-    { type: "wait", milliseconds: 4000 },
-    { type: "press", key: "Enter" },
-    { type: "wait", milliseconds: 9000 },
-  ]);
+  const html = await scrape(`${BASE}/juristic`, NAME_SEARCH_ACTIONS(name));
   if (!html) return null;
   const m = html.match(/company\/profile\/\d(\d{13})/);
   return m ? { number: m[1] } : null;
@@ -324,92 +308,149 @@ async function lookup(input: {
   }
 
   const profileUrl = dbdProfileUrl(number);
-  // Wait only as long as the rendered identity block needs. Firecrawl's element
-  // wait is capped by the 30-second request; a missing block is not a missing company.
-  const ready = { type: "wait", selector: ".info-r" };
-  const firstHtml = await scrape(
-    profileUrl,
-    input.companyOnly ? [ready] : [ready, ...financialActions(1)],
-    0,
-    input.companyOnly ? 30000 : 120000,
-  );
-  if (!firstHtml) return { status: "unavailable", detail: "DBD_UNREACHABLE" };
-  if (isDbdCompanyNotFound(firstHtml)) return { status: "not_found" };
-
-  const company = parseCompany(firstHtml);
-  if (!company) return { status: "unavailable", detail: "DBD_RENDER_TIMEOUT" };
-  if (
-    matchedBy === "registered_name" &&
-    name &&
-    company.registeredName &&
-    normalizeRegisteredName(company.registeredName) !== normalizeRegisteredName(name) &&
-    !normalizeRegisteredName(company.registeredName).includes(normalizeRegisteredName(name))
-  ) {
-    // The site's own search returned a different company — never guess.
-    return { status: "ambiguous", candidates: [company] };
-  }
-
   if (input.companyOnly) {
+    // Sign-up check: its own settings (identity block, 30 s), unchanged.
+    const firstHtml = await scrape(profileUrl, {
+      actions: [...SIGNUP_CHECK.actions],
+      waitFor: SIGNUP_CHECK.waitFor,
+      timeout: SIGNUP_CHECK.timeout,
+    });
+    if (!firstHtml) return { status: "unavailable", detail: "DBD_UNREACHABLE" };
+    if (isDbdCompanyNotFound(firstHtml)) return { status: "not_found" };
+    const company = parseCompany(firstHtml);
+    if (!company) return { status: "unavailable", detail: "DBD_RENDER_TIMEOUT" };
+    if (nameMismatch(matchedBy, name, company))
+      return { status: "ambiguous", candidates: [company] };
     const companyInfo = parseCompanyInfoTh(firstHtml);
     if (hasAnyCompanyInfo(companyInfo)) company.companyInfo = companyInfo;
     return { status: "no_financials", company, matchedBy };
   }
-
-  const positionHtml = firstHtml;
-  const [incomeHtml, ratioHtml, infoHtml] = await Promise.all([
-    scrape(profileUrl, financialActions(2)),
-    scrape(profileUrl, financialActions(3)),
-    // The Thai Company Info blocks live on the untouched profile page.
-    // Wait for the rendered identity block, then let the info/directors cards fill in.
-    scrape(profileUrl, [ready, { type: "wait", milliseconds: 5000 }]),
-  ]);
-
-  const companyInfo = parseCompanyInfoTh(infoHtml ?? positionHtml);
-  if (hasAnyCompanyInfo(companyInfo)) company.companyInfo = companyInfo;
-
-  const byYear = new Map<number, DbdStatement>();
-  const warnings: string[] = [];
-
-  const posTable = tables(positionHtml).find((t) => (t[0]?.[0] ?? "").includes("หน่วย"));
-  if (posTable) parseAmountTable(posTable, POSITION_LABELS, byYear, "position");
-  else warnings.push("Financial position table was not found on the DBD page.");
-
-  const incTable = incomeHtml
-    ? tables(incomeHtml).find((t) => (t[0]?.[0] ?? "").includes("หน่วย"))
-    : undefined;
-  if (incTable) parseAmountTable(incTable, INCOME_LABELS, byYear, "income");
-  else warnings.push("Income statement table was not found on the DBD page.");
-
-  const ratTable = ratioHtml
-    ? tables(ratioHtml).find((t) => (t[0]?.[1] ?? "").includes("อัตราส่วน"))
-    : undefined;
-  if (ratTable) parseRatioTable(ratTable, byYear);
-  else warnings.push("Financial ratio table was not found on the DBD page.");
-
-  const statements = [...byYear.values()].sort((a, b) => a.fiscalYear - b.fiscalYear);
-  if (statements.length === 0) return { status: "no_financials", company, matchedBy };
-
-  return { status: "ok", company, matchedBy, statements, warnings };
+  return fullExtraction(profileUrl, matchedBy, name);
 }
 
-/** Cached wrapper — one company lookup per explicit user action. */
+function nameMismatch(matchedBy: DbdLookupKey, name: string, company: DbdCompany): boolean {
+  // The site's own search returned a different company — never guess.
+  return (
+    matchedBy === "registered_name" &&
+    !!name &&
+    !!company.registeredName &&
+    normalizeRegisteredName(company.registeredName) !== normalizeRegisteredName(name) &&
+    !normalizeRegisteredName(company.registeredName).includes(normalizeRegisteredName(name))
+  );
+}
+
+/** The directors card says the register lists nobody (not the same as "not loaded yet"). */
+export function directorsShownAsNone(html: string): boolean {
+  const i = html.indexOf("รายชื่อกรรมการ");
+  if (i < 0) return false;
+  const rest = html.slice(i);
+  const next = rest.slice(1).search(/<h5[^>]*class="[^"]*card-title/);
+  const section = clean(next >= 0 ? rest.slice(0, next + 1) : rest.slice(0, 4000));
+  return DIRECTORS_NONE.test(section);
+}
+
+/** The register shows its filing years and lists none, with no statement pill: no statements filed. */
+export function noStatementsFiled(html: string, filedYears: number[]): boolean {
+  return (
+    !html.includes("tab1fiscal") &&
+    clean(html).includes("ปีที่ส่งงบการเงิน") &&
+    filedYears.length === 0
+  );
+}
+
+const why = (s: { problem: string | null } | null, html: string | null, kind: WatchKind) =>
+  s?.problem ??
+  (watcherState(html, kind) === "gave-up" ? "still loading at the time limit" : "not on the copy");
+
+/**
+ * Full extraction: company card first, then the three statement tables. Complete only
+ * when every part is there or the register shows it has none; otherwise nothing is
+ * returned for saving — the outcome is `incomplete`, naming the missing parts.
+ */
+async function fullExtraction(
+  profileUrl: string,
+  matchedBy: DbdLookupKey,
+  name: string,
+): Promise<DbdOutcome> {
+  const info = await scrapePage(profileUrl, FULL_EXTRACTION.info).catch(
+    (e): Scraped => ({ html: null, problem: e instanceof Error ? e.message : "network error" }),
+  );
+  if (!info.html) return { status: "unavailable", detail: "DBD_UNREACHABLE" };
+  if (isDbdCompanyNotFound(info.html)) return { status: "not_found" };
+  const company = parseCompany(info.html);
+  if (!company) return { status: "unavailable", detail: "DBD_RENDER_TIMEOUT" };
+  if (nameMismatch(matchedBy, name, company)) return { status: "ambiguous", candidates: [company] };
+
+  const companyInfo = parseCompanyInfoTh(info.html);
+  if (hasAnyCompanyInfo(companyInfo)) company.companyInfo = companyInfo;
+
+  const missing: DbdPart[] = [];
+  const reasons: string[] = [];
+  const miss = (part: DbdPart, reason: string) => {
+    missing.push(part);
+    reasons.push(`${part}: ${reason}`);
+  };
+  const infoWhy = why(info, info.html, "info");
+  if (!/\d/.test(companyInfo.registeredCapitalThRaw ?? "")) miss("capital", infoWhy);
+  if (!companyInfo.directors.length && !directorsShownAsNone(info.html)) miss("directors", infoWhy);
+  if (!companyInfo.headOfficeAddressTh) miss("address", infoWhy);
+
+  if (noStatementsFiled(info.html, companyInfo.submissionYearsBe)) {
+    if (missing.length) return { status: "incomplete", company, matchedBy, missing, reasons };
+    return { status: "no_financials", company, matchedBy };
+  }
+
+  const fail = (e: unknown): Scraped => ({
+    html: null,
+    problem: e instanceof Error ? e.message : "network error",
+  });
+  const [pos, inc, rat] = await Promise.all([
+    scrapePage(profileUrl, FULL_EXTRACTION.position).catch(fail),
+    scrapePage(profileUrl, FULL_EXTRACTION.income).catch(fail),
+    scrapePage(profileUrl, FULL_EXTRACTION.ratios).catch(fail),
+  ]);
+
+  const byYear = new Map<number, DbdStatement>();
+  const posTable = amountTable(pos.html, POSITION_LABELS);
+  if (!posTable || !parseAmountTable(posTable, POSITION_LABELS, byYear, "position"))
+    miss("balance sheet", why(pos, pos.html, "position"));
+  const incTable = amountTable(inc.html, INCOME_LABELS);
+  if (!incTable || !parseAmountTable(incTable, INCOME_LABELS, byYear, "income"))
+    miss("income statement", why(inc, inc.html, "income"));
+  const ratTable = rat.html
+    ? tables(rat.html).find((t) => (t[0]?.[1] ?? "").includes("อัตราส่วน"))
+    : undefined;
+  if (!ratTable || !parseRatioTable(ratTable, byYear)) miss("ratios", why(rat, rat.html, "ratios"));
+
+  if (missing.length) return { status: "incomplete", company, matchedBy, missing, reasons };
+  const statements = [...byYear.values()].sort((a, b) => a.fiscalYear - b.fiscalYear);
+  return { status: "ok", company, matchedBy, statements, warnings: [] };
+}
+
+/**
+ * Sign-up checks keep their 30-minute memory. Full extractions (Extract data, Try again,
+ * Refresh from DBD and every other full fetch) always ask the register afresh.
+ */
 export async function lookupDbdFinancialsViaFirecrawl(input: {
   registeredNumber?: string | null;
   registeredName?: string | null;
   companyOnly?: boolean;
 }): Promise<DbdOutcome> {
+  const run = () =>
+    lookup(input).catch(
+      (e): DbdOutcome => ({
+        status: "unavailable",
+        detail: e instanceof Error ? e.message : "network error",
+      }),
+    );
+  if (!input.companyOnly) return run();
   const key = `${normalizeRegisteredNumber(input.registeredNumber) ?? ""}|${normalizeRegisteredName(
     input.registeredName,
-  )}|${input.companyOnly ? "company" : "financials"}`;
+  )}|company`;
   const hit = cache.get(key);
-  if (hit && hit.outcome.status !== "unavailable" && Date.now() - hit.at < CACHE_TTL_MS) return hit.outcome;
-
-  const outcome = await lookup(input).catch(
-    (e): DbdOutcome => ({
-      status: "unavailable",
-      detail: e instanceof Error ? e.message : "network error",
-    }),
-  );
+  if (hit && hit.outcome.status !== "unavailable" && Date.now() - hit.at < CACHE_TTL_MS)
+    return hit.outcome;
+  const outcome = await run();
   if (outcome.status !== "unavailable") cache.set(key, { at: Date.now(), outcome });
   else cache.delete(key);
   return outcome;

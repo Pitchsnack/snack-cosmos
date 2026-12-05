@@ -119,8 +119,19 @@ export const autoEnrichFinancials = createServerFn({ method: "POST" })
       const { lookupDbdFinancials } = await import("@/lib/financials/dbd-provider.server");
       const outcome = await lookupDbdFinancials({ registeredNumber: reg });
       if (outcome.status !== "ok" && outcome.status !== "no_financials") {
-        await sbAdmin.from("dbd_fetch_logs").insert({ registration_number: reg, action: "extract", result: outcome.status === "not_found" ? "not_found" : "failed", error: outcome.status, actor_id: context.userId, source: "dbd" });
-        return { status: outcome.status === "not_found" ? "not_found" : "unavailable", message: "Unable to retrieve data from DBD at this time. Existing data has not been changed." } as AutoEnrichFinancialsResult;
+        const failure = await store.recordFetchFailure(sbAdmin, {
+          reg,
+          action: "extract",
+          actorId: context.userId,
+          outcome,
+          fallback: outcome.status,
+        });
+        return {
+          status: outcome.status === "not_found" ? "not_found" : "unavailable",
+          message: failure.missing
+            ? failure.error
+            : "Unable to retrieve data from DBD at this time. Existing data has not been changed.",
+        } as AutoEnrichFinancialsResult;
       }
       const { data: res, error: rpcErr } = await sbAdmin.rpc("dbd_store_save", { _actor: context.userId, _reg: reg, _action: "extract", _source: "dbd", _source_note: "DBD Data Warehouse", _data: store.outcomeToData(outcome), _raw: outcome, _actor_name: null });
       if (rpcErr) throw new Error(rpcErr.message);
