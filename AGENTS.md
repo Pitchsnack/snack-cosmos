@@ -77,3 +77,5 @@
 
 - Verification SQL regressions run local PGlite against the real migrations; report producer/order handler tests use the shared report handlers config so SSR RPC transforms cannot bypass the tested handlers.
 - Register controls opt into RegisterConfirm elevation and explicit focus return; shared dialog defaults stay unchanged so unrelated Admin confirmations are report-only.
+
+- Full register extraction uses database-claimed single-page jobs and managed scheduler authentication; the queue arms scheduler 7 only while pending and never runs from browser polling, preserving cross-request retries and one-company execution.

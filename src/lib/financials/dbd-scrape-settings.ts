@@ -31,9 +31,9 @@ export const NAME_SEARCH_ACTIONS = (name: string): ScrapePlan => ({
 });
 
 /** Full extraction: every scrape may take as long as the register needs, up to this limit. */
-export const FULL_TIMEOUT_MS = 120_000;
+export const FULL_TIMEOUT_MS = 75_000;
 /** The page watcher stops looking at this page age so the copy (and what is missing) still comes back. */
-export const FULL_GIVE_UP_MS = 105_000;
+export const FULL_GIVE_UP_MS = 60_000;
 export const READY_ID = "ps-dbd-ready";
 
 export type DbdPart =

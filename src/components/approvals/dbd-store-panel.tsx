@@ -9,6 +9,8 @@ import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { RegisterConfirm } from "./register-confirm";
 import { useRegisterDialogLayer } from "./use-register-dialog-layer";
 import { deleteDbd, extractDbd, getDbdStore, saveManualDbd } from "@/lib/dbd-store.functions";
+import { useDbdJobs } from "./use-dbd-jobs";
+import { activeDbdJob, dbdJobText } from "@/lib/dbd-job";
 import { isIncompleteText, storedOn } from "@/lib/dbd-fetch-result";
 import type { DbdStoreState, StoreData } from "@/lib/dbd-store.server";
 
@@ -31,15 +33,24 @@ export function DbdStorePanel({
   reg,
   initial,
   onChanged,
+  sourceScreen = "reports_hub",
 }: {
   reg: string | null;
   initial?: DbdStoreState;
   onChanged?: () => void;
+  sourceScreen?:
+    | "approvals"
+    | "reports_hub"
+    | "paid_reports"
+    | "paid_reports_bulk"
+    | "advisor_registry";
 }) {
   const qc = useQueryClient();
   const getFn = useServerFn(getDbdStore);
   const extractFn = useServerFn(extractDbd);
   const deleteFn = useServerFn(deleteDbd);
+  const jobs = useDbdJobs([reg]);
+  const job = reg ? jobs.latest.get(reg) : undefined;
   const key = ["dbd-store", reg];
   const q = useQuery({
     queryKey: key,
@@ -63,9 +74,21 @@ export function DbdStorePanel({
 
   const extract = useMutation({
     mutationFn: (v: { refresh: boolean; replaceManual?: boolean }) =>
-      extractFn({ data: { reg: reg ?? "", refresh: v.refresh, replaceManual: !!v.replaceManual } }),
+      extractFn({
+        data: {
+          reg: reg ?? "",
+          refresh: v.refresh,
+          replaceManual: !!v.replaceManual,
+          sourceScreen,
+        },
+      }),
     onMutate: () => setFeedback(null),
     onSuccess: (r, v) => {
+      if (r.ok && "queued" in r) {
+        setFeedback(null);
+        void jobs.refreshJobs();
+        return;
+      }
       if (r.ok) {
         const text = v.refresh
           ? "Refreshed from DBD. Analyst edits are kept on top."
@@ -104,7 +127,7 @@ export function DbdStorePanel({
       </p>
     );
   const s = q.data?.state ?? initial;
-  const busy = extract.isPending || del.isPending;
+  const busy = extract.isPending || del.isPending || activeDbdJob(job);
 
   return (
     <div
@@ -114,7 +137,11 @@ export function DbdStorePanel({
       {busy && (
         <p role="status" className="mb-2 flex items-center gap-2 text-muted-foreground">
           <Loader2 className="h-3.5 w-3.5 animate-spin" />
-          {del.isPending ? "Deleting DBD data…" : "Getting the company data from DBD…"}
+          {del.isPending
+            ? "Deleting company register data…"
+            : job
+              ? dbdJobText(job)
+              : "Queuing the company register extraction…"}
         </p>
       )}
       <fieldset disabled={busy} className="min-w-0 border-0 p-0">
@@ -238,6 +265,9 @@ export function DbdStorePanel({
         const error = s?.lastError;
         const notice =
           feedback ??
+          (job && !activeDbdJob(job)
+            ? { text: dbdJobText(job), failed: job.status !== "complete" || !!job.report_error }
+            : null) ??
           (error
             ? {
                 failed: true,

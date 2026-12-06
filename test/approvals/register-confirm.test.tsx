@@ -14,6 +14,7 @@ const server = vi.hoisted(() => ({
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
 vi.mock("@/lib/dbd-store.functions", () => ({
   getDbdStore: server.read,
+  getDbdJobs: vi.fn(async () => []),
   extractDbd: server.extract,
   deleteDbd: server.remove,
   saveManualDbd: server.manual,
@@ -194,7 +195,14 @@ describe("register controls above stacked company and Reports windows", () => {
       expect(action).toHaveBeenCalledTimes(1);
       expect(action.mock.calls[0]?.[0]).toEqual(
         kind === "refresh"
-          ? { data: { reg: stored.registrationNo, refresh: true, replaceManual: false } }
+          ? {
+              data: {
+                reg: stored.registrationNo,
+                refresh: true,
+                replaceManual: false,
+                sourceScreen: "reports_hub",
+              },
+            }
           : { data: { reg: stored.registrationNo } },
       );
       expect(button("Refresh from DBD").matches(":disabled")).toBe(true);
@@ -235,7 +243,12 @@ describe("register controls above stacked company and Reports windows", () => {
     await click(button("Try again", notice ?? document));
     expect(server.extract).toHaveBeenCalledTimes(2);
     expect(server.extract.mock.calls[1]?.[0]).toEqual({
-      data: { reg: stored.registrationNo, refresh: true, replaceManual: false },
+      data: {
+        reg: stored.registrationNo,
+        refresh: true,
+        replaceManual: false,
+        sourceScreen: "reports_hub",
+      },
     });
   });
   it("failed deletion retries only after a fresh visible delete confirmation", async () => {

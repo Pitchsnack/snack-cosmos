@@ -105,6 +105,7 @@ import { Route as AuthenticatedStartupsIndexRouteImport } from './routes/_authen
 import { Route as AuthenticatedStartupsIdRouteImport } from './routes/_authenticated/startups.$id'
 import { Route as AuthenticatedStartupsNewRouteImport } from './routes/_authenticated/startups.new'
 import { Route as AuthenticatedStartupsSectorImagesRouteImport } from './routes/_authenticated/startups.sector-images'
+import { Route as ApiPublicDbdQueueWorkerRouteImport } from './routes/api/public/dbd-queue-worker'
 import { Route as ApiPublicFreePlanJobRouteImport } from './routes/api/public/free-plan-job'
 import { Route as AuthenticatedAdminPlansReportsRouteImport } from './routes/_authenticated/admin/plans_.reports'
 import { Route as AuthenticatedApprovalsBuyersIdRouteImport } from './routes/_authenticated/approvals.buyers.$id'
@@ -677,6 +678,11 @@ const AuthenticatedStartupsSectorImagesRoute =
     path: '/sector-images',
     getParentRoute: () => AuthenticatedStartupsRoute,
   } as any)
+const ApiPublicDbdQueueWorkerRoute = ApiPublicDbdQueueWorkerRouteImport.update({
+  id: '/api/public/dbd-queue-worker',
+  path: '/api/public/dbd-queue-worker',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicFreePlanJobRoute = ApiPublicFreePlanJobRouteImport.update({
   id: '/api/public/free-plan-job',
   path: '/api/public/free-plan-job',
@@ -957,6 +963,7 @@ export interface FileRoutesByFullPath {
   '/startups/$id': typeof AuthenticatedStartupsIdRouteWithChildren
   '/startups/new': typeof AuthenticatedStartupsNewRoute
   '/startups/sector-images': typeof AuthenticatedStartupsSectorImagesRoute
+  '/api/public/dbd-queue-worker': typeof ApiPublicDbdQueueWorkerRoute
   '/api/public/free-plan-job': typeof ApiPublicFreePlanJobRoute
   '/advisors/': typeof AuthenticatedAdvisorsIndexRoute
   '/approvals/': typeof AuthenticatedApprovalsIndexRoute
@@ -1075,6 +1082,7 @@ export interface FileRoutesByTo {
   '/shared-deals/$id': typeof AuthenticatedSharedDealsIdRoute
   '/startups/new': typeof AuthenticatedStartupsNewRoute
   '/startups/sector-images': typeof AuthenticatedStartupsSectorImagesRoute
+  '/api/public/dbd-queue-worker': typeof ApiPublicDbdQueueWorkerRoute
   '/api/public/free-plan-job': typeof ApiPublicFreePlanJobRoute
   '/advisors': typeof AuthenticatedAdvisorsIndexRoute
   '/approvals': typeof AuthenticatedApprovalsIndexRoute
@@ -1207,6 +1215,7 @@ export interface FileRoutesById {
   '/_authenticated/startups/$id': typeof AuthenticatedStartupsIdRouteWithChildren
   '/_authenticated/startups/new': typeof AuthenticatedStartupsNewRoute
   '/_authenticated/startups/sector-images': typeof AuthenticatedStartupsSectorImagesRoute
+  '/api/public/dbd-queue-worker': typeof ApiPublicDbdQueueWorkerRoute
   '/api/public/free-plan-job': typeof ApiPublicFreePlanJobRoute
   '/_authenticated/advisors/': typeof AuthenticatedAdvisorsIndexRoute
   '/_authenticated/approvals/': typeof AuthenticatedApprovalsIndexRoute
@@ -1339,6 +1348,7 @@ export interface FileRouteTypes {
     | '/startups/$id'
     | '/startups/new'
     | '/startups/sector-images'
+    | '/api/public/dbd-queue-worker'
     | '/api/public/free-plan-job'
     | '/advisors/'
     | '/approvals/'
@@ -1457,6 +1467,7 @@ export interface FileRouteTypes {
     | '/shared-deals/$id'
     | '/startups/new'
     | '/startups/sector-images'
+    | '/api/public/dbd-queue-worker'
     | '/api/public/free-plan-job'
     | '/advisors'
     | '/approvals'
@@ -1588,6 +1599,7 @@ export interface FileRouteTypes {
     | '/_authenticated/startups/$id'
     | '/_authenticated/startups/new'
     | '/_authenticated/startups/sector-images'
+    | '/api/public/dbd-queue-worker'
     | '/api/public/free-plan-job'
     | '/_authenticated/advisors/'
     | '/_authenticated/approvals/'
@@ -1652,6 +1664,7 @@ export interface RootRouteChildren {
   SignupRoute: typeof SignupRoute
   HandoverTokenRoute: typeof HandoverTokenRoute
   Sp2GatewayIndexRoute: typeof Sp2GatewayIndexRoute
+  ApiPublicDbdQueueWorkerRoute: typeof ApiPublicDbdQueueWorkerRoute
   ApiPublicFreePlanJobRoute: typeof ApiPublicFreePlanJobRoute
   AdvisorCompanyIdSetupRoute: typeof AdvisorCompanyIdSetupRoute
   BuyerCompanyIdSetupRoute: typeof BuyerCompanyIdSetupRoute
@@ -2334,6 +2347,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedStartupsSectorImagesRouteImport
       parentRoute: typeof AuthenticatedStartupsRoute
     }
+    '/api/public/dbd-queue-worker': {
+      id: '/api/public/dbd-queue-worker'
+      path: '/api/public/dbd-queue-worker'
+      fullPath: '/api/public/dbd-queue-worker'
+      preLoaderRoute: typeof ApiPublicDbdQueueWorkerRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/free-plan-job': {
       id: '/api/public/free-plan-job'
       path: '/api/public/free-plan-job'
@@ -2984,6 +3004,7 @@ const rootRouteChildren: RootRouteChildren = {
   SignupRoute: SignupRoute,
   HandoverTokenRoute: HandoverTokenRoute,
   Sp2GatewayIndexRoute: Sp2GatewayIndexRoute,
+  ApiPublicDbdQueueWorkerRoute: ApiPublicDbdQueueWorkerRoute,
   ApiPublicFreePlanJobRoute: ApiPublicFreePlanJobRoute,
   AdvisorCompanyIdSetupRoute: AdvisorCompanyIdSetupRoute,
   BuyerCompanyIdSetupRoute: BuyerCompanyIdSetupRoute,

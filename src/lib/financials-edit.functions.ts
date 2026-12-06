@@ -36,12 +36,14 @@ export interface CompanyProfileDraft {
 export interface AutoEnrichFinancialsResult {
   status:
     | "ok"
+    | "queued"
     | "missing_identity"
     | "not_configured"
     | "unavailable"
     | "not_found"
     | "ambiguous"
     | "no_financials";
+  jobId?: string;
   message?: string;
   matchedBy?: "registered_number" | "registered_name";
   matchedRegisteredNumber?: string | null;
@@ -60,9 +62,7 @@ export interface AutoEnrichFinancialsResult {
 const CASH_FLOW_ROWS: (StatementRowDef & { section: string })[] = CASH_FLOW_SECTIONS.flatMap((s) =>
   s.rows.map((r) => ({ ...r, section: s.section })),
 );
-const RATIO_ROWS = RATIO_GROUPS.flatMap((g) =>
-  g.rows.map((r) => ({ ...r, category: g.category })),
-);
+const RATIO_ROWS = RATIO_GROUPS.flatMap((g) => g.rows.map((r) => ({ ...r, category: g.category })));
 
 const valueMap = z.record(z.string(), z.number().nullable());
 
@@ -93,9 +93,8 @@ export const autoEnrichFinancials = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     if (!startup) throw new Error("Startup not found");
 
-    const registeredNumber = ((startup as Record<string, unknown>).registered_number as
-      | string
-      | null) ?? null;
+    const registeredNumber =
+      ((startup as Record<string, unknown>).registered_number as string | null) ?? null;
     const registeredName = startup.registered_name ?? null;
 
     if (!registeredNumber?.trim() && !registeredName?.trim()) {
@@ -109,46 +108,78 @@ export const autoEnrichFinancials = createServerFn({ method: "POST" })
     // nothing here scrapes DBD again once data is stored.
     const store = await import("@/lib/dbd-store.server");
     const reg = store.normReg(registeredNumber);
-    if (!reg) return { status: "missing_identity", message: "Add the 13-digit Registered Number before getting financials." };
+    if (!reg)
+      return {
+        status: "missing_identity",
+        message: "Add the 13-digit Registered Number before getting financials.",
+      };
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const sbAdmin = supabaseAdmin as any;
-    let { data: stored } = await sbAdmin.from("dbd_company_records").select("data, retrieved_at, source").eq("registration_number", reg).maybeSingle();
+    const { data: stored } = await sbAdmin
+      .from("dbd_company_records")
+      .select("data, retrieved_at, source")
+      .eq("registration_number", reg)
+      .maybeSingle();
     if (!stored) {
       const { data: isCtl } = await supabase.rpc("is_control", { _user_id: context.userId });
-      if (!isCtl) return { status: "unavailable", message: "PitchSnack fetches the DBD data when it reviews your company. Nothing has been changed." };
-      const { lookupDbdFinancials } = await import("@/lib/financials/dbd-provider.server");
-      const outcome = await lookupDbdFinancials({ registeredNumber: reg });
-      if (outcome.status !== "ok" && outcome.status !== "no_financials") {
-        const failure = await store.recordFetchFailure(sbAdmin, {
-          reg,
-          action: "extract",
-          actorId: context.userId,
-          outcome,
-          fallback: outcome.status,
-        });
+      const { data: isAdmin } = await supabase.rpc("role_is", {
+        _uid: context.userId,
+        _role: "admin",
+      });
+      if (!isCtl && !isAdmin)
         return {
-          status: outcome.status === "not_found" ? "not_found" : "unavailable",
-          message: failure.missing
-            ? failure.error
-            : "Unable to retrieve data from DBD at this time. Existing data has not been changed.",
-        } as AutoEnrichFinancialsResult;
-      }
-      const { data: res, error: rpcErr } = await sbAdmin.rpc("dbd_store_save", { _actor: context.userId, _reg: reg, _action: "extract", _source: "dbd", _source_note: "DBD Data Warehouse", _data: store.outcomeToData(outcome), _raw: outcome, _actor_name: null });
-      if (rpcErr) throw new Error(rpcErr.message);
-      await store.produceSellerReports(context, sbAdmin, (res?.startup_ids ?? []) as string[], context.userId);
-      ({ data: stored } = await sbAdmin.from("dbd_company_records").select("data, retrieved_at, source").eq("registration_number", reg).maybeSingle());
+          status: "unavailable",
+          message:
+            "PitchSnack fetches the DBD data when it reviews your company. Nothing has been changed.",
+        };
+      const { enqueueDbd } = await import("./financials/dbd-background-queue.server");
+      const result = await enqueueDbd(sbAdmin, context.userId, reg, "financials");
+      return result.ok
+        ? {
+            status: "queued",
+            jobId: result.jobId,
+            message: "Getting the company register data. You can close this and come back.",
+          }
+        : { status: "unavailable", message: result.error };
     }
-    const toMap = (rows: any[], key = "amount") => Object.fromEntries((rows ?? []).filter((r) => r[key] != null).map((r) => [r.item_code ?? r.ratio_code, Number(r[key])]));
+    const toMap = (rows: any[], key = "amount") =>
+      Object.fromEntries(
+        (rows ?? [])
+          .filter((r) => r[key] != null)
+          .map((r) => [r.item_code ?? r.ratio_code, Number(r[key])]),
+      );
     const sts = (stored?.data?.statements ?? []) as any[];
     const info = stored?.data?.info ?? {};
-    if (!sts.length) return { status: "no_financials", matchedBy: "registered_number", matchedRegisteredNumber: reg, matchedRegisteredName: info.legal_name_th ?? info.legal_name_en ?? null, companyInfoSaved: true, message: "The company is stored, but no financial statements are available." } as AutoEnrichFinancialsResult;
+    if (!sts.length)
+      return {
+        status: "no_financials",
+        matchedBy: "registered_number",
+        matchedRegisteredNumber: reg,
+        matchedRegisteredName: info.legal_name_th ?? info.legal_name_en ?? null,
+        companyInfoSaved: true,
+        message: "The company is stored, but no financial statements are available.",
+      } as AutoEnrichFinancialsResult;
     return {
-      status: "ok", matchedBy: "registered_number", matchedRegisteredNumber: reg, matchedRegisteredName: info.legal_name_th ?? info.legal_name_en ?? null,
-      sourceReference: sts[0]?.source_reference ?? null, retrievedAt: stored!.retrieved_at, companyInfoSaved: true, warnings: [],
-      years: sts.slice().sort((a, b) => a.fiscal_year - b.fiscal_year).map((st) => ({
-        fiscalYear: st.fiscal_year, currency: st.currency ?? "THB", sourceName: stored!.source === "manual" ? "MANUAL" : "DBD_DATA_WAREHOUSE",
-        income: toMap(st.income), position: toMap(st.position), cashFlow: toMap(st.cash_flow), ratios: toMap(st.ratios, "value"),
-      })),
+      status: "ok",
+      matchedBy: "registered_number",
+      matchedRegisteredNumber: reg,
+      matchedRegisteredName: info.legal_name_th ?? info.legal_name_en ?? null,
+      sourceReference: sts[0]?.source_reference ?? null,
+      retrievedAt: stored!.retrieved_at,
+      companyInfoSaved: true,
+      warnings: [],
+      years: sts
+        .slice()
+        .sort((a, b) => a.fiscal_year - b.fiscal_year)
+        .map((st) => ({
+          fiscalYear: st.fiscal_year,
+          currency: st.currency ?? "THB",
+          sourceName: stored!.source === "manual" ? "MANUAL" : "DBD_DATA_WAREHOUSE",
+          income: toMap(st.income),
+          position: toMap(st.position),
+          cashFlow: toMap(st.cash_flow),
+          ratios: toMap(st.ratios, "value"),
+        })),
     } as AutoEnrichFinancialsResult;
   });
 
@@ -156,11 +187,19 @@ export const autoEnrichFinancials = createServerFn({ method: "POST" })
 async function lockedStartup(startupId: string): Promise<string | null> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const sb = supabaseAdmin as any;
-  const { data: st } = await sb.from("startups").select("registered_number").eq("id", startupId).maybeSingle();
+  const { data: st } = await sb
+    .from("startups")
+    .select("registered_number")
+    .eq("id", startupId)
+    .maybeSingle();
   const { normReg } = await import("@/lib/dbd-store.server");
   const reg = normReg(st?.registered_number);
   if (!reg) return null;
-  const { data } = await sb.from("dbd_company_records").select("registration_number").eq("registration_number", reg).maybeSingle();
+  const { data } = await sb
+    .from("dbd_company_records")
+    .select("registration_number")
+    .eq("registration_number", reg)
+    .maybeSingle();
   return data ? reg : null;
 }
 
@@ -191,7 +230,6 @@ export const clearStartupFinancials = createServerFn({ method: "POST" })
 /* ------------------------------------------------------------------ */
 /* Save — the only path that writes financial data.                    */
 /* ------------------------------------------------------------------ */
-
 
 export const saveStartupFinancials = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -240,22 +278,49 @@ export const saveStartupFinancials = createServerFn({ method: "POST" })
     const lockedReg = await lockedStartup(startupId);
     if (lockedReg) {
       const { data: isCtl } = await supabase.rpc("is_control", { _user_id: context.userId });
-      if (!isCtl) throw new Error("Stored DBD data is read-only. Only a Control Admin can change it.");
+      if (!isCtl)
+        throw new Error("Stored DBD data is read-only. Only a Control Admin can change it.");
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       const sbA = supabaseAdmin as any;
       const cur = async (table: string, col = "amount", codeCol = "item_code") => {
-        const { data: rows } = await sbA.from(table).select(`fiscal_year, ${codeCol}, ${col}`).eq("startup_id", startupId);
-        return new Map((rows ?? []).map((r: any) => [`${r.fiscal_year}:${r[codeCol]}`, r[col] == null ? null : Number(r[col])]));
+        const { data: rows } = await sbA
+          .from(table)
+          .select(`fiscal_year, ${codeCol}, ${col}`)
+          .eq("startup_id", startupId);
+        return new Map(
+          (rows ?? []).map((r: any) => [
+            `${r.fiscal_year}:${r[codeCol]}`,
+            r[col] == null ? null : Number(r[col]),
+          ]),
+        );
       };
-      const maps = { income: await cur("income_statement_items"), position: await cur("financial_position_items"), cashFlow: await cur("cash_flow_items"), ratios: await cur("financial_ratios", "value", "ratio_code") };
-      const stmt = { income: "income", position: "position", cashFlow: "cash_flow", ratios: "ratio" } as const;
+      const maps = {
+        income: await cur("income_statement_items"),
+        position: await cur("financial_position_items"),
+        cashFlow: await cur("cash_flow_items"),
+        ratios: await cur("financial_ratios", "value", "ratio_code"),
+      };
+      const stmt = {
+        income: "income",
+        position: "position",
+        cashFlow: "cash_flow",
+        ratios: "ratio",
+      } as const;
       for (const y of data.years) {
         for (const k of ["income", "position", "cashFlow", "ratios"] as const) {
           for (const [code, v] of Object.entries(y[k] ?? {})) {
             const key = `${y.fiscalYear}:${code}`;
             if (!maps[k].has(key)) continue; // only lines that exist in the stored data
             if ((maps[k].get(key) ?? null) === (v ?? null)) continue;
-            const r = await sbA.rpc("dbd_apply_edit", { _actor: context.userId, _reg: lockedReg, _year: y.fiscalYear, _statement: stmt[k], _code: code, _amount: v ?? null, _note: null });
+            const r = await sbA.rpc("dbd_apply_edit", {
+              _actor: context.userId,
+              _reg: lockedReg,
+              _year: y.fiscalYear,
+              _statement: stmt[k],
+              _code: code,
+              _amount: v ?? null,
+              _note: null,
+            });
             if (r.error) throw new Error(r.error.message);
           }
         }

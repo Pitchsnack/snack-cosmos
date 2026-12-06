@@ -474,6 +474,11 @@ export function ReportsHub({
         return;
       }
       const result = await enrich({ data: { startupId: hub.companyId } });
+      if (result.status === "queued") {
+        toast.info(result.message);
+        void qc.invalidateQueries({ queryKey: ["dbd-jobs"] });
+        return;
+      }
       if (result.status !== "ok" || !result.years?.length)
         throw new Error(result.message ?? "No filed financial statements found");
       await save({

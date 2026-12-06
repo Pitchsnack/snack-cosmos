@@ -5,14 +5,10 @@ import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { ArrowLeft, Pencil, RefreshCw } from "lucide-react";
 
+import { RegisterJobStatus } from "@/components/approvals/register-job-status";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import {
-  MainTabBar,
-  MetaValue,
-  PageTitle,
-  SubTabRow,
-} from "@/components/financials/fin-tabs";
+import { MainTabBar, MetaValue, PageTitle, SubTabRow } from "@/components/financials/fin-tabs";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -33,7 +29,7 @@ import { FinIcon } from "@/components/financials/fin-icon";
 import { CASH_FLOW_SECTIONS, INCOME_ROWS, POSITION_ROWS, fmtCapital } from "@/lib/financials";
 import { getStartupFinancials } from "@/lib/financials.functions";
 import { getCompanyInfoTh } from "@/lib/company-info.functions";
-import { VerificationPointer } from '@/components/company-verification/page';
+import { VerificationPointer } from "@/components/company-verification/page";
 import type { StartupFinancials } from "@/lib/financials.functions";
 import {
   autoEnrichFinancials,
@@ -44,7 +40,6 @@ import { usePermissions } from "@/hooks/use-session-context";
 import { FINANCIALS_STALE_TIME, financialsQueryKey } from "@/hooks/use-has-financials";
 import { HatSkeleton } from "@/components/ui/PitchSnackLoader";
 import { StartupEditPopup } from "@/components/startups/startup-edit-popup";
-
 
 const NAVY = "#122B54";
 const BLUE = "#2563EB";
@@ -107,17 +102,26 @@ export function StartupFinancialsPage({
   const [editing, setEditing] = useState(false);
   const [year, setYear] = useState<number | undefined>(undefined);
   const [refreshing, setRefreshing] = useState(false);
+  const [queued, setQueued] = useState(false);
 
   const handleRefresh = async (skipConfirm = false): Promise<number[] | null> => {
     if (refreshing) return null;
-    const ok = skipConfirm || window.confirm(
-      "Clear all stored financial data for this startup and re-extract it from the DBD Data Warehouse?",
-    );
+    const ok =
+      skipConfirm ||
+      window.confirm(
+        "Clear all stored financial data for this startup and re-extract it from the DBD Data Warehouse?",
+      );
     if (!ok) return null;
     setRefreshing(true);
     const toastId = toast.loading("Clearing data and re-extracting…");
     try {
       const result = await enrichFinancials({ data: { startupId: id } });
+      if (result.status === "queued") {
+        setQueued(true);
+        toast.info(result.message, { id: toastId });
+        void queryClient.invalidateQueries({ queryKey: ["dbd-jobs"] });
+        return null;
+      }
       if (result.status !== "ok" || !result.years?.length) {
         toast.error(result.message ?? "Auto extraction returned no data. Existing data kept.", {
           id: toastId,
@@ -143,7 +147,9 @@ export function StartupFinancialsPage({
       await queryClient.invalidateQueries({ queryKey: ["company-info-th", id] });
       setYear(undefined);
       toast.success(`Refreshed ${result.years.length} fiscal year(s) from DBD.`, { id: toastId });
-      return (result.years as any[]).map((y) => Number(y?.fiscalYear ?? y?.fiscal_year ?? y?.year)).filter(Boolean);
+      return (result.years as any[])
+        .map((y) => Number(y?.fiscalYear ?? y?.fiscal_year ?? y?.year))
+        .filter(Boolean);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Refresh failed.", { id: toastId });
       return null;
@@ -166,11 +172,15 @@ export function StartupFinancialsPage({
     gcTime: 10 * 60_000,
   });
 
-
-
-
   if (initialTab === "ratios" || initialTab === "financial-ratios" || initialTab === "pnl") {
-    return <ReportsHub mode={workspace === "my-startups" ? "seller" : "admin"} companyId={id} initialReport={initialTab === "pnl" ? "pnl" : "statements"} initialReportTab={initialTab}/>;
+    return (
+      <ReportsHub
+        mode={workspace === "my-startups" ? "seller" : "admin"}
+        companyId={id}
+        initialReport={initialTab === "pnl" ? "pnl" : "statements"}
+        initialReportTab={initialTab}
+      />
+    );
   }
 
   if (isLoading) {
@@ -204,15 +214,26 @@ export function StartupFinancialsPage({
 
   return (
     <div className={embedded ? "space-y-4 pt-2" : "space-y-4 bg-[#F4F6FA] p-6"}>
-      <div className={embedded ? "flex flex-wrap items-center gap-3" : "flex flex-wrap items-start gap-3"}>
+      {(isControl || queued) && <RegisterJobStatus reg={data.profile.registeredNumber} />}
+      <div
+        className={
+          embedded ? "flex flex-wrap items-center gap-3" : "flex flex-wrap items-start gap-3"
+        }
+      >
         <div className="min-w-0">
-          {!embedded && <Button asChild variant="ghost" size="sm" className="-ml-2 mb-1 text-muted-foreground">
-            <Link to={backTo} search={{ panel: id } as never}>
-              <ArrowLeft className="mr-1 h-3.5 w-3.5" /> Back
-            </Link>
-          </Button>}
+          {!embedded && (
+            <Button asChild variant="ghost" size="sm" className="-ml-2 mb-1 text-muted-foreground">
+              <Link to={backTo} search={{ panel: id } as never}>
+                <ArrowLeft className="mr-1 h-3.5 w-3.5" /> Back
+              </Link>
+            </Button>
+          )}
           <h1 className="text-[25px] font-bold tracking-[-0.015em]" style={{ color: NAVY }}>
-            {section === "valuation" ? "Indicative Valuation" : language === "th" ? "งบการเงิน" : "Financial Statements"}
+            {section === "valuation"
+              ? "Indicative Valuation"
+              : language === "th"
+                ? "งบการเงิน"
+                : "Financial Statements"}
           </h1>
           <p className="mt-0.5 text-[13px] text-muted-foreground">
             Juristic Name :{" "}
@@ -269,71 +290,99 @@ export function StartupFinancialsPage({
               {editing ? "Close editor" : "Edit"}
             </Button>
           )}
-
         </div>
       </div>
 
       <ReportScroll>
-      {isSample && !editing && (
-        <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-900 dark:text-amber-200">
-          <span className="font-semibold">Demo data — not from the DBD Data Warehouse.</span> These
-          figures are placeholders. Open the editor and run Auto Enrich to replace them with the
-          company&rsquo;s filed statements.
-        </div>
-      )}
+        {isSample && !editing && (
+          <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-900 dark:text-amber-200">
+            <span className="font-semibold">Demo data — not from the DBD Data Warehouse.</span>{" "}
+            These figures are placeholders. Open the editor and run Auto Enrich to replace them with
+            the company&rsquo;s filed statements.
+          </div>
+        )}
 
-      {!editing && (
-        <CompanyProfileCard
-          data={data}
-          years={sortedYears}
-          activeYear={activeYear}
-          onSelectYear={setYear}
-        />
-      )}
-      {!editing && tab === "valuation" && workspace === "my-startups" && <div className="flex justify-end"><Button variant="link" onClick={() => setProfileEdit(true)}><Pencil className="mr-2 h-4 w-4" />Edit information</Button></div>}
-      {profileEdit && <StartupEditPopup id={id} seller onClose={() => {setProfileEdit(false); if(initialProfileEdit) void navigate({search:((p:Record<string,unknown>)=>({...p,edit:undefined})) as never,replace:true}); queryClient.invalidateQueries({queryKey:["startup-financials",id]});}} />}
+        {!editing && (
+          <CompanyProfileCard
+            data={data}
+            years={sortedYears}
+            activeYear={activeYear}
+            onSelectYear={setYear}
+          />
+        )}
+        {!editing && tab === "valuation" && workspace === "my-startups" && (
+          <div className="flex justify-end">
+            <Button variant="link" onClick={() => setProfileEdit(true)}>
+              <Pencil className="mr-2 h-4 w-4" />
+              Edit information
+            </Button>
+          </div>
+        )}
+        {profileEdit && (
+          <StartupEditPopup
+            id={id}
+            seller
+            onClose={() => {
+              setProfileEdit(false);
+              if (initialProfileEdit)
+                void navigate({
+                  search: ((p: Record<string, unknown>) => ({ ...p, edit: undefined })) as never,
+                  replace: true,
+                });
+              queryClient.invalidateQueries({ queryKey: ["startup-financials", id] });
+            }}
+          />
+        )}
 
+        {/* Seller-only: /my-verification resolves the caller's own companies, so the link would be wrong on Admin screens. */}
+        {!editing && section !== "valuation" && workspace === "my-startups" && (
+          <VerificationPointer companyId={id} />
+        )}
+        {editing ? (
+          <FinancialsEdit
+            startupId={id}
+            data={data}
+            onCancel={() => setEditing(false)}
+            onSaved={() => {
+              setEditing(false);
+              queryClient.invalidateQueries({ queryKey: ["startup-financials", id] });
+            }}
+          />
+        ) : years.length === 0 && !companyInfo?.exists ? (
+          <div className="rounded-xl border border-dashed border-border bg-white p-12 text-center">
+            <p className="text-sm font-medium">No financial data recorded for this startup</p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Financial statements appear here once fiscal-year data is imported. Nothing is
+              estimated or generated automatically.
+            </p>
+          </div>
+        ) : (
+          <div className="rounded-[10px] border border-[#EAECEF] bg-white pt-3">
+            {tab === "statements" && (
+              <FinancialReportView
+                data={data}
+                report="statements"
+                year={activeYear}
+                tab={statementTab}
+                onTab={setStatementTab}
+              />
+            )}
 
-      {/* Seller-only: /my-verification resolves the caller's own companies, so the link would be wrong on Admin screens. */}
-      {!editing && section !== 'valuation' && workspace === 'my-startups' && <VerificationPointer companyId={id} />}
-      {editing ? (
-        <FinancialsEdit
-          startupId={id}
-          data={data}
-          onCancel={() => setEditing(false)}
-          onSaved={() => {
-            setEditing(false);
-            queryClient.invalidateQueries({ queryKey: ["startup-financials", id] });
-          }}
-        />
-      ) : years.length === 0 && !companyInfo?.exists ? (
-        <div className="rounded-xl border border-dashed border-border bg-white p-12 text-center">
-          <p className="text-sm font-medium">No financial data recorded for this startup</p>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Financial statements appear here once fiscal-year data is imported. Nothing is estimated or
-            generated automatically.
-          </p>
-        </div>
-      ) : (
-        <div className="rounded-[10px] border border-[#EAECEF] bg-white pt-3">
-          {tab === "statements" && <FinancialReportView data={data} report="statements" year={activeYear} tab={statementTab} onTab={setStatementTab}/>}
-
-          {tab === "valuation" && (
-            <ValuationTab
-              startupId={id}
-              startupName={data.startupName}
-              workspace={workspace}
-              year={activeYear}
-              ratios={data.ratios}
-              income={data.income}
-              position={data.position}
-              cashFlow={data.cashFlow}
-              readOnly={readOnly}
-            />
-          )}
-
-        </div>
-      )}
+            {tab === "valuation" && (
+              <ValuationTab
+                startupId={id}
+                startupName={data.startupName}
+                workspace={workspace}
+                year={activeYear}
+                ratios={data.ratios}
+                income={data.income}
+                position={data.position}
+                cashFlow={data.cashFlow}
+                readOnly={readOnly}
+              />
+            )}
+          </div>
+        )}
       </ReportScroll>
     </div>
   );

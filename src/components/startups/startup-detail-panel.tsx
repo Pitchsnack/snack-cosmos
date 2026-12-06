@@ -1,7 +1,15 @@
+import { RegisterJobStatus } from "@/components/approvals/register-job-status";
+import { useDbdJobs } from "@/components/approvals/use-dbd-jobs";
+import { activeDbdJob } from "@/lib/dbd-job";
 import { bizName } from "@/lib/biz-name";
-import {AdminReportsControls,ReportsHubWindow} from '@/components/reports/reports-hub';
+import { AdminReportsControls, ReportsHubWindow } from "@/components/reports/reports-hub";
 import { OwnershipPanelSlot, OwnershipMenuItem } from "@/components/handover/ownership";
-import { DeleteDraftDialog, DeleteDraftMenuItem, useDraftDeleteState, type DeleteDraftTarget } from "@/components/common/delete-draft";
+import {
+  DeleteDraftDialog,
+  DeleteDraftMenuItem,
+  useDraftDeleteState,
+  type DeleteDraftTarget,
+} from "@/components/common/delete-draft";
 import { useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "@tanstack/react-router";
@@ -34,7 +42,6 @@ import {
   Hash,
   Info,
   Loader2,
-
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -69,10 +76,7 @@ import { usePermissions } from "@/hooks/use-session-context";
 import { GlobalStartupLineageBadge } from "@/components/global-startups/global-startup-lineage-badge";
 import { PreviewNeedsReassignmentBadge } from "@/components/intake/needs-reassignment-badge";
 import { PublicationActions } from "@/components/startups/publication-actions";
-import {
-  ConnectionAction,
-  ConnectionStateCard,
-} from "@/components/startups/connection-action";
+import { ConnectionAction, ConnectionStateCard } from "@/components/startups/connection-action";
 import { useConnectionState } from "@/hooks/use-connection-state";
 
 import { ShareStartupDialog } from "@/components/startups/share-startup-dialog";
@@ -81,8 +85,6 @@ import { CompanyEntityPill } from "@/components/relationships/company-entity-pil
 import { StartupInfoBody } from "@/components/startups/startup-info-body";
 import { useHasFinancials } from "@/hooks/use-has-financials";
 import { useDeleteControlRecords } from "@/hooks/use-entity-control";
-
-
 
 function monogram(name: string | null | undefined) {
   if (!name) return "";
@@ -122,7 +124,11 @@ function FinancialsAction({
 
   const saveStartup = useServerFn(updateStartup);
 
-  const importing = useIsMutating({ mutationKey: ["financials-import", id] }) > 0;
+  const [queuedReg, setQueuedReg] = useState<string | null>(null);
+  const jobs = useDbdJobs([queuedReg]);
+  const jobBusy = activeDbdJob(queuedReg ? jobs.latest.get(queuedReg) : undefined);
+  const mutationCount = useIsMutating({ mutationKey: ["financials-import", id] });
+  const importing = jobBusy || mutationCount > 0;
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [importError, setImportError] = useState<string | null>(null);
   /** Editable Registered Number inside the import box. */
@@ -137,6 +143,12 @@ function FinancialsAction({
         await queryClient.invalidateQueries({ queryKey: ["startup", id] });
       }
       const result = await enrichFinancials({ data: { startupId: id } });
+      if (result.status === "queued") {
+        setQueuedReg(typed);
+        void jobs.refreshJobs();
+        void queryClient.invalidateQueries({ queryKey: ["dbd-jobs"] });
+        return null;
+      }
       if (result.status !== "ok" || !result.years?.length) {
         throw new Error(result.message ?? "Auto extraction returned no financial data.");
       }
@@ -158,6 +170,10 @@ function FinancialsAction({
     },
     onMutate: () => setImportError(null),
     onSuccess: async (count) => {
+      if (count === null) {
+        toast.info("Company register extraction queued. You can close this and come back.");
+        return;
+      }
       await queryClient.invalidateQueries({ queryKey: ["startup-financials", id] });
       await queryClient.invalidateQueries({ queryKey: ["company-info-th", id] });
       toast.success(`Imported ${count} fiscal year(s) from DBD.`);
@@ -204,7 +220,10 @@ function FinancialsAction({
       onMouseEnter={prefetch}
       onFocus={prefetch}
       onPointerDown={prefetch}
-      className={cn(base, "text-[#15803D] hover:bg-[#E9F5EE] hover:text-[#15803D] active:bg-[#D6EDDF]")}
+      className={cn(
+        base,
+        "text-[#15803D] hover:bg-[#E9F5EE] hover:text-[#15803D] active:bg-[#D6EDDF]",
+      )}
     >
       {isMyWorkspace ? (
         <Link to="/my-startups/$id/financials" params={{ id }} onClick={() => onClose?.()}>
@@ -227,7 +246,10 @@ function FinancialsAction({
         setNumberDraft(registeredNumber?.trim() ?? "");
         setConfirmOpen(true);
       }}
-      className={cn(base, "text-[#6B7280] hover:bg-[#F3F4F6] hover:text-[#6B7280] active:bg-[#E7E9ED]")}
+      className={cn(
+        base,
+        "text-[#6B7280] hover:bg-[#F3F4F6] hover:text-[#6B7280] active:bg-[#E7E9ED]",
+      )}
     >
       <Plus className="h-4 w-4" /> Add financials
     </Button>
@@ -303,6 +325,7 @@ function FinancialsAction({
 
           {importError && (
             <p className="rounded-[10px] border border-destructive/40 bg-destructive/10 px-3 py-2 text-[12.5px] text-destructive">
+              {queuedReg && <RegisterJobStatus reg={queuedReg} />}
               {importError}
             </p>
           )}
@@ -328,8 +351,6 @@ function FinancialsAction({
     </>
   );
 }
-
-
 
 export function StartupDetailPanel({
   id,
@@ -366,7 +387,9 @@ export function StartupDetailPanel({
   /** Seller-only reports, placed after the canonical founder section. */
   afterFounders?: ReactNode;
   /** Seller › My Company only: Edit links on sections. */
-  sectionEdit?: (key: "photos" | "description" | "facts" | "product" | "tags" | "founders" | "founders-add") => ReactNode;
+  sectionEdit?: (
+    key: "photos" | "description" | "facts" | "product" | "tags" | "founders" | "founders-add",
+  ) => ReactNode;
   /** Seller-only replacement for the financials shortcut. */
   financialsHeaderAction?: ReactNode;
   /** When set, replaces the live panel body (Hidden profile / Compare / editor). */
@@ -427,12 +450,7 @@ export function StartupDetailPanel({
   const draftDelState = useDraftDeleteState("startup", id, !!companyMenuDeleteDraft);
   const [shareOpen, setShareOpen] = useState(false);
   const [lightbox, setLightbox] = useState<string | null>(null);
-  const [reportsOpen,setReportsOpen]=useState(false);
-
-
-
-
-
+  const [reportsOpen, setReportsOpen] = useState(false);
 
   const handleCopyLink = () => {
     if (typeof window !== "undefined") {
@@ -452,7 +470,6 @@ export function StartupDetailPanel({
 
   const s = data;
 
-
   // Relationship counterpart: primary founder when available, else the startup.
   const primaryFounder = s.founders?.[0];
   const counterpartName = primaryFounder?.full_name || s.startup_name;
@@ -460,196 +477,266 @@ export function StartupDetailPanel({
     ? [primaryFounder.position, s.startup_name].filter(Boolean).join(" · ")
     : (s.company_type ?? null);
 
-
   const mediaSlots = s.media.filter((m) => m.image_signed_url);
-
 
   return (
     <div className="space-y-[14px] text-foreground">
       {/* Header — follows the panel width (container query): under 600px the actions take their own row. */}
       <div data-company-panel-header="padded" className="@container">
-      <header className={cn("flex flex-col gap-3 @[600px]:flex-row @[600px]:items-start @[600px]:justify-between @[600px]:gap-4", compact && "pt-1")}>
-
-        <div className="flex min-w-0 items-start gap-4">
-          <div className={cn("flex h-12 w-36 shrink-0 items-center justify-center overflow-hidden rounded-lg", !(ownerMedia && !s.logo_signed_url) && "border border-border/60 bg-muted/30")}>
-            {s.logo_signed_url ? (
-              <img src={s.logo_signed_url} alt="" className="h-full w-full object-contain" />
-            ) : ownerMedia ? (
-              <EmptyLogoTile onClick={ownerMedia} />
-            ) : (
-              <span className="text-sm font-semibold text-muted-foreground">
-                {monogram(s.startup_name)}
-              </span>
-            )}
-          </div>
-          <div className="min-w-0 flex-1">
-            <OwnershipPanelSlot id={s.id} />
-            <h2 className="line-clamp-2 text-2xl font-semibold tracking-tight leading-tight" title={bizName(s.startup_name)}>
-              {bizName(s.startup_name)}
-              {connectionState === "connected" && (
-                <span
-                  className="ml-2 inline-flex items-center align-middle text-emerald-600 dark:text-emerald-400"
-                  title="Connected"
-                  aria-label="Connected"
-                >
-                  <Check className="h-5 w-5" strokeWidth={2.5} />
+        <header
+          className={cn(
+            "flex flex-col gap-3 @[600px]:flex-row @[600px]:items-start @[600px]:justify-between @[600px]:gap-4",
+            compact && "pt-1",
+          )}
+        >
+          <div className="flex min-w-0 items-start gap-4">
+            <div
+              className={cn(
+                "flex h-12 w-36 shrink-0 items-center justify-center overflow-hidden rounded-lg",
+                !(ownerMedia && !s.logo_signed_url) && "border border-border/60 bg-muted/30",
+              )}
+            >
+              {s.logo_signed_url ? (
+                <img src={s.logo_signed_url} alt="" className="h-full w-full object-contain" />
+              ) : ownerMedia ? (
+                <EmptyLogoTile onClick={ownerMedia} />
+              ) : (
+                <span className="text-sm font-semibold text-muted-foreground">
+                  {monogram(s.startup_name)}
                 </span>
               )}
-              <PreviewNeedsReassignmentBadge
-                name={bizName(s.startup_name)}
-                domain="startup"
-                className="ml-2 align-middle"
-              />
-            </h2>
-            <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm text-muted-foreground">
-              {s.headquarters && <span>{s.headquarters}</span>}
-              {s.headquarters && s.sector ? <span aria-hidden>·</span> : null}
-              {s.sector ? <span>{s.sector}</span> : null}
             </div>
-            <div className="mt-2">
-              <GlobalStartupLineageBadge
-                sourceGlobalId={
-                  (s as unknown as { source_global_id: string | null }).source_global_id
-                }
-                importedAt={(s as unknown as { imported_at: string | null }).imported_at}
-              />
+            <div className="min-w-0 flex-1">
+              <OwnershipPanelSlot id={s.id} />
+              <h2
+                className="line-clamp-2 text-2xl font-semibold tracking-tight leading-tight"
+                title={bizName(s.startup_name)}
+              >
+                {bizName(s.startup_name)}
+                {connectionState === "connected" && (
+                  <span
+                    className="ml-2 inline-flex items-center align-middle text-emerald-600 dark:text-emerald-400"
+                    title="Connected"
+                    aria-label="Connected"
+                  >
+                    <Check className="h-5 w-5" strokeWidth={2.5} />
+                  </span>
+                )}
+                <PreviewNeedsReassignmentBadge
+                  name={bizName(s.startup_name)}
+                  domain="startup"
+                  className="ml-2 align-middle"
+                />
+              </h2>
+              <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm text-muted-foreground">
+                {s.headquarters && <span>{s.headquarters}</span>}
+                {s.headquarters && s.sector ? <span aria-hidden>·</span> : null}
+                {s.sector ? <span>{s.sector}</span> : null}
+              </div>
+              <div className="mt-2">
+                <GlobalStartupLineageBadge
+                  sourceGlobalId={
+                    (s as unknown as { source_global_id: string | null }).source_global_id
+                  }
+                  importedAt={(s as unknown as { imported_at: string | null }).imported_at}
+                />
+              </div>
             </div>
           </div>
-        </div>
 
-        <div className="flex w-full min-w-0 flex-col gap-2 @[600px]:w-auto @[600px]:shrink-0 @[600px]:items-end">
-          <div className="flex w-full flex-wrap items-center gap-x-[2px] gap-y-2 @[600px]:w-auto @[600px]:flex-nowrap">
-            <div className="flex flex-wrap items-center gap-x-[2px] gap-y-2">
-
-
-              {isMyWorkspace ? (
-                <Button
-                  size="sm"
-                  onClick={() => setShareOpen(true)}
-                  className="gap-1.5 rounded-full bg-[hsl(263_70%_42%)] text-white hover:bg-[hsl(263_70%_36%)]"
-                >
-                  <Share2 className="h-3.5 w-3.5" /> Share Info
-                </Button>
-              ) : (
-                <ConnectionAction startupRef={id} onShare={() => setShareOpen(true)} />
-              )}
-               {isControl && !isMyWorkspace ? <AdminReportsControls companyId={id}/> : financialsHeaderAction ?? <FinancialsAction
-                id={id}
-                isMyWorkspace={isMyWorkspace}
-                onClose={onClose}
-                startupName={bizName(s.startup_name)}
-                registeredName={(s as unknown as { registered_name?: string | null }).registered_name}
-                registeredNumber={
-                  (s as unknown as { registered_number?: string | null }).registered_number
-                }
-               />}
-            </div>
-            <div className="ml-auto flex shrink-0 items-center">
-              <FavoriteToggle id={id} size="md" className="ml-2 h-8 w-8" />
-
-
-              {headerPill && <span className="ml-2">{headerPill}</span>}
-              <DropdownMenu modal={companyMenuEdit ? false : undefined}>
-                <DropdownMenuTrigger asChild>
-                  {companyMenuEdit ? (
-                    <button type="button" aria-label={`${s.startup_name || "Company"} menu`} aria-haspopup="menu"
-                      className="ml-2 grid h-9 w-9 shrink-0 place-items-center rounded-[9px] border border-[#DCDFE5] bg-card text-[#434A5C] hover:bg-[#F2F4F7] hover:text-[#151A28] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-[#F2F4F7] data-[state=open]:text-[#151A28] dark:border-border dark:text-muted-foreground dark:hover:bg-muted dark:data-[state=open]:bg-muted">
-                      <MoreVertical className="h-[18px] w-[18px]" strokeWidth={2.2} />
-                    </button>
-                  ) : (
+          <div className="flex w-full min-w-0 flex-col gap-2 @[600px]:w-auto @[600px]:shrink-0 @[600px]:items-end">
+            <div className="flex w-full flex-wrap items-center gap-x-[2px] gap-y-2 @[600px]:w-auto @[600px]:flex-nowrap">
+              <div className="flex flex-wrap items-center gap-x-[2px] gap-y-2">
+                {isMyWorkspace ? (
                   <Button
-                    variant="ghost"
-                    size="icon"
-                    className="h-8 w-8 text-muted-foreground hover:text-foreground"
-                    aria-label="More actions"
+                    size="sm"
+                    onClick={() => setShareOpen(true)}
+                    className="gap-1.5 rounded-full bg-[hsl(263_70%_42%)] text-white hover:bg-[hsl(263_70%_36%)]"
                   >
-                    <MoreVertical className="h-4 w-4" />
+                    <Share2 className="h-3.5 w-3.5" /> Share Info
                   </Button>
-                  )}
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" sideOffset={companyMenuEdit ? 6 : undefined} aria-label={companyMenuEdit ? s.startup_name || "Company" : undefined}
-                  className={companyMenuEdit ? "min-w-[220px] rounded-[12px] border-[#E5E7EB] p-1.5 shadow-[0_12px_32px_rgba(16,24,40,.14),0_2px_6px_rgba(16,24,40,.06)] dark:border-border [&_[role=menuitem]]:h-10 [&_[role=menuitem]]:rounded-[8px] [&_[role=menuitem]]:px-3 [&_[role=menuitem]]:text-[14px] [&_[role=menuitem]]:font-medium" : "w-52"}>
-                  {companyMenuEdit && (
-                    <>
-                      <DropdownMenuItem onSelect={companyMenuEdit}><Pencil className="mr-2.5 h-4 w-4 text-[#5B6576]" /> Edit information</DropdownMenuItem>
-                      <DropdownMenuSeparator className="bg-[#EEF0F3] dark:bg-border" />
-                      {companyMenuDeleteDraft && <DeleteDraftMenuItem state={draftDelState.data} onPick={() => setDraftDelOpen(true)} />}
-                    </>
-                  )}
-                  <DropdownMenuItem onSelect={handleCopyLink}>
-                    <Copy className="mr-2 h-4 w-4" /> Copy Link
-                  </DropdownMenuItem>
-                  {isControl && !isMyWorkspace ? <DropdownMenuItem onSelect={()=>setReportsOpen(true)}><BarChart3 className="mr-2 h-4 w-4"/>Financials</DropdownMenuItem> : <DropdownMenuItem asChild>
+                ) : (
+                  <ConnectionAction startupRef={id} onShare={() => setShareOpen(true)} />
+                )}
+                {isControl && !isMyWorkspace ? (
+                  <AdminReportsControls companyId={id} />
+                ) : (
+                  (financialsHeaderAction ?? (
+                    <FinancialsAction
+                      id={id}
+                      isMyWorkspace={isMyWorkspace}
+                      onClose={onClose}
+                      startupName={bizName(s.startup_name)}
+                      registeredName={
+                        (s as unknown as { registered_name?: string | null }).registered_name
+                      }
+                      registeredNumber={
+                        (s as unknown as { registered_number?: string | null }).registered_number
+                      }
+                    />
+                  ))
+                )}
+              </div>
+              <div className="ml-auto flex shrink-0 items-center">
+                <FavoriteToggle id={id} size="md" className="ml-2 h-8 w-8" />
 
-                    {isMyWorkspace ? (
-                      <Link to="/my-startups/$id/financials" params={{ id }} onClick={() => onClose?.()}>
-                        <BarChart3 className="mr-2 h-4 w-4" /> Financials
-                      </Link>
+                {headerPill && <span className="ml-2">{headerPill}</span>}
+                <DropdownMenu modal={companyMenuEdit ? false : undefined}>
+                  <DropdownMenuTrigger asChild>
+                    {companyMenuEdit ? (
+                      <button
+                        type="button"
+                        aria-label={`${s.startup_name || "Company"} menu`}
+                        aria-haspopup="menu"
+                        className="ml-2 grid h-9 w-9 shrink-0 place-items-center rounded-[9px] border border-[#DCDFE5] bg-card text-[#434A5C] hover:bg-[#F2F4F7] hover:text-[#151A28] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-[#F2F4F7] data-[state=open]:text-[#151A28] dark:border-border dark:text-muted-foreground dark:hover:bg-muted dark:data-[state=open]:bg-muted"
+                      >
+                        <MoreVertical className="h-[18px] w-[18px]" strokeWidth={2.2} />
+                      </button>
                     ) : (
-                      <Link to="/startups/$id/financials" params={{ id }} onClick={() => onClose?.()}>
-                        <BarChart3 className="mr-2 h-4 w-4" /> Financials
-                      </Link>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-8 w-8 text-muted-foreground hover:text-foreground"
+                        aria-label="More actions"
+                      >
+                        <MoreVertical className="h-4 w-4" />
+                      </Button>
                     )}
-                  </DropdownMenuItem>}
-
-
-
-
-                  {companyMenuEdit ? null : canManage ? (
-                    <DropdownMenuItem asChild>
-                      {isMyWorkspace ? (
-                        <Link to="/my-startups" search={{...myStartupsReturnSearch,panel:id,edit:"startup",view:"private",tab:"images"}}>
-                          <Pencil className="mr-2 h-4 w-4" /> Edit
-                        </Link>
-                      ) : (
-                        <Link to="/startups" search={{...directoryReturnSearch,editor:id,selected:id}}>
-                          <Pencil className="mr-2 h-4 w-4" /> Edit
-                        </Link>
-                      )}
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent
+                    align="end"
+                    sideOffset={companyMenuEdit ? 6 : undefined}
+                    aria-label={companyMenuEdit ? s.startup_name || "Company" : undefined}
+                    className={
+                      companyMenuEdit
+                        ? "min-w-[220px] rounded-[12px] border-[#E5E7EB] p-1.5 shadow-[0_12px_32px_rgba(16,24,40,.14),0_2px_6px_rgba(16,24,40,.06)] dark:border-border [&_[role=menuitem]]:h-10 [&_[role=menuitem]]:rounded-[8px] [&_[role=menuitem]]:px-3 [&_[role=menuitem]]:text-[14px] [&_[role=menuitem]]:font-medium"
+                        : "w-52"
+                    }
+                  >
+                    {companyMenuEdit && (
+                      <>
+                        <DropdownMenuItem onSelect={companyMenuEdit}>
+                          <Pencil className="mr-2.5 h-4 w-4 text-[#5B6576]" /> Edit information
+                        </DropdownMenuItem>
+                        <DropdownMenuSeparator className="bg-[#EEF0F3] dark:bg-border" />
+                        {companyMenuDeleteDraft && (
+                          <DeleteDraftMenuItem
+                            state={draftDelState.data}
+                            onPick={() => setDraftDelOpen(true)}
+                          />
+                        )}
+                      </>
+                    )}
+                    <DropdownMenuItem onSelect={handleCopyLink}>
+                      <Copy className="mr-2 h-4 w-4" /> Copy Link
                     </DropdownMenuItem>
-                  ) : (
+                    {isControl && !isMyWorkspace ? (
+                      <DropdownMenuItem onSelect={() => setReportsOpen(true)}>
+                        <BarChart3 className="mr-2 h-4 w-4" />
+                        Financials
+                      </DropdownMenuItem>
+                    ) : (
+                      <DropdownMenuItem asChild>
+                        {isMyWorkspace ? (
+                          <Link
+                            to="/my-startups/$id/financials"
+                            params={{ id }}
+                            onClick={() => onClose?.()}
+                          >
+                            <BarChart3 className="mr-2 h-4 w-4" /> Financials
+                          </Link>
+                        ) : (
+                          <Link
+                            to="/startups/$id/financials"
+                            params={{ id }}
+                            onClick={() => onClose?.()}
+                          >
+                            <BarChart3 className="mr-2 h-4 w-4" /> Financials
+                          </Link>
+                        )}
+                      </DropdownMenuItem>
+                    )}
+
+                    {companyMenuEdit ? null : canManage ? (
+                      <DropdownMenuItem asChild>
+                        {isMyWorkspace ? (
+                          <Link
+                            to="/my-startups"
+                            search={{
+                              ...myStartupsReturnSearch,
+                              panel: id,
+                              edit: "startup",
+                              view: "private",
+                              tab: "images",
+                            }}
+                          >
+                            <Pencil className="mr-2 h-4 w-4" /> Edit
+                          </Link>
+                        ) : (
+                          <Link
+                            to="/startups"
+                            search={{ ...directoryReturnSearch, editor: id, selected: id }}
+                          >
+                            <Pencil className="mr-2 h-4 w-4" /> Edit
+                          </Link>
+                        )}
+                      </DropdownMenuItem>
+                    ) : (
+                      <DropdownMenuItem disabled>
+                        <Pencil className="mr-2 h-4 w-4" /> Edit
+                      </DropdownMenuItem>
+                    )}
+                    {extraMenuItems}
+                    <OwnershipMenuItem id={s.id} />
                     <DropdownMenuItem disabled>
-                      <Pencil className="mr-2 h-4 w-4" /> Edit
+                      <Activity className="mr-2 h-4 w-4" /> View Activity / Audit
+                      <span className="ml-auto text-[10px] text-muted-foreground">Soon</span>
                     </DropdownMenuItem>
-                  )}
-                  {extraMenuItems}
-                  <OwnershipMenuItem id={s.id} />
-                  <DropdownMenuItem disabled>
-                    <Activity className="mr-2 h-4 w-4" /> View Activity / Audit
-                    <span className="ml-auto text-[10px] text-muted-foreground">Soon</span>
-                  </DropdownMenuItem>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem
-                    onSelect={(e) => {
-                      e.preventDefault();
-                      setConfirm("archive");
-                    }}
-                    className="text-amber-600 focus:bg-amber-50 focus:text-amber-700 dark:focus:bg-amber-950/40"
-                  >
-                    <Archive className="mr-2 h-4 w-4" /> Archive
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    onSelect={(e) => {
-                      e.preventDefault();
-                      setConfirm("delete");
-                    }}
-                    className="text-destructive focus:bg-destructive/10 focus:text-destructive"
-                  >
-                    <Trash2 className="mr-2 h-4 w-4" /> Delete
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem
+                      onSelect={(e) => {
+                        e.preventDefault();
+                        setConfirm("archive");
+                      }}
+                      className="text-amber-600 focus:bg-amber-50 focus:text-amber-700 dark:focus:bg-amber-950/40"
+                    >
+                      <Archive className="mr-2 h-4 w-4" /> Archive
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      onSelect={(e) => {
+                        e.preventDefault();
+                        setConfirm("delete");
+                      }}
+                      className="text-destructive focus:bg-destructive/10 focus:text-destructive"
+                    >
+                      <Trash2 className="mr-2 h-4 w-4" /> Delete
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </div>
             </div>
           </div>
-
-        </div>
-      </header>
+        </header>
       </div>
 
-      {ownerMedia && <LogoPhotoAlert className="mt-[18px]" hasLogo={!!s.logo_signed_url} hasPhoto={mediaSlots.length > 0} onAdd={ownerMedia} />}
+      {ownerMedia && (
+        <LogoPhotoAlert
+          className="mt-[18px]"
+          hasLogo={!!s.logo_signed_url}
+          hasPhoto={mediaSlots.length > 0}
+          onAdd={ownerMedia}
+        />
+      )}
       {belowHeader}
-      {isControl && !isMyWorkspace && <AdminReportsControls companyId={id} strip/>}
-      {reportsOpen && <ReportsHubWindow mode="admin" companyId={id} initialReport="statements" onClose={()=>setReportsOpen(false)}/>}
+      {isControl && !isMyWorkspace && <AdminReportsControls companyId={id} strip />}
+      {reportsOpen && (
+        <ReportsHubWindow
+          mode="admin"
+          companyId={id}
+          initialReport="statements"
+          onClose={() => setReportsOpen(false)}
+        />
+      )}
 
       {showPublication && !replaceBody && (
         <PublicationActions
@@ -678,11 +765,6 @@ export function StartupDetailPanel({
           logoUrl: s.logo_signed_url,
         }}
       />
-
-
-
-
-
 
       {companyMenuDeleteDraft && (
         <DeleteDraftDialog
@@ -749,124 +831,133 @@ export function StartupDetailPanel({
         </AlertDialogContent>
       </AlertDialog>
 
-      {replaceBody ? replaceBody : !isMyWorkspace && connectionState === "requested" ? null : (
+      {replaceBody ? (
+        replaceBody
+      ) : !isMyWorkspace && connectionState === "requested" ? null : (
         <>
-      {/* Media */}
-      {ownerMedia && <MediaSpaces photos={mediaSlots.map((m) => m.image_signed_url ?? "")} onAdd={ownerMedia} edit={sectionEdit?.("photos")} />}
-      {!ownerMedia && sectionEdit && mediaSlots.length > 0 && <div className="-mb-1 flex justify-end">{sectionEdit("photos")}</div>}
-      {!ownerMedia && mediaSlots.length > 0 && (
-        <div
-          className={cn(
-            "grid gap-3",
-            mediaSlots.length === 1 ? "grid-cols-1" : "grid-cols-2 sm:grid-cols-3",
+          {/* Media */}
+          {ownerMedia && (
+            <MediaSpaces
+              photos={mediaSlots.map((m) => m.image_signed_url ?? "")}
+              onAdd={ownerMedia}
+              edit={sectionEdit?.("photos")}
+            />
           )}
-        >
-          {mediaSlots.map((m) => {
-            const single = mediaSlots.length === 1;
-            return (
-              <button
-                key={m.slot}
-                type="button"
-                onClick={() => m.image_signed_url && setLightbox(m.image_signed_url)}
-                className={cn(
-                  "block overflow-hidden rounded-lg bg-muted/40 text-left",
-                  single ? "w-[48%] max-w-[50%]" : "aspect-video",
-                )}
-                style={single ? { aspectRatio: "64 / 25" } : undefined}
-              >
-                <img
-                  src={m.image_signed_url ?? ""}
-                  alt={m.caption ?? ""}
-                  className={cn(
-                    "h-full w-full transition duration-300 hover:scale-105",
-                    single ? "object-cover object-center" : "object-cover",
-                  )}
-                />
-
-              </button>
-            );
-          })}
-        </div>
-      )}
-
-      {lightbox && typeof document !== "undefined" && createPortal(
-        <LightboxOverlay url={lightbox} onClose={() => setLightbox(null)} />,
-        document.body,
-      )}
-
-
-      {!ownerMedia && mediaSlots.length === 0 && (
-        <Section icon={FileText} title="Media" right={sectionEdit?.("photos")}>
-          <span className="text-sm text-muted-foreground">Not available</span>
-        </Section>
-      )}
-
-      {/* Canonical Startup Information Panel body — identical on every surface */}
-      <StartupInfoBody
-        data={{
-          name: s.startup_name,
-          registeredName: s.registered_name,
-          companyType: s.company_type,
-          yearFounded: s.year_founded,
-          investmentStage: s.investment_stage,
-          companySize: s.company_size,
-          revenue: s.last_year_revenue,
-          headquarters: s.headquarters,
-          region: s.region,
-          city: s.city,
-          website: s.website_url,
-          email: s.email,
-          linkedinUrl: s.linkedin_url,
-          shortDescription: s.short_description,
-          longDescription: s.long_description,
-          sector: s.sector ?? null,
-          businessModel: s.business_model ?? null,
-          productTags: s.product_tags,
-          marketTags: s.market_tags,
-          regulatoryLicenses: s.regulatory_licenses ?? [],
-          isoStandards: s.iso_standards ?? [],
-          founders: s.founders.map((f) => ({
-            id: f.id,
-            fullName: f.full_name,
-            position: f.position,
-            bio: f.bio,
-            linkedinUrl: f.linkedin_url,
-          })),
-        }}
-        afterFounders={afterFounders}
-        sectionEdit={sectionEdit}
-      />
-
-
-      {/* Investors */}
-      {s.investors.length > 0 && (
-        <Section
-          icon={Users}
-          title={`INVESTORS (${s.investors.length})`}
-          right={
-            <Link
-              to="/startups/$id/investors"
-              params={{ id }}
-              className="text-xs font-medium text-blue-900 hover:underline"
+          {!ownerMedia && sectionEdit && mediaSlots.length > 0 && (
+            <div className="-mb-1 flex justify-end">{sectionEdit("photos")}</div>
+          )}
+          {!ownerMedia && mediaSlots.length > 0 && (
+            <div
+              className={cn(
+                "grid gap-3",
+                mediaSlots.length === 1 ? "grid-cols-1" : "grid-cols-2 sm:grid-cols-3",
+              )}
             >
-              View Investors →
-            </Link>
-          }
-        >
-          <div className="flex flex-wrap gap-2">
-            {s.investors.map((i) => (
-              <CompanyEntityPill
-                key={i.id}
-                to={onSelectInvestor ? undefined : "/investors/$id"}
-                id={i.investor_id}
-                name={i.investor_name}
-                logoUrl={i.logo_signed_url}
-                onSelect={onSelectInvestor}
-              />
-            ))}
-          </div>
-        </Section>
-      )}
+              {mediaSlots.map((m) => {
+                const single = mediaSlots.length === 1;
+                return (
+                  <button
+                    key={m.slot}
+                    type="button"
+                    onClick={() => m.image_signed_url && setLightbox(m.image_signed_url)}
+                    className={cn(
+                      "block overflow-hidden rounded-lg bg-muted/40 text-left",
+                      single ? "w-[48%] max-w-[50%]" : "aspect-video",
+                    )}
+                    style={single ? { aspectRatio: "64 / 25" } : undefined}
+                  >
+                    <img
+                      src={m.image_signed_url ?? ""}
+                      alt={m.caption ?? ""}
+                      className={cn(
+                        "h-full w-full transition duration-300 hover:scale-105",
+                        single ? "object-cover object-center" : "object-cover",
+                      )}
+                    />
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {lightbox &&
+            typeof document !== "undefined" &&
+            createPortal(
+              <LightboxOverlay url={lightbox} onClose={() => setLightbox(null)} />,
+              document.body,
+            )}
+
+          {!ownerMedia && mediaSlots.length === 0 && (
+            <Section icon={FileText} title="Media" right={sectionEdit?.("photos")}>
+              <span className="text-sm text-muted-foreground">Not available</span>
+            </Section>
+          )}
+
+          {/* Canonical Startup Information Panel body — identical on every surface */}
+          <StartupInfoBody
+            data={{
+              name: s.startup_name,
+              registeredName: s.registered_name,
+              companyType: s.company_type,
+              yearFounded: s.year_founded,
+              investmentStage: s.investment_stage,
+              companySize: s.company_size,
+              revenue: s.last_year_revenue,
+              headquarters: s.headquarters,
+              region: s.region,
+              city: s.city,
+              website: s.website_url,
+              email: s.email,
+              linkedinUrl: s.linkedin_url,
+              shortDescription: s.short_description,
+              longDescription: s.long_description,
+              sector: s.sector ?? null,
+              businessModel: s.business_model ?? null,
+              productTags: s.product_tags,
+              marketTags: s.market_tags,
+              regulatoryLicenses: s.regulatory_licenses ?? [],
+              isoStandards: s.iso_standards ?? [],
+              founders: s.founders.map((f) => ({
+                id: f.id,
+                fullName: f.full_name,
+                position: f.position,
+                bio: f.bio,
+                linkedinUrl: f.linkedin_url,
+              })),
+            }}
+            afterFounders={afterFounders}
+            sectionEdit={sectionEdit}
+          />
+
+          {/* Investors */}
+          {s.investors.length > 0 && (
+            <Section
+              icon={Users}
+              title={`INVESTORS (${s.investors.length})`}
+              right={
+                <Link
+                  to="/startups/$id/investors"
+                  params={{ id }}
+                  className="text-xs font-medium text-blue-900 hover:underline"
+                >
+                  View Investors →
+                </Link>
+              }
+            >
+              <div className="flex flex-wrap gap-2">
+                {s.investors.map((i) => (
+                  <CompanyEntityPill
+                    key={i.id}
+                    to={onSelectInvestor ? undefined : "/investors/$id"}
+                    id={i.investor_id}
+                    name={i.investor_name}
+                    logoUrl={i.logo_signed_url}
+                    onSelect={onSelectInvestor}
+                  />
+                ))}
+              </div>
+            </Section>
+          )}
         </>
       )}
     </div>

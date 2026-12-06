@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -30,6 +30,8 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { DbdStorePanel } from "@/components/approvals/dbd-store-panel";
 import { listPaidReports, linkStoredDbd, viewStoredDbd } from "@/lib/paid-reports.functions";
 import { extractDbd, deleteDbd } from "@/lib/dbd-store.functions";
+import { useDbdJobs } from "@/components/approvals/use-dbd-jobs";
+import { activeDbdJob, dbdJobText } from "@/lib/dbd-job";
 import { isIncompleteText } from "@/lib/dbd-fetch-result";
 import { authoriseSeller, finaliseAuthorise } from "@/lib/report-orders.functions";
 import {
@@ -102,7 +104,7 @@ export function PaidReportsPage() {
   const [sort, setSort] = useState<PaidSort>("waiting");
   const [page, setPage] = useState(1);
   const [sel, setSel] = useState<Set<string>>(new Set());
-  const [busy, setBusy] = useState<Record<string, string>>({});
+  const [localBusy, setBusy] = useState<Record<string, string>>({});
   const [feedback, setFeedback] = useState<Record<string, string>>({});
   const [failed, setFailed] = useState<Record<string, string>>({});
   const [panel, setPanel] = useState<string | null>(null);
@@ -123,7 +125,7 @@ export function PaidReportsPage() {
     placeholderData: keepPreviousData,
   });
   const d = query.data;
-  const rows = d?.rows ?? [];
+  const rows = useMemo(() => d?.rows ?? [], [d?.rows]);
   const prices: Prices = d?.prices ?? {};
   const refreshAll = () => {
     void qc.invalidateQueries({ queryKey: ["paid-reports"] });
@@ -135,6 +137,25 @@ export function PaidReportsPage() {
   const known = new Map<string, PaidCompany>();
   for (const r of rows) known.set(r.startupId, r);
   const [pinned, setPinned] = useState<Record<string, PaidCompany>>({});
+  const jobs = useDbdJobs([...rows, ...Object.values(pinned)].map((c) => c.reg));
+  const busy = { ...localBusy };
+  for (const c of [...rows, ...Object.values(pinned)])
+    if (c.reg && activeDbdJob(jobs.latest.get(c.reg)))
+      busy[c.startupId] = dbdJobText(jobs.latest.get(c.reg) as import("@/lib/dbd-job").DbdJob);
+  useEffect(() => {
+    for (const c of [...rows, ...Object.values(pinned)]) {
+      const job = c.reg ? jobs.latest.get(c.reg) : undefined;
+      if (!job || activeDbdJob(job)) continue;
+      if (job.status === "complete" && !job.report_error)
+        setFeedback((f) =>
+          f[c.startupId] === dbdJobText(job) ? f : { ...f, [c.startupId]: dbdJobText(job) },
+        );
+      else
+        setFailed((f) =>
+          f[c.startupId] === dbdJobText(job) ? f : { ...f, [c.startupId]: dbdJobText(job) },
+        );
+    }
+  }, [jobs.latest, rows, pinned]);
   const find = (id: string | null) => (id ? (known.get(id) ?? pinned[id] ?? null) : null);
   const openPanel = (c: PaidCompany) => {
     setPinned((p) => ({ ...p, [c.startupId]: c }));
@@ -157,7 +178,7 @@ export function PaidReportsPage() {
   async function getData(
     c: PaidCompany,
     unfinished?: Unfinished[],
-  ): Promise<"linked" | "fetched" | "failed"> {
+  ): Promise<"linked" | "queued" | "failed"> {
     if (!c.reg) {
       setFailed((f) => ({ ...f, [c.startupId]: "Add the 13-digit registration number first" }));
       return "failed";
@@ -178,7 +199,9 @@ export function PaidReportsPage() {
         return "linked";
       }
       mark(c.startupId, "Not stored · fetching from DBD…");
-      const r = await extractFn({ data: { reg: c.reg, refresh: false, replaceManual: false } });
+      const r = await extractFn({
+        data: { reg: c.reg, refresh: false, replaceManual: false, sourceScreen: "paid_reports" },
+      });
       if (!r.ok) {
         if (/already stored/i.test(r.error)) {
           mark(c.startupId, "Found in store · linking…");
@@ -190,7 +213,8 @@ export function PaidReportsPage() {
         if (miss) unfinished?.push({ name: c.name, missing: miss });
         throw new Error(r.error);
       }
-      return "fetched";
+      void jobs.refreshJobs();
+      return "queued";
     } catch (e) {
       setFailed((f) => ({ ...f, [c.startupId]: (e as Error).message }));
       return "failed";
@@ -208,8 +232,8 @@ export function PaidReportsPage() {
       const text = `${c.name}: DBD data linked. Reused from the store, not fetched again.`;
       setFeedback((f) => ({ ...f, [c.startupId]: text }));
       toast.success(text);
-    } else if (r === "fetched") {
-      const text = `${c.name}: DBD data extracted. The reports are ready to authorise.`;
+    } else if (r === "queued") {
+      const text = `${c.name}: Company register extraction queued. You can close this and come back.`;
       setFeedback((f) => ({ ...f, [c.startupId]: text }));
       toast.success(text);
     } else if (unfinished.length)
@@ -225,12 +249,12 @@ export function PaidReportsPage() {
     for (const c of list) {
       const r = await getData(c, unfinished);
       if (r === "linked") linked++;
-      if (r === "fetched") fetched++;
+      if (r === "queued") fetched++;
     }
     setSel(new Set());
     refreshAll();
     toast.success(
-      `Checked the store first: ${linked} already stored (linked, no fetch), ${fetched} fetched from DBD.`,
+      `Checked the store first: ${linked} already stored (linked, no fetch), ${fetched} queued for extraction.`,
     );
     if (unfinished.length)
       toast.error(
@@ -250,7 +274,14 @@ export function PaidReportsPage() {
         setFeedback((f) => ({ ...f, [x.startupId]: "" }));
       }
       try {
-        const r = await extractFn({ data: { reg, refresh: true, replaceManual: false } });
+        const r = await extractFn({
+          data: {
+            reg,
+            refresh: true,
+            replaceManual: false,
+            sourceScreen: list.length > 1 ? "paid_reports_bulk" : "paid_reports",
+          },
+        });
         if (!r.ok) {
           const miss = (r as { missing?: string[] | null }).missing;
           if (miss) {
@@ -261,15 +292,12 @@ export function PaidReportsPage() {
           }
           throw new Error(r.error);
         }
-        if (link) {
-          const l = await linkFn({ data: { startupId: c.startupId } });
-          if (!l.ok) throw new Error(l.error);
-        }
+        void jobs.refreshJobs();
         ok++;
         affected.forEach((x) =>
           setFeedback((f) => ({
             ...f,
-            [x.startupId]: `${x.name}: DBD data refreshed. Reports rebuilt from the new data.`,
+            [x.startupId]: "Company register extraction queued. You can close this and come back.",
           })),
         );
       } catch (e) {
@@ -300,8 +328,8 @@ export function PaidReportsPage() {
     }
     toast.success(
       regs.size === 1
-        ? `${list[0].name}: DBD data refreshed. Reports rebuilt from the new data.`
-        : `DBD data refreshed for ${ok} companies. Their reports were rebuilt.`,
+        ? `${list[0]?.name ?? "Company"}: company register refresh queued.`
+        : `Company register refresh queued for ${ok} companies.`,
     );
   }
   async function doAuthorise(list: PaidCompany[]) {
@@ -1104,7 +1132,7 @@ function SidePanel({
               </div>
             ) : (
               <div>
-                <DbdStorePanel reg={c.reg} onChanged={onChanged} />
+                <DbdStorePanel sourceScreen="paid_reports" reg={c.reg} onChanged={onChanged} />
               </div>
             )}
           </fieldset>

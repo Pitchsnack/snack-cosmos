@@ -91,7 +91,7 @@ function toYear(raw: string): number | null {
   return y >= 1900 && y <= 2999 ? y : null;
 }
 
-type Scraped = { html: string | null; problem: string | null };
+type Scraped = { html: string | null; problem: string | null; statusCode?: number };
 
 /** One rendered copy of a register page. Every caller states its own waits: there is no default. */
 async function scrapePage(url: string, plan: ScrapePlan): Promise<Scraped> {
@@ -100,6 +100,7 @@ async function scrapePage(url: string, plan: ScrapePlan): Promise<Scraped> {
   const res = await fetch(FIRECRAWL, {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
+    signal: AbortSignal.timeout(plan.timeout + 3000),
     body: JSON.stringify({
       url,
       formats: ["rawHtml"],
@@ -112,14 +113,19 @@ async function scrapePage(url: string, plan: ScrapePlan): Promise<Scraped> {
       actions: plan.actions,
     }),
   });
-  if (!res.ok) return { html: null, problem: `scraping service answered ${res.status}` };
+  if (!res.ok)
+    return {
+      html: null,
+      statusCode: res.status,
+      problem: `scraping service answered ${res.status}`,
+    };
   const body = (await res.json().catch(() => null)) as {
     success?: boolean;
     data?: { rawHtml?: string };
     rawHtml?: string;
   } | null;
   const html = body?.data?.rawHtml ?? body?.rawHtml ?? null;
-  return { html, problem: html ? null : "empty copy" };
+  return { html, statusCode: res.status, problem: html ? null : "empty copy" };
 }
 
 async function scrape(url: string, plan: ScrapePlan): Promise<string | null> {
@@ -371,10 +377,13 @@ async function fullExtraction(
   profileUrl: string,
   matchedBy: DbdLookupKey,
   name: string,
+  copies?: Partial<Record<WatchKind, Scraped>>,
 ): Promise<DbdOutcome> {
-  const info = await scrapePage(profileUrl, FULL_EXTRACTION.info).catch(
-    (e): Scraped => ({ html: null, problem: e instanceof Error ? e.message : "network error" }),
-  );
+  const info = copies
+    ? (copies.info ?? { html: null, problem: "Missing company copy" })
+    : await scrapePage(profileUrl, FULL_EXTRACTION.info).catch(
+        (e): Scraped => ({ html: null, problem: e instanceof Error ? e.message : "network error" }),
+      );
   if (!info.html) return { status: "unavailable", detail: "DBD_UNREACHABLE" };
   if (isDbdCompanyNotFound(info.html)) return { status: "not_found" };
   const company = parseCompany(info.html);
@@ -405,9 +414,15 @@ async function fullExtraction(
     problem: e instanceof Error ? e.message : "network error",
   });
   const [pos, inc, rat] = await Promise.all([
-    scrapePage(profileUrl, FULL_EXTRACTION.position).catch(fail),
-    scrapePage(profileUrl, FULL_EXTRACTION.income).catch(fail),
-    scrapePage(profileUrl, FULL_EXTRACTION.ratios).catch(fail),
+    copies
+      ? Promise.resolve(copies.position ?? { html: null, problem: null })
+      : scrapePage(profileUrl, FULL_EXTRACTION.position).catch(fail),
+    copies
+      ? Promise.resolve(copies.income ?? { html: null, problem: null })
+      : scrapePage(profileUrl, FULL_EXTRACTION.income).catch(fail),
+    copies
+      ? Promise.resolve(copies.ratios ?? { html: null, problem: null })
+      : scrapePage(profileUrl, FULL_EXTRACTION.ratios).catch(fail),
   ]);
 
   const byYear = new Map<number, DbdStatement>();
@@ -454,4 +469,84 @@ export async function lookupDbdFinancialsViaFirecrawl(input: {
   if (outcome.status !== "unavailable") cache.set(key, { at: Date.now(), outcome });
   else cache.delete(key);
   return outcome;
+}
+
+/** Queue-only one-page call. The caller must have a database claim before entering. */
+export async function readDbdQueuePage(reg: string, page: WatchKind) {
+  return scrapePage(dbdProfileUrl(reg), FULL_EXTRACTION[page]).catch(
+    (): Scraped => ({ html: null, problem: "The scraping service did not answer" }),
+  );
+}
+/** Validate the claimed page without making another network request. */
+export async function inspectDbdQueuePage(reg: string, page: WatchKind, copy: Scraped) {
+  if (!copy.html)
+    return {
+      valid: false,
+      missing: [page],
+      error: copy.problem ?? "Empty page",
+      terminal: "failed",
+    };
+  if (page === "info") {
+    const outcome = await fullExtraction(dbdProfileUrl(reg), "registered_number", "", {
+      info: copy,
+    });
+    if (outcome.status === "not_found")
+      return {
+        valid: false,
+        missing: [],
+        error: "The company register has no company under this number",
+        terminal: "not_found",
+      };
+    if (outcome.status === "no_financials")
+      return { valid: true, missing: [], error: null, terminal: "no_financials", outcome };
+    if (outcome.status === "incomplete") {
+      const missing = outcome.missing.filter((p) =>
+        ["capital", "directors", "address"].includes(p),
+      );
+      const matched = outcome.company?.registeredNumber === reg;
+      return {
+        valid: matched && !missing.length,
+        missing,
+        error: missing.length
+          ? `The company register did not finish loading: ${missing.join(", ")}`
+          : matched
+            ? null
+            : "The company number did not match",
+        terminal: missing.length || !matched ? "incomplete" : null,
+      };
+    }
+    return {
+      valid: false,
+      missing: ["company"],
+      error: "The company page did not finish loading",
+      terminal: "incomplete",
+    };
+  }
+  const years = new Map<number, DbdStatement>();
+  const table =
+    page === "ratios"
+      ? tables(copy.html).find((t) => (t[0]?.[1] ?? "").includes("อัตราส่วน"))
+      : amountTable(copy.html, page === "income" ? INCOME_LABELS : POSITION_LABELS);
+  const valid =
+    !!table &&
+    (page === "ratios"
+      ? parseRatioTable(table, years)
+      : parseAmountTable(table, page === "income" ? INCOME_LABELS : POSITION_LABELS, years, page)) >
+      0;
+  return {
+    valid,
+    missing: valid ? [] : [page],
+    error: valid ? null : `The company register did not finish loading: ${page}`,
+    terminal: valid ? null : "incomplete",
+  };
+}
+/** All four validated copies are assembled only at the final page; never fetches. */
+export async function assembleDbdQueuePages(
+  reg: string,
+  pages: Partial<Record<WatchKind, string>>,
+) {
+  const copies = Object.fromEntries(
+    Object.entries(pages).map(([key, html]) => [key, { html, problem: null }]),
+  );
+  return fullExtraction(dbdProfileUrl(reg), "registered_number", "", copies);
 }

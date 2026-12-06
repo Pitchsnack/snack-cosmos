@@ -417,3 +417,9 @@
 - [x] Keep running controls blocked and feedback visible in their host panel.
 - [x] Run mocked stacked-dialog tests and automatic checks; 14 UI and 11 handler tests pass, automatic TypeScript/build pass, changed files have zero lint errors; the known 32-pass/9-fail architecture baseline remains.
 - [x] Report other Admin stacking candidates without claiming equal z-index alone proves a hidden box; leave them unchanged.
+
+# Background full register extraction (Dec 6)
+- [x] Add private jobs/call logs, Admin-only enqueue, single-company/page claims, delayed retries and atomic final save.
+- [x] Authenticate the worker with the managed server secret; activate the scheduler only while the queue has work.
+- [x] Adapt full-fetch Admin entry points and existing progress/results; leave sign-up and + Add unchanged.
+- [x] Final automatic TypeScript/build and 80 focused tests pass; new files lint clean and changed-file lint counts decrease without new warnings. Architecture retains its existing 32-pass/9-fail baseline. No live fetch, sign-in or browser checks.

@@ -2416,6 +2416,60 @@ export type Database = {
         }
         Relationships: []
       }
+      dbd_call_logs: {
+        Row: {
+          attempt: number | null
+          claim_id: string | null
+          created_at: string
+          duration_ms: number | null
+          error_text: string | null
+          id: string
+          is_retry: boolean
+          job_id: string | null
+          page: string | null
+          registration_number: string | null
+          started_at: string
+          status_code: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          attempt?: number | null
+          claim_id?: string | null
+          created_at?: string
+          duration_ms?: number | null
+          error_text?: string | null
+          id?: string
+          is_retry?: boolean
+          job_id?: string | null
+          page?: string | null
+          registration_number?: string | null
+          started_at?: string
+          status_code?: number | null
+        }
+        Update: {
+          attempt?: number | null
+          claim_id?: string | null
+          created_at?: string
+          duration_ms?: number | null
+          error_text?: string | null
+          id?: string
+          is_retry?: boolean
+          job_id?: string | null
+          page?: string | null
+          registration_number?: string | null
+          started_at?: string
+          status_code?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dbd_call_logs_job_id_fkey"
+            columns: ["job_id"]
+            isOneToOne: false
+            referencedRelation: "dbd_extraction_jobs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       dbd_company_records: {
         Row: {
           created_at: string
@@ -2456,48 +2510,148 @@ export type Database = {
         }
         Relationships: []
       }
+      dbd_extraction_jobs: {
+        Row: {
+          action: string
+          actor_name: string
+          attempt: number
+          claim_id: string | null
+          claimed_at: string | null
+          created_at: string
+          current_step: string
+          duration_ms: number | null
+          error_message: string | null
+          expected_retrieved_at: string | null
+          finished_at: string | null
+          id: string
+          missing_parts: string[] | null
+          next_attempt_at: string
+          registration_number: string
+          registration_target: Json | null
+          replace_manual: boolean
+          report_error: string | null
+          result: string | null
+          source_screen: string
+          started_at: string | null
+          started_by: string
+          state_data: Json | null
+          status: string
+          total_calls: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          actor_name?: string
+          attempt?: number
+          claim_id?: string | null
+          claimed_at?: string | null
+          created_at?: string
+          current_step?: string
+          duration_ms?: number | null
+          error_message?: string | null
+          expected_retrieved_at?: string | null
+          finished_at?: string | null
+          id?: string
+          missing_parts?: string[] | null
+          next_attempt_at?: string
+          registration_number: string
+          registration_target?: Json | null
+          replace_manual?: boolean
+          report_error?: string | null
+          result?: string | null
+          source_screen: string
+          started_at?: string | null
+          started_by: string
+          state_data?: Json | null
+          status?: string
+          total_calls?: number
+          updated_at?: string
+        }
+        Update: {
+          action?: string
+          actor_name?: string
+          attempt?: number
+          claim_id?: string | null
+          claimed_at?: string | null
+          created_at?: string
+          current_step?: string
+          duration_ms?: number | null
+          error_message?: string | null
+          expected_retrieved_at?: string | null
+          finished_at?: string | null
+          id?: string
+          missing_parts?: string[] | null
+          next_attempt_at?: string
+          registration_number?: string
+          registration_target?: Json | null
+          replace_manual?: boolean
+          report_error?: string | null
+          result?: string | null
+          source_screen?: string
+          started_at?: string | null
+          started_by?: string
+          state_data?: Json | null
+          status?: string
+          total_calls?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
       dbd_fetch_logs: {
         Row: {
           action: string
           actor_id: string | null
+          call_count: number | null
           created_at: string
+          duration_ms: number | null
           error: string | null
           id: string
+          missing_parts: string[] | null
           new_retrieved_at: string | null
           note: string | null
           old_retrieved_at: string | null
           registration_number: string
           result: string
           source: string | null
+          source_screen: string | null
           startup_id: string | null
         }
         ComputedFields: never
         Insert: {
           action: string
           actor_id?: string | null
+          call_count?: number | null
           created_at?: string
+          duration_ms?: number | null
           error?: string | null
           id?: string
+          missing_parts?: string[] | null
           new_retrieved_at?: string | null
           note?: string | null
           old_retrieved_at?: string | null
           registration_number: string
           result: string
           source?: string | null
+          source_screen?: string | null
           startup_id?: string | null
         }
         Update: {
           action?: string
           actor_id?: string | null
+          call_count?: number | null
           created_at?: string
+          duration_ms?: number | null
           error?: string | null
           id?: string
+          missing_parts?: string[] | null
           new_retrieved_at?: string | null
           note?: string | null
           old_retrieved_at?: string | null
           registration_number?: string
           result?: string
           source?: string | null
+          source_screen?: string | null
           startup_id?: string | null
         }
         Relationships: []
@@ -8803,6 +8957,39 @@ export type Database = {
         }
         Returns: undefined
       }
+      dbd_claim_page: { Args: Record<PropertyKey, never>; Returns: Json }
+      dbd_enqueue: {
+        Args: {
+          _action: string
+          _actor: string
+          _reg: string
+          _replace?: boolean
+          _screen: string
+          _target?: Json
+        }
+        Returns: Json
+      }
+      dbd_fail_job: {
+        Args: { _claim: string; _error: string; _job: string }
+        Returns: boolean
+      }
+      dbd_finish_page: {
+        Args: {
+          _claim: string
+          _data?: Json
+          _duration: number
+          _error: string
+          _html: string
+          _http: number
+          _job: string
+          _missing: string[]
+          _raw?: Json
+          _success: boolean
+          _terminal: string
+        }
+        Returns: Json
+      }
+      dbd_job_monitor: { Args: Record<PropertyKey, never>; Returns: undefined }
       dbd_link_startup: {
         Args: { _actor: string; _sid: string }
         Returns: Json
@@ -8813,6 +9000,7 @@ export type Database = {
         Returns: undefined
       }
       dbd_norm_reg: { Args: { _s: string }; Returns: string }
+      dbd_queue_wake: { Args: Record<PropertyKey, never>; Returns: undefined }
       dbd_snapshot_startup: { Args: { _sid: string }; Returns: Json }
       dbd_store_delete: {
         Args: { _actor: string; _reg: string }

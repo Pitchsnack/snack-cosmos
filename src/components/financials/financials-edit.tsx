@@ -57,7 +57,10 @@ function toDraft(data: StartupFinancials): FinancialYearDraft[] {
       ratios: {},
     });
   }
-  const fill = (items: { fiscal_year: number; item_code: string; amount: number | null }[], g: Group) => {
+  const fill = (
+    items: { fiscal_year: number; item_code: string; amount: number | null }[],
+    g: Group,
+  ) => {
     for (const it of items) {
       const y = byYear.get(it.fiscal_year);
       if (y) (y[g] as Record<string, number | null>)[it.item_code] = it.amount;
@@ -135,9 +138,10 @@ export function FinancialsEdit({
     });
   };
 
-
   const addYear = () => {
-    const next = years.length ? Math.max(...years.map((y) => y.fiscalYear)) + 1 : new Date().getFullYear();
+    const next = years.length
+      ? Math.max(...years.map((y) => y.fiscalYear)) + 1
+      : new Date().getFullYear();
     if (years.some((y) => y.fiscalYear === next)) return;
     setYears((prev) =>
       [
@@ -163,6 +167,10 @@ export function FinancialsEdit({
   const enrichMutation = useMutation({
     mutationFn: () => enrich({ data: { startupId } }),
     onSuccess: (result) => {
+      if (result.status === "queued") {
+        toast.info(result.message);
+        return;
+      }
       // The Company Profile block is applied whenever the company was matched,
       // even when no financial statements were published.
       if (result.profile) {
@@ -370,8 +378,6 @@ export function FinancialsEdit({
         </div>
       </div>
 
-
-
       {years.length === 0 ? (
         <div className="rounded-xl border border-dashed border-border p-10 text-center text-sm text-muted-foreground">
           No fiscal years yet. Add a fiscal year or run Auto Enrich.
@@ -469,7 +475,8 @@ function EditTable({
                     const enriched = enrichedKeys.has(cellKey);
                     // Show the user's in-progress text ("-", "1.") verbatim.
                     const text =
-                      drafts[cellKey] ?? (value === null || value === undefined ? "" : String(value));
+                      drafts[cellKey] ??
+                      (value === null || value === undefined ? "" : String(value));
                     return (
                       <td key={y.fiscalYear} className="px-2 py-1">
                         <div className="flex items-center justify-end gap-1">
@@ -482,7 +489,9 @@ function EditTable({
                             inputMode="decimal"
                             value={text}
                             placeholder=""
-                            onChange={(e) => onChange(y.fiscalYear, group, row.code, e.target.value)}
+                            onChange={(e) =>
+                              onChange(y.fiscalYear, group, row.code, e.target.value)
+                            }
                             className={`h-8 w-32 text-right ${enriched ? "border-primary/60 bg-primary/5" : ""}`}
                           />
                         </div>
