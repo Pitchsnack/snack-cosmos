@@ -411,3 +411,9 @@
 - [x] Full extraction waits for capital, directors, address and each statement table; incomplete copies save nothing and tell Admin, with Try again.
 - [x] Full extraction never uses the 30-minute memory; sign-up check unchanged.
 - [x] Tests, TypeScript and code checks; read-only report of incomplete runs since 1 Dec.
+
+# Company-register confirmations on top (Dec 6)
+- [x] Scope confirmation elevation/focus to register controls, including Paid reports.
+- [x] Keep running controls blocked and feedback visible in their host panel.
+- [x] Run mocked stacked-dialog tests and automatic checks; 14 UI and 11 handler tests pass, automatic TypeScript/build pass, changed files have zero lint errors; the known 32-pass/9-fail architecture baseline remains.
+- [x] Report other Admin stacking candidates without claiming equal z-index alone proves a hidden box; leave them unchanged.

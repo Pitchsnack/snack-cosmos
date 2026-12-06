@@ -76,3 +76,4 @@
 - Credit risk is computed by pure credit-risk.ts from stored register lines and saved as company_report_records 'credit' content via credit-risk.server.ts (register runs + Admin Generate); the component only displays stored content, so every viewer sees the same figures.
 
 - Verification SQL regressions run local PGlite against the real migrations; report producer/order handler tests use the shared report handlers config so SSR RPC transforms cannot bypass the tested handlers.
+- Register controls opt into RegisterConfirm elevation and explicit focus return; shared dialog defaults stay unchanged so unrelated Admin confirmations are report-only.
