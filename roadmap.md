@@ -405,3 +405,9 @@
 - [x] Run automatic rule/regression checks, inspect checker results and report exact changed lines and stored field limitations; no sign-in or browser checks.
 
 - Verification result: 92 focused tests passed; automatic builds passed; UI/new-test lint clean. Legacy lint and the same nine architecture failures were reported, not concealed. No live register run or record backfill.
+
+# Full extraction waits for every part (Dec 5)
+- [x] Separate sign-up and full-extraction scrape settings; no default wait.
+- [x] Full extraction waits for capital, directors, address and each statement table; incomplete copies save nothing and tell Admin, with Try again.
+- [x] Full extraction never uses the 30-minute memory; sign-up check unchanged.
+- [x] Tests, TypeScript and code checks; read-only report of incomplete runs since 1 Dec.
