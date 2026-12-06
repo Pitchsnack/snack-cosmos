@@ -18,10 +18,12 @@ describe("Register report producer", () => {
     });
     expect(sb.from).toHaveBeenCalledWith("financial_statements");
   });
-  it("linking existing data does not opt an old company into automatic verification", async () => {
+  it("making reports from existing data always makes verification", async () => {
     const sb = emptyFinancials();
-    await produceSellerReports({}, sb, ["company"], "admin", false);
-    expect(sb.rpc).not.toHaveBeenCalled();
+    await produceSellerReports({}, sb, ["company"], "admin");
+    expect(sb.rpc).toHaveBeenCalledExactlyOnceWith("make_register_verification", {
+      _company: "company",
+    });
   });
   it("does not silently report success when verification fails", async () => {
     const sb = emptyFinancials({ message: "Failed" });

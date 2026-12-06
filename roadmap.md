@@ -1,3 +1,8 @@
+# Company verification on every register save (Dec 6)
+- [x] Every stored-data report run and register save makes canonical verification, including background jobs (migration 0168).
+- [x] Paid reports includes completed canonical checks without changing report presentation or access.
+- [x] PS-1052 verified from stored facts and its legacy verification stub marked generated; 61 focused tests pass, new tests lint clean, no added lint findings. Automatic build OK; architecture remains 32 pass/9 existing failures. No fetch, sign-in or browser checks.
+
 # All-deals Grid follow-up (Dec 1)
 - [x] Keep covers and Managed by consistent with Browse through every shared Pipeline cache reader.
 - [x] Fit EN/TH Grid/List labels without squeezing, and align every Grid section at fixed heights.

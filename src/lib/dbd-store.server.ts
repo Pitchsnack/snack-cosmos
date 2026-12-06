@@ -345,18 +345,15 @@ export async function produceSellerReports(
   sb: any,
   startupIds: string[],
   actorId: string,
-  verification = true,
 ) {
   const { hubContent } = await import("./reports-hub.server");
   const { valuationCanGenerate } = await import("./reports-hub");
   const now = new Date().toISOString();
   for (const sid of startupIds) {
-    if (verification) {
-      const { error: verificationError } = await sb.rpc("make_register_verification", {
-        _company: sid,
-      });
-      if (verificationError) throw new Error("Company verification could not be made");
-    }
+    const { error: verificationError } = await sb.rpc("make_register_verification", {
+      _company: sid,
+    });
+    if (verificationError) throw new Error("Company verification could not be made");
     const { data: fs } = await sb
       .from("financial_statements")
       .select("id")

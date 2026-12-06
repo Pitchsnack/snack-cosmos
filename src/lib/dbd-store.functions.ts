@@ -268,7 +268,7 @@ export const generateFromStore = createServerFn({ method: "POST" })
         "approvals",
       );
     }
-    await produceSellerReports(context, sb, [data.startupId], ctx.userId, !rec);
+    await produceSellerReports(context, sb, [data.startupId], ctx.userId);
     const { data: fs } = await sb
       .from("financial_statements")
       .select("id")

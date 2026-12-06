@@ -47,7 +47,7 @@
 
 - Sidebar sharing: email-bound retry-safe claims, no deletion or code seats/free plans; requests only to Help Desk.
 
-- Company verification: whitelisted DTOs and unchanged NDA/entitlement gates; produceSellerReports calls service-only make_register_verification, with atomic six checks and fingerprinted reruns; profile/founder triggers recheck only opted-in companies, preventing backfill or transient badge loss.
+- Company verification: dbd_store_save and produceSellerReports always call service-only make_register_verification; Paid reports reads canonical company_verifications readiness, not legacy report stubs. Atomic fingerprinted checks and opted-in profile/founder triggers preserve existing DTO, NDA and entitlement gates.
 
 - Invitation dialogs reuse extracted watchlist profile bodies; no route-module component imports and no private profile payload before a valid approved NDA.
 - NDA Invitations: one row per NDA (linked requests show only on the invitation row); Invite again (invite_count ≤ 2) via inviteAgain; approval boxes come from nda-approval.tsx and the buyer's box shows once via deal_pipelines.buyer_approval_seen_at.

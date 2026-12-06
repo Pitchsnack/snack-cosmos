@@ -1177,6 +1177,13 @@
       "when": 1796559101083,
       "tag": "0167_dbd_queue_save_guards",
       "breakpoints": true
+    },
+    {
+      "idx": 168,
+      "version": "7",
+      "when": 1796573032518,
+      "tag": "0168_verification_on_every_register_save",
+      "breakpoints": true
     }
   ]
 }
