@@ -1,4 +1,5 @@
 # Decisions
+- All deals/watchlist share GridDealCard, browser view/page-size preferences and client-side pagination of authorised cached DTOs; typed route search owns page history so paging never changes access or totals.
 - Pipeline keeps nav mounted, shares media-complete query options across page and review-alert readers, and defers details and reports; shared caches must never lose cover/managed DTO fields.
 - PipelineTrack owns List and compact Grid markers through pipelineTrackStates, so optional completion and connectors never diverge between views.
 - Businesses Wanted DTOs own privacy/access; scoped filters and `.bw-form` own layout, public input styles stay under `.bw` to avoid collisions. Cover pills/personas use tokens; browser-safe defaults own sector wording.

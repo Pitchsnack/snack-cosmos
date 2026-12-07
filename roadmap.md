@@ -1,3 +1,7 @@
+# Pipeline watchlist Grid and deal pages (Dec 7)
+- [x] Share All deals Grid/List with watchlist and paginate both views with 12/24/48, URL pages, remembered size and bilingual controls; slice the existing authorised all-at-once cache, preserving total tab counts.
+- [x] 23 paging/shared-card tests and 24 existing Pipeline regressions pass; automatic TypeScript/build and new/changed app-file lint pass. Existing card-test lint falls from 152 to 13 inherited findings; architecture retains 32 pass/9 existing failures. No data changes, sign-in, browser checks or screenshots.
+
 # Company verification on every register save (Dec 6)
 - [x] Every stored-data report run and register save makes canonical verification, including background jobs (migration 0168).
 - [x] Paid reports includes completed canonical checks without changing report presentation or access.
