@@ -1,3 +1,4 @@
+import "@/styles/browse-header.css";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -142,8 +143,8 @@ export const pillCls = (on: boolean, open?: boolean) => cn(
 
 /* ── The header ─────────────────────────────────────────────────────────────── */
 
-export function BrowseHeader({ role, eyebrow, title, subtitle, toggle, q, setQ, placeholder, lead, filters, hasFilters, onClear, count }: {
-  role: BrowseRole; eyebrow: ReactNode; title: string; subtitle?: ReactNode; toggle?: ReactNode;
+export function BrowseHeader({ role, eyebrow, title, subtitle, subtitleCount, toggle, q, setQ, placeholder, lead, filters, hasFilters, onClear, count }: {
+  role: BrowseRole; eyebrow: ReactNode; title: string; subtitle?: ReactNode; subtitleCount?: ReactNode; toggle?: ReactNode;
   q: string; setQ: (v: string) => void; placeholder: string; lead?: ReactNode; filters?: ReactNode;
   hasFilters: boolean; onClear: () => void; count: ReactNode;
 }) {
@@ -158,21 +159,24 @@ export function BrowseHeader({ role, eyebrow, title, subtitle, toggle, q, setQ, 
             <PlanPill />
           </div>
           {subtitle && <p className="mt-1 text-sm text-muted-foreground">{subtitle}</p>}
+          {subtitleCount && <div className="browse-subtitle-count">{subtitleCount}</div>}
         </div>
         {toggle}
       </div>
-      <div className="relative mt-5">
-        <Search className="pointer-events-none absolute left-[14px] top-1/2 h-[17px] w-[17px] -translate-y-1/2 text-muted-foreground" />
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={placeholder} aria-label={placeholder}
-          className="h-11 w-full rounded-[10px] border border-border bg-card pl-10 pr-3 text-[15px] outline-none placeholder:text-muted-foreground focus:border-[var(--r-acc)] focus:ring-[3px] focus:ring-[var(--r-ring)]" />
-      </div>
-      <div className="mt-2.5 flex flex-wrap items-center gap-2">
-        {lead}
-        {filters}
-        {hasFilters && (
-          <button type="button" onClick={onClear} className="px-1 text-[13px] font-semibold text-muted-foreground underline">{pick(th, "Clear filters", "ล้างตัวกรอง")}</button>
-        )}
-        <div className="w-full text-[13px] text-muted-foreground sm:ml-auto sm:w-auto">{count}</div>
+      <div className="browse-filter-bar">
+        <div className="browse-search relative">
+          <Search className="pointer-events-none absolute left-[14px] top-1/2 h-[17px] w-[17px] -translate-y-1/2 text-muted-foreground" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={placeholder} aria-label={placeholder}
+            className="h-11 w-full rounded-[10px] border border-border bg-card pl-10 pr-3 text-[15px] outline-none placeholder:text-muted-foreground focus:border-[var(--r-acc)] focus:ring-[3px] focus:ring-[var(--r-ring)]" />
+        </div>
+        <div className="browse-filter-group">
+          {lead}
+          {filters}
+          {hasFilters && (
+            <button type="button" onClick={onClear} className="px-1 text-[13px] font-semibold text-muted-foreground underline">{pick(th, "Clear filters", "ล้างตัวกรอง")}</button>
+          )}
+          {count ? <div className="browse-filter-count">{count}</div> : null}
+        </div>
       </div>
     </div>
   );

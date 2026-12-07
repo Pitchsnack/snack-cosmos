@@ -323,6 +323,7 @@ function FavouritesPage() {
           }
           title={t("My watchlist")}
           subtitle={t("Listings you starred or have an NDA with")}
+          subtitleCount={pageCount}
           toggle={<ViewToggle value={view} onChange={persist} />}
           q={q}
           setQ={setQ}
@@ -375,7 +376,6 @@ function FavouritesPage() {
         <NdaInfoStrip role="buyer" />
       </div>
 
-      {(view !== "split" || items.length === 0) && pageCount}
       {isLoading ? (
         <div className="standard-card-grid">
           {Array.from({ length: 3 }).map((_, i) => (
@@ -430,7 +430,6 @@ function FavouritesPage() {
           }
         >
           <div className="browse-page-column">
-            {pageCount}
             <div
               ref={paging.listRef}
               data-page-list

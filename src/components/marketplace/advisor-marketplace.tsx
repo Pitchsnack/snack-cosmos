@@ -1,4 +1,8 @@
-import { BrowseCount, BrowsePagination } from "@/components/shared/browse-pagination";
+import {
+  BrowseCount,
+  BrowseMatchCount,
+  BrowsePagination,
+} from "@/components/shared/browse-pagination";
 import { useBrowsePagination, usePageSelection } from "@/hooks/use-browse-pagination";
 import { StandardListingCard } from "@/components/marketplace/standard-listing-card";
 import { StandardInvestorCard } from "@/components/marketplace/standard-investor-card";
@@ -443,23 +447,19 @@ function AdvisorMarket({ mode }: { mode: "browse" | "favourites" }) {
     !!aum ||
     !!ticket ||
     !!revenue;
-  const subtitle = needle ? (
-    <>
-      <b className="font-semibold text-foreground">{filteredItems.length}</b> of {filtered.length}{" "}
-      match “{q.trim()}” ·{" "}
-      <button type="button" onClick={() => setQ("")} className="text-[#2563EB] hover:underline">
-        Clear search
-      </button>
-    </>
-  ) : fav ? (
-    "Sellers and buyers you starred"
-  ) : side === "sellers" ? (
-    `${sellersN} live listing${sellersN === 1 ? "" : "s"}`
-  ) : side === "buyers" ? (
-    `${buyersN} investor profile${buyersN === 1 ? "" : "s"}`
-  ) : (
-    `${sellersN} live listing${sellersN === 1 ? "" : "s"} and ${buyersN} investor profile${buyersN === 1 ? "" : "s"}`
+  const searchCount = (
+    <div ref={paging.countRef} className="browse-paging-count">
+      <BrowseMatchCount
+        {...paging}
+        total={filteredItems.length}
+        query={q.trim()}
+        th={th}
+        clearLabel={th ? "ล้างการค้นหา" : "Clear search"}
+        onClear={() => setQ("")}
+      />
+    </div>
   );
+  const headerCount = needle ? searchCount : pageCount;
 
   const tray = (
     <div
@@ -627,12 +627,13 @@ function AdvisorMarket({ mode }: { mode: "browse" | "favourites" }) {
                 : "Browse marketplace"
           }
           subtitle={
-            !needle && !fav && th
-              ? `ประกาศขาย ${sellersN} รายการ และโปรไฟล์นักลงทุน ${buyersN} ราย`
-              : fav && th
+            fav
+              ? th
                 ? "ผู้ขายและผู้ซื้อที่ท่านติดดาว"
-                : subtitle
+                : "Sellers and buyers you starred"
+              : undefined
           }
+          subtitleCount={headerCount}
           toggle={
             <ViewToggle
               value={view}
@@ -745,7 +746,6 @@ function AdvisorMarket({ mode }: { mode: "browse" | "favourites" }) {
         <NdaInfoStrip role="advisor" />
       </div>
 
-      {(view !== "split" || items.length === 0) && pageCount}
       {loading ? (
         <div className="standard-card-grid">
           {Array.from({ length: 6 }).map((_, i) => (
@@ -772,7 +772,6 @@ function AdvisorMarket({ mode }: { mode: "browse" | "favourites" }) {
           }
         >
           <div className="browse-page-column">
-            {pageCount}
             <div
               ref={listRef}
               data-page-list
@@ -793,7 +792,7 @@ function AdvisorMarket({ mode }: { mode: "browse" | "favourites" }) {
             {pager(true)}
           </div>
           {wide && (
-            <div className="flex min-h-0 min-w-0 flex-col overflow-hidden rounded-[14px] border border-border bg-card shadow-sm">
+            <div className="mt-[27px] flex min-h-0 min-w-0 flex-col overflow-hidden rounded-[14px] border border-border bg-card shadow-sm">
               {current ? (
                 panel(current)
               ) : (

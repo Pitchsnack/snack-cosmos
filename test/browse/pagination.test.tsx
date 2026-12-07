@@ -535,6 +535,8 @@ vi.mock("@/components/marketplace/browse-header", () => ({
     <div data-name="BrowseHeader" {...props}>
       {props["children"] as React.ReactNode}
       {props["toggle"] as React.ReactNode}
+      {props["subtitle"] as React.ReactNode}
+      {props["subtitleCount"] as React.ReactNode}
       {props["filters"] as React.ReactNode}
       {props["lead"] as React.ReactNode}
       {Array.isArray(props["cards"]) && props["cards"].some(React.isValidElement)
@@ -1399,7 +1401,11 @@ import {
 import { BrowseAdvisorsPage } from "../../src/components/advisor-browse/browse-advisors";
 import { BusinessesWantedPage } from "../../src/components/businesses-wanted/bw-page";
 import { Route } from "../../src/routes/_authenticated/marketplace.favourites";
-import { BrowseCount, BrowsePagination } from "../../src/components/shared/browse-pagination";
+import {
+  BrowseCount,
+  BrowseMatchCount,
+  BrowsePagination,
+} from "../../src/components/shared/browse-pagination";
 
 function BuyerWatchlist() {
   const Page = Route.options.component;
@@ -1800,4 +1806,70 @@ for (const view of ["grid", "list"]) {
     const panel = root().findByType(InvestorDetail);
     expect(panel.props.i.id).toBe("item-12");
   });
+}
+
+const subtitleNouns: Record<string, [string, string]> = {
+  "Browse listings": ["listings", "รายการ"],
+  "Browse marketplace": ["sellers and buyers", "ผู้ขายและผู้ซื้อ"],
+  "Browse investors": ["investor profiles", "โปรไฟล์นักลงทุน"],
+  "Browse advisors": ["advisor firms", "บริษัทที่ปรึกษา"],
+  "Seller watchlist": ["in your watchlist", "รายการที่ติดตาม"],
+  "Buyer watchlist": ["in your watchlist", "รายการที่ติดตาม"],
+  "Advisor watchlist": ["in your watchlist", "รายการที่ติดตาม"],
+};
+for (const target of targets.filter((x) => x.name !== "Businesses Wanted")) {
+  for (const view of ["grid", "split", "list"]) {
+    for (const language of ["en", "th"]) {
+      it(`${target.name} ${view} ${language}: the header owns the live range and full total`, async () => {
+        state.view = view;
+        state.language = language;
+        state.storage.set("sp2.advisors.view", view);
+        if (target.name === "Buyer watchlist" || target.name === "Browse listings")
+          state.persona = "buyer";
+        await render(target);
+        await act(async () => pager().props.onPage(2));
+        const count = root().findAllByType(BrowseCount)[0];
+        if (!count) throw new Error("Header count missing");
+        expect([count.props.from, count.props.to, count.props.total]).toEqual([13, 24, 61]);
+        expect(count.props.noun).toBe(subtitleNouns[target.name]?.[language === "th" ? 1 : 0]);
+        expect(count.props.th).toBe(language === "th");
+      });
+    }
+  }
+}
+
+for (const target of targets.filter((x) => x.name.includes("watchlist"))) {
+  it(`${target.name}: keeps its explanatory sentence above the header count`, async () => {
+    await render(target);
+    const header = control("BrowseHeader");
+    if (!header) throw new Error("Header missing");
+    expect(header.props.subtitle).toBeTruthy();
+    expect(header.props.subtitleCount).toBeTruthy();
+  });
+}
+
+for (const target of targets.filter(
+  (x) => x.name === "Browse advisors" || x.name === "Browse marketplace",
+)) {
+  for (const language of ["en", "th"]) {
+    it(`${target.name} ${language}: searching keeps the range and matched total in the subtitle`, async () => {
+      state.language = language;
+      await render(target);
+      const header = control("BrowseHeader");
+      await act(async () => {
+        if (header) header.props.setQ("matched");
+        else
+          root()
+            .findAllByType("input")[0]
+            ?.props.onChange({ target: { value: "matched" } });
+      });
+      const count = root().findByType(BrowseMatchCount);
+      expect([count.props.from, count.props.to, count.props.total]).toEqual([1, 12, 30]);
+      expect(count.props.query).toBe("matched");
+      expect(count.props.th).toBe(language === "th");
+      await act(async () => count.props.onClear());
+      expect(root().findAllByType(BrowseMatchCount)).toHaveLength(0);
+      expect(root().findAllByType(BrowseCount)[0]?.props.total).toBe(61);
+    });
+  }
 }

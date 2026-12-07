@@ -1,4 +1,8 @@
-import { BrowseCount, BrowsePagination } from "@/components/shared/browse-pagination";
+import {
+  BrowseCount,
+  BrowseMatchCount,
+  BrowsePagination,
+} from "@/components/shared/browse-pagination";
 import { useBrowsePagination, usePageSelection } from "@/hooks/use-browse-pagination";
 import { FirmBrowseList } from "@/components/marketplace/browse-list-rows";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -926,35 +930,53 @@ export function BrowseAdvisorsPage({
           </div>
           <ViewToggle value={view} onChange={persist} />
         </div>
-        <p className="mt-1 text-sm text-muted-foreground">
+        <div className="browse-subtitle-count">
           {needle || anyFilter || mine ? (
-            <>
-              {tf("{x} of {n} firms match", { x: shown.length, n: firms.length })}
-              {(needle || anyFilter) && (
-                <>
-                  {" "}
-                  ·{" "}
-                  <button
-                    type="button"
-                    onClick={clearAll}
-                    className="font-semibold text-[#2563EB] hover:underline"
-                  >
-                    {tr("Clear search and filters")}
-                  </button>
-                </>
+            <div ref={paging.countRef} className="browse-paging-count">
+              {needle ? (
+                <BrowseMatchCount
+                  {...paging}
+                  total={shown.length}
+                  query={q.trim()}
+                  th={th}
+                  clearLabel={tr("Clear search and filters")}
+                  onClear={clearAll}
+                />
+              ) : (
+                <BrowseCount
+                  {...paging}
+                  th={th}
+                  noun={
+                    th
+                      ? `บริษัทที่ตรงเงื่อนไข จากทั้งหมด ${firms.length} บริษัท`
+                      : `of ${firms.length} firms match`
+                  }
+                  {...(anyFilter
+                    ? {
+                        suffix: (
+                          <>
+                            {" "}
+                            ·{" "}
+                            <button
+                              type="button"
+                              onClick={clearAll}
+                              className="font-semibold text-[#2563EB] hover:underline"
+                            >
+                              {tr("Clear search and filters")}
+                            </button>
+                          </>
+                        ),
+                      }
+                    : {})}
+                />
               )}
-            </>
+            </div>
           ) : (
-            <>
-              <b className="text-foreground">{firms.length}</b>{" "}
-              {tr(
-                "advisers and professional firms. Compare their services, fees and reviews, then send an enquiry.",
-              )}
-            </>
+            pageCount
           )}
-        </p>
-        <div className="mt-5 flex gap-2.5">
-          <div className="relative min-w-0 flex-1">
+        </div>
+        <div className="browse-filter-bar">
+          <div className="browse-search relative">
             <Search className="pointer-events-none absolute left-[14px] top-1/2 h-[17px] w-[17px] -translate-y-1/2 text-muted-foreground" />
             <input
               value={q}
@@ -964,144 +986,146 @@ export function BrowseAdvisorsPage({
               className="h-11 w-full rounded-[10px] border border-border bg-card pl-10 pr-3 text-[15px] outline-none placeholder:text-muted-foreground focus:border-[var(--r-acc)] focus:ring-[3px] focus:ring-[var(--r-ring)]"
             />
           </div>
-          <Popover open={sortOpen} onOpenChange={setSortOpen}>
-            <PopoverTrigger asChild>
-              <button
-                type="button"
-                className="inline-flex h-11 shrink-0 items-center gap-2 rounded-[11px] border border-border bg-card px-3 text-[13.5px] hover:bg-muted"
+          <div className="browse-filter-group">
+            <Popover open={sortOpen} onOpenChange={setSortOpen}>
+              <PopoverTrigger asChild>
+                <button
+                  type="button"
+                  className="inline-flex h-11 shrink-0 items-center gap-2 rounded-[11px] border border-border bg-card px-3 text-[13.5px] hover:bg-muted"
+                >
+                  <ArrowDownWideNarrow className="h-4 w-4" />
+                  <span className="max-[640px]:hidden">
+                    {tr("Sort:")} {tr(SORTS.find((x) => x.v === sort)?.l ?? "Best rated")}
+                  </span>
+                  <ChevronDown className="h-3.5 w-3.5" />
+                </button>
+              </PopoverTrigger>
+              <PopoverContent align="end" className="w-[230px] rounded-[12px] p-1.5">
+                <div role="radiogroup">
+                  {SORTS.map((o) => (
+                    <button
+                      key={o.v}
+                      type="button"
+                      role="radio"
+                      aria-checked={sort === o.v}
+                      onClick={() => {
+                        setSort(o.v);
+                        setSortOpen(false);
+                      }}
+                      className="flex w-full items-center gap-2 rounded-[8px] px-2.5 py-2 text-left text-[13px] hover:bg-muted"
+                    >
+                      <Check
+                        className={cn("h-3.5 w-3.5", sort === o.v ? "opacity-100" : "opacity-0")}
+                      />
+                      {tr(o.l)}
+                    </button>
+                  ))}
+                </div>
+              </PopoverContent>
+            </Popover>
+            <>
+              <div
+                role="tablist"
+                className="inline-flex gap-1 rounded-full border border-border bg-card p-0.5"
               >
-                <ArrowDownWideNarrow className="h-4 w-4" />
-                <span className="max-[640px]:hidden">
-                  {tr("Sort:")} {tr(SORTS.find((x) => x.v === sort)?.l ?? "Best rated")}
-                </span>
-                <ChevronDown className="h-3.5 w-3.5" />
-              </button>
-            </PopoverTrigger>
-            <PopoverContent align="end" className="w-[230px] rounded-[12px] p-1.5">
-              <div role="radiogroup">
-                {SORTS.map((o) => (
+                {(
+                  [
+                    [false, "All firms", firms.length],
+                    [
+                      true,
+                      "Your advisors",
+                      Object.keys(states).filter((k) => firms.some((f) => f.id === k)).length,
+                    ],
+                  ] as const
+                ).map(([v, l, n]) => (
                   <button
-                    key={o.v}
+                    key={l}
+                    role="tab"
+                    aria-selected={mine === v}
                     type="button"
-                    role="radio"
-                    aria-checked={sort === o.v}
-                    onClick={() => {
-                      setSort(o.v);
-                      setSortOpen(false);
-                    }}
-                    className="flex w-full items-center gap-2 rounded-[8px] px-2.5 py-2 text-left text-[13px] hover:bg-muted"
+                    onClick={() => setMine(v)}
+                    title={v ? tr("Firms you've sent an enquiry to or engaged") : undefined}
+                    className={cn(
+                      "inline-flex h-8 items-center gap-2 rounded-full px-3 text-sm font-medium",
+                      mine === v
+                        ? "bg-[#E0F5F2] font-semibold text-[#0F766E] dark:bg-[#0F766E]/25 dark:text-[#5EEAD4]"
+                        : "text-muted-foreground hover:text-foreground",
+                    )}
                   >
-                    <Check
-                      className={cn("h-3.5 w-3.5", sort === o.v ? "opacity-100" : "opacity-0")}
-                    />
-                    {tr(o.l)}
+                    {tr(l)}
+                    <span
+                      className={cn(
+                        "rounded-full px-1.5 text-[11.5px] font-semibold",
+                        mine === v ? "bg-[#0F766E] text-white" : "bg-muted text-muted-foreground",
+                      )}
+                    >
+                      {n}
+                    </span>
                   </button>
                 ))}
               </div>
-            </PopoverContent>
-          </Popover>
-        </div>
-        <div className="mt-2.5 flex flex-wrap items-center gap-2">
-          <div
-            role="tablist"
-            className="inline-flex gap-1 rounded-full border border-border bg-card p-0.5"
-          >
-            {(
-              [
-                [false, "All firms", firms.length],
-                [
-                  true,
-                  "Your advisors",
-                  Object.keys(states).filter((k) => firms.some((f) => f.id === k)).length,
-                ],
-              ] as const
-            ).map(([v, l, n]) => (
+              <span className="h-6 w-px bg-[#DDE1E8] dark:bg-border" />
+              <MultiPill
+                label={tr("Service")}
+                value={fs.svc}
+                onChange={set("svc")}
+                options={ADVISOR_SERVICES.map((s) => ({ value: s.name, label: tr(s.name) }))}
+                countFor={count("svc", (f, v) => f.services.includes(v))}
+              />
+              <MultiPill
+                label={tr("Firm type")}
+                value={fs.type}
+                onChange={set("type")}
+                options={FIRM_TYPES.map((t) => ({ value: t, label: tr(t) }))}
+                countFor={count("type", (f, v) => f.firmType === v)}
+              />
+              <MultiPill
+                label={tr("Location")}
+                value={fs.loc}
+                onChange={set("loc")}
+                options={cities.map((c) => ({ value: c, label: c }))}
+                countFor={count("loc", (f, v) => f.city === v)}
+              />
+              <MultiPill
+                label={tr("Deal size")}
+                value={fs.deal}
+                onChange={set("deal")}
+                options={DEAL_BANDS.map((b) => ({
+                  value: b.key,
+                  label: dealBandLabels(b.key)?.full ?? b.key,
+                }))}
+                countFor={count("deal", (f, v) => f.dealBand === v)}
+              />
+              <MultiPill
+                label={tr("Language")}
+                value={fs.lang}
+                onChange={set("lang")}
+                options={LANGUAGES.map((l) => ({ value: l, label: tr(l) }))}
+                countFor={count("lang", (f, v) => f.languages.includes(v))}
+              />
               <button
-                key={l}
-                role="tab"
-                aria-selected={mine === v}
                 type="button"
-                onClick={() => setMine(v)}
-                title={v ? tr("Firms you've sent an enquiry to or engaged") : undefined}
-                className={cn(
-                  "inline-flex h-8 items-center gap-2 rounded-full px-3 text-sm font-medium",
-                  mine === v
-                    ? "bg-[#E0F5F2] font-semibold text-[#0F766E] dark:bg-[#0F766E]/25 dark:text-[#5EEAD4]"
-                    : "text-muted-foreground hover:text-foreground",
-                )}
+                aria-pressed={verified}
+                onClick={() => setVerified(!verified)}
+                className={cn(pillCls(verified), "h-[34px] gap-1.5")}
               >
-                {tr(l)}
-                <span
-                  className={cn(
-                    "rounded-full px-1.5 text-[11.5px] font-semibold",
-                    mine === v ? "bg-[#0F766E] text-white" : "bg-muted text-muted-foreground",
-                  )}
-                >
-                  {n}
-                </span>
+                <ShieldCheck className="h-3.5 w-3.5" />
+                {tr("Verified only")}
               </button>
-            ))}
+              {anyFilter && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFs({ svc: [], type: [], loc: [], deal: [], lang: [] });
+                    setVerified(false);
+                  }}
+                  className="px-1 text-[13px] font-semibold text-[#2563EB]"
+                >
+                  {tr("Clear filters")}
+                </button>
+              )}
+            </>
           </div>
-          <span className="h-6 w-px bg-[#DDE1E8] dark:bg-border" />
-          <MultiPill
-            label={tr("Service")}
-            value={fs.svc}
-            onChange={set("svc")}
-            options={ADVISOR_SERVICES.map((s) => ({ value: s.name, label: tr(s.name) }))}
-            countFor={count("svc", (f, v) => f.services.includes(v))}
-          />
-          <MultiPill
-            label={tr("Firm type")}
-            value={fs.type}
-            onChange={set("type")}
-            options={FIRM_TYPES.map((t) => ({ value: t, label: tr(t) }))}
-            countFor={count("type", (f, v) => f.firmType === v)}
-          />
-          <MultiPill
-            label={tr("Location")}
-            value={fs.loc}
-            onChange={set("loc")}
-            options={cities.map((c) => ({ value: c, label: c }))}
-            countFor={count("loc", (f, v) => f.city === v)}
-          />
-          <MultiPill
-            label={tr("Deal size")}
-            value={fs.deal}
-            onChange={set("deal")}
-            options={DEAL_BANDS.map((b) => ({
-              value: b.key,
-              label: dealBandLabels(b.key)?.full ?? b.key,
-            }))}
-            countFor={count("deal", (f, v) => f.dealBand === v)}
-          />
-          <MultiPill
-            label={tr("Language")}
-            value={fs.lang}
-            onChange={set("lang")}
-            options={LANGUAGES.map((l) => ({ value: l, label: tr(l) }))}
-            countFor={count("lang", (f, v) => f.languages.includes(v))}
-          />
-          <button
-            type="button"
-            aria-pressed={verified}
-            onClick={() => setVerified(!verified)}
-            className={cn(pillCls(verified), "h-[34px] gap-1.5")}
-          >
-            <ShieldCheck className="h-3.5 w-3.5" />
-            {tr("Verified only")}
-          </button>
-          {anyFilter && (
-            <button
-              type="button"
-              onClick={() => {
-                setFs({ svc: [], type: [], loc: [], deal: [], lang: [] });
-                setVerified(false);
-              }}
-              className="px-1 text-[13px] font-semibold text-[#2563EB]"
-            >
-              {tr("Clear filters")}
-            </button>
-          )}
         </div>
         {hints.ready && !hints.has(TIP) && (
           <div className="mt-3 flex items-start gap-2.5 rounded-[12px] border border-[#CFEAE5] bg-[#F2FAF8] py-2.5 pl-3.5 pr-3 text-[13.5px] text-[#134E4A] dark:border-[#1F5A52] dark:bg-[#10302C] dark:text-[#CCFBF1]">
@@ -1137,7 +1161,6 @@ export function BrowseAdvisorsPage({
       </div>
 
       <div className={cn("mt-5", splitFixed && "flex min-h-0 flex-1 flex-col")}>
-        {(view !== "split" || shown.length === 0) && <div className="mb-3">{pageCount}</div>}
         {isLoading ? (
           <div className="standard-card-grid">
             {Array.from({ length: 6 }).map((_, i) => (
@@ -1169,7 +1192,6 @@ export function BrowseAdvisorsPage({
             }
           >
             <div className="browse-page-column">
-              {pageCount}
               <div
                 ref={listRef}
                 data-page-list

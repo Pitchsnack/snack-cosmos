@@ -1,3 +1,8 @@
+# Browse subtitle counts and filter rows (Dec 7)
+- [x] Move the live range/total into Browse investors, Browse advisors, every role watchlist and advisor Browse marketplace headers; retain the bottom paging bars and Browse listings' right-aligned filter count.
+- [x] Group search beside filters with whole-group wrapping, remove duplicate standalone counts, and align Split panels with cards (including advisor role lines); leave Businesses Wanted unchanged.
+- [x] 235 focused Browse tests and 23 Pipeline tests pass; changed-file lint is at or below baseline and automatic builds pass. Architecture remains at its inherited 32 pass/9 fail baseline. No sign-in, browser checks, screenshots, database or record changes.
+
 # Browse paging (Dec 7)
 - [x] Shared count/paging on investors, advisors, all role watchlists and Businesses Wanted; retain cards/access and excluded pages.
 - [x] 115 new paging tests, 19 existing card/sort/Discovery regressions and 23 Pipeline paging tests pass. Automatic TypeScript/build and new-file lint pass; no increased findings on changed source. Architecture remains at its inherited 32 pass/9 fail baseline. No sign-in, browser checks, screenshots or data changes.

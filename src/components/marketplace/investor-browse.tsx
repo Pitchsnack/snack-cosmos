@@ -479,7 +479,7 @@ export function InvestorBrowse() {
   usePageSelection(paging.page, () => setSelected(null));
   const pageCount = (
     <div ref={paging.countRef} className="browse-paging-count">
-      <BrowseCount {...paging} th={th} noun={th ? "นักลงทุน" : "investors"} />
+      <BrowseCount {...paging} th={th} noun={th ? "โปรไฟล์นักลงทุน" : "investor profiles"} />
     </div>
   );
   const pager = (compact = false) => (
@@ -556,6 +556,7 @@ export function InvestorBrowse() {
             </>
           }
           title={th ? "ค้นหานักลงทุน" : "Browse investors"}
+          subtitleCount={pageCount}
           toggle={<ViewToggle value={view} onChange={persist} />}
           q={q}
           setQ={setQ}
@@ -615,7 +616,6 @@ export function InvestorBrowse() {
         <NdaInfoStrip role="seller" />
       </div>
 
-      {view !== "split" && pageCount}
       {isLoading ? (
         <div className="standard-card-grid">
           {Array.from({ length: 6 }).map((_, i) => (
@@ -643,7 +643,6 @@ export function InvestorBrowse() {
           )}
         >
           <div className="browse-page-column">
-            {pageCount}
             <div
               ref={listRef}
               data-page-list

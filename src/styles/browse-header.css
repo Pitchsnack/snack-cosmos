@@ -1,0 +1,40 @@
+/* Search and filters wrap as two groups, never as a search plus one orphaned filter. */
+.browse-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 20px;
+}
+.browse-search {
+  flex: 1 1 280px;
+  min-width: min(280px, 100%);
+}
+.browse-filter-group {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+}
+.browse-filter-count {
+  margin-left: auto;
+  color: var(--muted-foreground);
+  font-size: 13px;
+}
+.browse-subtitle-count {
+  margin-top: 4px;
+  font-size: 14px;
+  color: var(--muted-foreground);
+}
+@media (max-width: 639px) {
+  .browse-filter-bar,
+  .browse-filter-group {
+    width: 100%;
+  }
+  .browse-filter-count {
+    margin-left: 0;
+  }
+}

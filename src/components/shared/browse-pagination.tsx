@@ -1,4 +1,5 @@
 import "@/styles/browse-pagination.css";
+import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import {
   PIPELINE_PAGE_SIZES,
@@ -7,13 +8,47 @@ import {
 } from "@/lib/pipeline-pagination";
 
 type Count = { from: number; to: number; total: number };
-export function BrowseCount({ from, to, total, th, noun }: Count & { th: boolean; noun?: string }) {
+export function BrowseCount({
+  from,
+  to,
+  total,
+  th,
+  noun,
+  suffix,
+}: Count & { th: boolean; noun?: string; suffix?: ReactNode }) {
   return (
     <p className="pipeline-deal-count">
       {th ? "แสดง " : "Showing "}
       <b>{from}</b>–<b>{to}</b>
       {th ? " จาก " : " of "}
       <b>{total}</b> {noun ?? (th ? "ดีล" : "deals")}
+      {suffix}
+    </p>
+  );
+}
+
+export function BrowseMatchCount({
+  from,
+  to,
+  total,
+  query,
+  th,
+  clearLabel,
+  onClear,
+}: Count & { query: string; th: boolean; clearLabel: string; onClear: () => void }) {
+  return (
+    <p className="pipeline-deal-count">
+      {th ? "แสดง " : "Showing "}
+      <b>{from}</b>–<b>{to}</b>
+      {th ? " จาก " : " of "}
+      <b>{total}</b> {th ? "รายการที่ตรงกับ" : "that match"} “{query}” ·{" "}
+      <button
+        type="button"
+        onClick={onClear}
+        className="font-semibold text-[#2563EB] hover:underline"
+      >
+        {clearLabel}
+      </button>
     </p>
   );
 }
