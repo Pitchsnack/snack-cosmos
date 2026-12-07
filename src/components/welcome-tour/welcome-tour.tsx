@@ -49,18 +49,18 @@ const ROWS: Record<Role, [LucideIcon, string][]> = {
   advisor: [[Users, "Find sellers and buyers for your clients"], [Handshake, "Join your clients' deals and follow each step"], [Inbox, "Answer enquiries from sellers and buyers, and send proposals"]],
 };
 const SEC_TITLE: Record<Role, Record<string, string>> = {
-  seller: { discover: "Find investors and advisors", workspace: "Run your sale", tools: "Reports buyers trust", account: "Your settings" },
-  buyer: { discover: "Find businesses and advisors", workspace: "Run your deals", tools: "Reports buyers trust", account: "Your settings" },
-  advisor: { discover: "Find sellers and buyers", workspace: "Work on your clients' deals", tools: "Reports buyers trust", account: "Your settings" },
+  seller: { discover: "Find investors and advisors", workspace: "Run your sale", company: "Your company and your profile", tools: "Reports buyers trust" },
+  buyer: { discover: "Find businesses and advisors", workspace: "Run your deals", company: "Your company and your profile", tools: "Reports buyers trust" },
+  advisor: { discover: "Find sellers and buyers", workspace: "Work on your clients' deals", company: "Your company and your profile", tools: "Reports buyers trust" },
 };
-const SEC_EYEBROW: Record<string, string> = { discover: "Discover", workspace: "My Workspace", tools: "Tools", account: "Account" };
+const SEC_EYEBROW: Record<string, string> = { discover: "Discover", company: "My Company", workspace: "My Workspace", tools: "Tools" };
 const LINES: Record<Role, Record<string, string>> = {
   seller: {
     "Browse investors": "Investors looking for businesses like yours. Connect invites one to view your listing; your name stays hidden.",
     "Browse advisors": "Advisers, valuers, lawyers and accountants. Asking a firm for help is free on every plan.",
     Favourites: "Investors you starred, kept in one place.",
     Invitations: "Buyers you invited with Connect, and the NDA requests they send you to approve.",
-    "My Company": "Your business profile. Buyers see an anonymous version until you approve their NDA.",
+    "My Company page": "Your business profile. Buyers see an anonymous version until you approve their NDA.",
     Pipeline: "Buyers you invited, NDA requests to approve, and each deal's steps from NDA to payment.",
     Contacts: "Buyers whose NDA you approved, and your advisors, with their contact details.",
     Messages: "Talk with buyers after an NDA and with advisors you contacted, and ask the Help desk anything.",
@@ -75,7 +75,7 @@ const LINES: Record<Role, Record<string, string>> = {
     "Browse advisors": "Advisers, valuers, lawyers and accountants. Asking a firm for help is free on every plan.",
     Favourites: "Listings you starred or requested an NDA for, in one place.",
     Invitations: "Sellers who invited you to view their business. Open one to see it and decide.",
-    "My Company": "Your investor profile. Sellers see your type and ranges, not your name, until they approve your NDA.",
+    "My Company page": "Your investor profile. Sellers see your type and ranges, not your name, until they approve your NDA.",
     Pipeline: "Sellers who invited you, your NDA requests, and each deal's steps from NDA to payment.",
     Contacts: "Sellers who approved your NDA, and your advisors, with their contact details.",
     Messages: "Talk with sellers after an NDA and with advisors you contacted, and ask the Help desk anything.",
@@ -86,7 +86,7 @@ const LINES: Record<Role, Record<string, string>> = {
     "Browse marketplace": "Every live seller and buyer in one list, shown without their names.",
     "Browse prospects": "Every live seller and buyer in one list, shown without their names.",
     Favourites: "Sellers and buyers you starred, kept in one place.",
-    "My Company": "Your firm's profile in Browse advisors. Sellers and buyers see all of it, apart from your full address.",
+    "My Company page": "Your firm's profile in Browse advisors. Sellers and buyers see all of it, apart from your full address.",
     "My Pipeline": "Your clients' invitations, and the deals you joined, step by step.",
     Pipeline: "Your clients' invitations, and the deals you joined, step by step.",
     Messages: "Enquiries from sellers and buyers, chats on your clients' deals, and the Help desk.",
@@ -290,7 +290,7 @@ function Tour({ role, open, onClose }: { role: Role; open: Open; onClose: (how: 
   // Steps from the role's own menu; Start here only while the banner is on the page.
   const steps = useMemo<Step[]>(() => {
     const m = marketplaceMenu(role);
-    const secs: Step[] = (["discover", "workspace", "tools", "account"] as const)
+    const secs: Step[] = (["discover", "company", "workspace", "tools"] as const)
       .filter((k) => m[k].length > 0).map((k) => ({ kind: "section", key: k, items: m[k] }));
     return [{ kind: "account" }, ...secs, ...(findBanner() ? [{ kind: "start" } as Step] : [])];
   }, [role]);
