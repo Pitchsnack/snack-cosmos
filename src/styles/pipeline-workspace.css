@@ -1,18 +1,6 @@
 .pipeline-parent {width:100%;height:40px;display:flex;gap:12px;justify-content:flex-start;padding:0 12px;color:var(--sidebar-foreground);font-size:14px;background:transparent;border-radius:8px;}
-/* Shared All deals / Deal watchlist paging; cards and other Pipeline pages stay unchanged. */
-:root{--deal-page-muted:#4B5563;--deal-page-ink:#151A28;--deal-page-surface:#FFFFFF;--deal-page-line:#E6E8EC;--deal-page-button-line:#DCDFE5;--deal-page-active:#1E2A4A;--deal-page-on-active:#FFFFFF}
-.dark{--deal-page-muted:var(--muted-foreground);--deal-page-ink:var(--foreground);--deal-page-surface:var(--card);--deal-page-line:var(--border);--deal-page-button-line:var(--border);--deal-page-active:var(--primary);--deal-page-on-active:var(--primary-foreground)}
 .pipeline-count-top{margin-bottom:16px;scroll-margin-top:16px}
-.pipeline-deal-count{font-size:14px;line-height:1.5;color:var(--deal-page-muted);font-variant-numeric:tabular-nums}
-.pipeline-deal-count b{font-weight:600;color:var(--deal-page-ink)}
-.pipeline-deal-pagination{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:16px;margin-top:22px;padding:12px 16px;border:1px solid var(--deal-page-line);border-radius:14px;background:var(--deal-page-surface)}
-.pipeline-page-buttons{display:flex;justify-content:center;align-items:center;gap:6px;flex-wrap:wrap}
-.pipeline-page-buttons button{height:36px;min-width:36px;padding:0 10px;border:1px solid var(--deal-page-button-line);border-radius:9px;font-size:14px;font-weight:600;color:var(--deal-page-ink);background:var(--deal-page-surface)}
-.pipeline-page-buttons button[aria-current=page]{background:var(--deal-page-active);border-color:var(--deal-page-active);color:var(--deal-page-on-active)}
-.pipeline-page-buttons button:disabled{opacity:.4;cursor:not-allowed}
-.pipeline-per-page{grid-column:3;justify-self:end;display:flex;align-items:center;gap:10px;font-size:14px;color:var(--deal-page-muted);white-space:nowrap}
-.pipeline-per-page select{height:36px;border:1px solid var(--deal-page-button-line);border-radius:9px;padding:0 10px;background:var(--deal-page-surface);color:var(--deal-page-ink)}
-@container(max-width:900px){.pipeline-deal-pagination{grid-template-columns:1fr;justify-items:center}.pipeline-per-page{grid-column:1;justify-self:center}.pipeline-deal-pagination>.pipeline-deal-count{text-align:center}}
+@container(max-width:900px){.pipeline-deal-pagination:not(.browse-pagination-compact){grid-template-columns:1fr;justify-items:center}.pipeline-deal-pagination:not(.browse-pagination-compact) .pipeline-per-page{grid-column:1;justify-self:center}}
 .pipeline-parent[data-active] {background:var(--role-accent);color:var(--role-on)}
 .company-parent[data-current]{background:transparent;color:var(--sidebar-foreground);font-weight:600}.company-parent[data-current]>svg:first-child{color:var(--role-pill-fg)}.company-submenu .pipeline-sub-link{height:34px;padding-top:0;padding-bottom:0}.company-flyout .pipeline-fly-heading{text-transform:uppercase;letter-spacing:0}
 .pipeline-parent[data-current]:not(.company-parent){background:transparent;color:var(--sidebar-foreground);font-weight:600}.pipeline-parent[data-current]:not(.company-parent)>svg:first-child{color:var(--role-pill-fg)}

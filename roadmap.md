@@ -1,3 +1,7 @@
+# Browse paging (Dec 7)
+- [x] Shared count/paging on investors, advisors, all role watchlists and Businesses Wanted; retain cards/access and excluded pages.
+- [x] 115 new paging tests, 19 existing card/sort/Discovery regressions and 23 Pipeline paging tests pass. Automatic TypeScript/build and new-file lint pass; no increased findings on changed source. Architecture remains at its inherited 32 pass/9 fail baseline. No sign-in, browser checks, screenshots or data changes.
+
 # Pipeline watchlist Grid and deal pages (Dec 7)
 - [x] Share All deals Grid/List with watchlist and paginate both views with 12/24/48, URL pages, remembered size and bilingual controls; slice the existing authorised all-at-once cache, preserving total tab counts.
 - [x] 23 paging/shared-card tests and 24 existing Pipeline regressions pass; automatic TypeScript/build and new/changed app-file lint pass. Existing card-test lint falls from 152 to 13 inherited findings; architecture retains 32 pass/9 existing failures. No data changes, sign-in, browser checks or screenshots.

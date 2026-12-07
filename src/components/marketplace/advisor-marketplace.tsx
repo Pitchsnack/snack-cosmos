@@ -1,9 +1,16 @@
+import { BrowseCount, BrowsePagination } from "@/components/shared/browse-pagination";
+import { useBrowsePagination, usePageSelection } from "@/hooks/use-browse-pagination";
 import { StandardListingCard } from "@/components/marketplace/standard-listing-card";
 import { StandardInvestorCard } from "@/components/marketplace/standard-investor-card";
 import { FavViewCard } from "@/components/marketplace/fav-view-card";
 import { ManagedBadge } from "@/components/common/managed-badge";
 import { PRICE_BANDS, bandInText } from "@/lib/asking-price";
-import { BrowseHeader, FilterPill, NdaInfoStrip, PlanEndedBar } from "@/components/marketplace/browse-header";
+import {
+  BrowseHeader,
+  FilterPill,
+  NdaInfoStrip,
+  PlanEndedBar,
+} from "@/components/marketplace/browse-header";
 import { useTranslation } from "@/i18n/language";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
@@ -15,19 +22,41 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { ViewToggle } from "@/components/shared/view-toggle";
 import { usePersistentView } from "@/hooks/use-persistent-view";
 import { PublicListingCard, ListingPill } from "@/components/hidden-profile/public-listing-card";
 import { SectorArt } from "@/components/hidden-profile/bits";
 import { PublicInvestorCard, TypeIcon } from "@/components/marketplace/buyer-browse-card";
-import { AdvisorNdaButton, ListingDetail, SaveButton } from "@/components/marketplace/listing-panel";
+import {
+  AdvisorNdaButton,
+  ListingDetail,
+  SaveButton,
+} from "@/components/marketplace/listing-panel";
 import { FilterMenu, InvestorDetail, StarBtn } from "@/components/marketplace/investor-browse";
 import {
-  listAdvisorFavourites, listAdvisorMarketplace, toggleAdvisorFavourite,
-  type AdvisorFav, type AdvisorInvestor, type AdvisorTeaser,
+  listAdvisorFavourites,
+  listAdvisorMarketplace,
+  toggleAdvisorFavourite,
+  type AdvisorFav,
+  type AdvisorInvestor,
+  type AdvisorTeaser,
 } from "@/lib/advisor.functions";
-import { AUM_FILTER, REVENUE_FILTER, TICKET_FILTER, isCorporateBuyer, matchAum, matchRevenue, matchTicket } from "@/lib/investor-browse";
+import {
+  AUM_FILTER,
+  REVENUE_FILTER,
+  TICKET_FILTER,
+  isCorporateBuyer,
+  matchAum,
+  matchRevenue,
+  matchTicket,
+} from "@/lib/investor-browse";
 import { cn } from "@/lib/utils";
 
 /**
@@ -43,14 +72,22 @@ type Item =
 type Side = "all" | "sellers" | "buyers";
 
 const fmtDate = (d: string | null | undefined) =>
-  d ? new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }).replace("Sept", "Sep") : "";
+  d
+    ? new Date(d)
+        .toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })
+        .replace("Sept", "Sep")
+    : "";
 
 export function RolePill({ kind }: { kind: Kind }) {
   return (
-    <span className={cn(
-      "inline-flex h-5 shrink-0 items-center rounded-full px-[7px] text-[10px] font-bold uppercase tracking-[0.05em]",
-      kind === "listing" ? "bg-[#FEF3DE] text-[#8A4B06]" : "bg-[#EEF0FF] text-[#4338CA]",
-    )}>{kind === "listing" ? "Seller" : "Buyer"}</span>
+    <span
+      className={cn(
+        "inline-flex h-5 shrink-0 items-center rounded-full px-[7px] text-[10px] font-bold uppercase tracking-[0.05em]",
+        kind === "listing" ? "bg-[#FEF3DE] text-[#8A4B06]" : "bg-[#EEF0FF] text-[#4338CA]",
+      )}
+    >
+      {kind === "listing" ? "Seller" : "Buyer"}
+    </span>
   );
 }
 
@@ -72,13 +109,19 @@ function useAdvisorStars() {
   const list = useServerFn(listAdvisorFavourites);
   const toggleFn = useServerFn(toggleAdvisorFavourite);
   const qc = useQueryClient();
-  const { data = [], isLoading } = useQuery({ queryKey: ["advisor-favourites"], queryFn: () => list() });
+  const { data = [], isLoading } = useQuery({
+    queryKey: ["advisor-favourites"],
+    queryFn: () => list(),
+  });
   const keyOf = (kind: Kind, id: string) => `${kind}:${id}`;
   const starred = new Map(data.map((f) => [keyOf(f.kind, f.id), f.at]));
   const toggle = async (kind: Kind, id: string) => {
     const saved = !starred.has(keyOf(kind, id));
     qc.setQueryData<AdvisorFav[]>(["advisor-favourites"], (prev = []) =>
-      saved ? [{ kind, id, at: new Date().toISOString() }, ...prev] : prev.filter((f) => !(f.kind === kind && f.id === id)));
+      saved
+        ? [{ kind, id, at: new Date().toISOString() }, ...prev]
+        : prev.filter((f) => !(f.kind === kind && f.id === id)),
+    );
     try {
       await toggleFn({ data: { kind, id, saved } });
       toast.success(saved ? "Added to my watchlist." : "Removed from my watchlist.");
@@ -88,7 +131,12 @@ function useAdvisorStars() {
       qc.invalidateQueries({ queryKey: ["advisor-favourites"] });
     }
   };
-  return { starred, isStarred: (kind: Kind, id: string) => starred.has(keyOf(kind, id)), toggle, isLoading };
+  return {
+    starred,
+    isStarred: (kind: Kind, id: string) => starred.has(keyOf(kind, id)),
+    toggle,
+    isLoading,
+  };
 }
 
 function useWide() {
@@ -96,7 +144,8 @@ function useWide() {
   useEffect(() => {
     const m = window.matchMedia("(min-width: 1100px)");
     const f = () => setWide(m.matches);
-    f(); m.addEventListener("change", f);
+    f();
+    m.addEventListener("change", f);
     return () => m.removeEventListener("change", f);
   }, []);
   return wide;
@@ -104,14 +153,21 @@ function useWide() {
 
 const isAgnostic = (s: string[]) => s.length === 0 || s.some((x) => /agnostic/i.test(x));
 
-export function AdvisorBrowse() { return <AdvisorMarket mode="browse" />; }
-export function AdvisorFavourites() { return <AdvisorMarket mode="favourites" />; }
+export function AdvisorBrowse() {
+  return <AdvisorMarket mode="browse" />;
+}
+export function AdvisorFavourites() {
+  return <AdvisorMarket mode="favourites" />;
+}
 
 function AdvisorMarket({ mode }: { mode: "browse" | "favourites" }) {
   const fav = mode === "favourites";
   const { data, isLoading } = useAdvisorData();
   const stars = useAdvisorStars();
-  const { view, persist } = usePersistentView(fav ? "ps-advisor-fav-view" : "ps-advisor-browse-view", undefined);
+  const { view, persist } = usePersistentView(
+    fav ? "ps-advisor-fav-view" : "ps-advisor-browse-view",
+    undefined,
+  );
   const wide = useWide();
 
   const [side, setSide] = useState<Side>("all");
@@ -131,16 +187,37 @@ function AdvisorMarket({ mode }: { mode: "browse" | "favourites" }) {
 
   const pickSide = (s: Side) => {
     setSide(s);
-    setSector("all"); setDeal("all"); setPrice("all"); setType("all"); setCountry("all"); setAum(""); setTicket(""); setRevenue("");
+    setSector("all");
+    setDeal("all");
+    setPrice("all");
+    setType("all");
+    setCountry("all");
+    setAum("");
+    setTicket("");
+    setRevenue("");
   };
 
   // Every live listing and Live investor profile, newest first (or newest star first in Favourites).
   const universe = useMemo<Item[]>(() => {
-    const ls: Item[] = (data?.listings ?? []).map((t) => ({ kind: "listing", key: `listing:${t.id}`, id: t.id, date: t.listing.publishedAt, t }));
-    const is: Item[] = (data?.investors ?? []).map((i) => ({ kind: "investor", key: `investor:${i.id}`, id: i.id, date: i.liveSince, i }));
+    const ls: Item[] = (data?.listings ?? []).map((t) => ({
+      kind: "listing",
+      key: `listing:${t.id}`,
+      id: t.id,
+      date: t.listing.publishedAt,
+      t,
+    }));
+    const is: Item[] = (data?.investors ?? []).map((i) => ({
+      kind: "investor",
+      key: `investor:${i.id}`,
+      id: i.id,
+      date: i.liveSince,
+      i,
+    }));
     let all = [...ls, ...is];
     if (fav) {
-      all = all.filter((x) => stars.starred.has(x.key)).map((x) => ({ ...x, date: stars.starred.get(x.key) ?? null }));
+      all = all
+        .filter((x) => stars.starred.has(x.key))
+        .map((x) => ({ ...x, date: stars.starred.get(x.key) ?? null }));
     }
     return all.sort((a, b) => (b.date ?? "").localeCompare(a.date ?? ""));
   }, [data, fav, stars.starred]);
@@ -151,12 +228,35 @@ function AdvisorMarket({ mode }: { mode: "browse" | "favourites" }) {
   const needle = q.trim().toLowerCase();
   const matchesSearch = (x: Item) => {
     if (!needle) return true;
-    const vals = x.kind === "listing"
-      ? (({ listing: l }) => [l.codeName, l.refNo, l.headline, l.description, l.location, l.sector, ...l.productTags, ...l.marketTags])(x.t)
-      : (({ i }) => [i.name, i.codeName, i.refNo, i.description, i.type, i.country, i.city, ...i.sectors, ...i.stages])(x);
+    const vals =
+      x.kind === "listing"
+        ? (({ listing: l }) => [
+            l.codeName,
+            l.refNo,
+            l.headline,
+            l.description,
+            l.location,
+            l.sector,
+            ...l.productTags,
+            ...l.marketTags,
+          ])(x.t)
+        : (({ i }) => [
+            i.name,
+            i.codeName,
+            i.refNo,
+            i.description,
+            i.type,
+            i.country,
+            i.city,
+            ...i.sectors,
+            ...i.stages,
+          ])(x);
     return vals.filter(Boolean).some((v) => String(v).toLowerCase().includes(needle));
   };
-  const invPasses = (i: AdvisorInvestor, o: Partial<{ aum: string; ticket: string; revenue: string }> = {}) => {
+  const invPasses = (
+    i: AdvisorInvestor,
+    o: Partial<{ aum: string; ticket: string; revenue: string }> = {},
+  ) => {
     const f = { aum, ticket, revenue, ...o };
     if (type !== "all" && i.type !== type && !(i.actsFor ?? []).includes(type)) return false;
     if (country !== "all" && i.country !== country) return false;
@@ -167,88 +267,229 @@ function AdvisorMarket({ mode }: { mode: "browse" | "favourites" }) {
     if (x.kind === "listing") {
       if (sector !== "all" && x.t.listing.sector !== sector) return false;
       if (side === "sellers" && deal !== "all" && x.t.dealType !== deal) return false;
-      if (side === "sellers" && price !== "all" && (x.t as { priceBand?: { key: string } | null }).priceBand?.key !== price) return false;
+      if (
+        side === "sellers" &&
+        price !== "all" &&
+        (x.t as { priceBand?: { key: string } | null }).priceBand?.key !== price
+      )
+        return false;
       return true;
     }
-    if (side === "all") return sector === "all" || x.i.sectors.includes(sector) || isAgnostic(x.i.sectors);
+    if (side === "all")
+      return sector === "all" || x.i.sectors.includes(sector) || isAgnostic(x.i.sectors);
     return invPasses(x.i);
   };
-  const inSide = (x: Item) => side === "all" || (side === "sellers" ? x.kind === "listing" : x.kind === "investor");
+  const inSide = (x: Item) =>
+    side === "all" || (side === "sellers" ? x.kind === "listing" : x.kind === "investor");
   const sideItems = universe.filter(inSide);
   const filtered = sideItems.filter(passesFilters);
-  const items = filtered.filter(matchesSearch);
+  const filteredItems = filtered.filter(matchesSearch);
+  const paging = useBrowsePagination(
+    filteredItems,
+    [side, q, sector, deal, price, type, country, aum, ticket, revenue, view],
+    fav,
+    !isLoading && !stars.isLoading,
+  );
+  const items = paging.rows;
+  usePageSelection(paging.page, () => {
+    if (fav) setSelected(null);
+  });
 
-  const allListings = universe.filter((x): x is Extract<Item, { kind: "listing" }> => x.kind === "listing");
-  const allInvestors = universe.filter((x): x is Extract<Item, { kind: "investor" }> => x.kind === "investor");
+  const allListings = universe.filter(
+    (x): x is Extract<Item, { kind: "listing" }> => x.kind === "listing",
+  );
+  const allInvestors = universe.filter(
+    (x): x is Extract<Item, { kind: "investor" }> => x.kind === "investor",
+  );
   const sectors = useMemo(() => {
     const s = new Set<string>();
     allListings.forEach((x) => x.t.listing.sector && s.add(x.t.listing.sector));
-    if (side === "all") allInvestors.forEach((x) => x.i.sectors.forEach((v) => !/agnostic/i.test(v) && s.add(v)));
+    if (side === "all")
+      allInvestors.forEach((x) => x.i.sectors.forEach((v) => !/agnostic/i.test(v) && s.add(v)));
     return [...s].sort();
   }, [allListings, allInvestors, side]);
-  const dealTypes = [...new Set(allListings.map((x) => x.t.dealType).filter(Boolean) as string[])].sort();
-  const types = [...new Set(allInvestors.flatMap((x) => (x.i.actsFor?.length ? x.i.actsFor : [x.i.type])).filter(Boolean) as string[])].sort();
-  const countries = [...new Set(allInvestors.map((x) => x.i.country).filter(Boolean) as string[])].sort();
+  const dealTypes = [
+    ...new Set(allListings.map((x) => x.t.dealType).filter(Boolean) as string[]),
+  ].sort();
+  const types = [
+    ...new Set(
+      allInvestors
+        .flatMap((x) => (x.i.actsFor?.length ? x.i.actsFor : [x.i.type]))
+        .filter(Boolean) as string[],
+    ),
+  ].sort();
+  const countries = [
+    ...new Set(allInvestors.map((x) => x.i.country).filter(Boolean) as string[]),
+  ].sort();
   const invCount = (k: "aum" | "ticket" | "revenue") => (v: string) =>
     allInvestors.filter((x) => matchesSearch(x) && invPasses(x.i, { [k]: v })).length;
 
   const current = items.find((x) => x.key === selected) ?? items[0] ?? null;
-  useEffect(() => { panelRef.current?.scrollTo({ top: 0 }); }, [current?.key]);
-  useEffect(() => { listRef.current?.scrollTo({ top: 0 }); }, [side, q, sector, deal, price, type, country, aum, ticket, revenue]);
+  useEffect(() => {
+    panelRef.current?.scrollTo({ top: 0 });
+  }, [current?.key]);
+  useEffect(() => {
+    listRef.current?.scrollTo({ top: 0 });
+  }, [side, q, sector, deal, price, type, country, aum, ticket, revenue, paging.page]);
 
   const openInSplit = (key: string) => {
     setSelected(key);
     persist("split");
-    requestAnimationFrame(() => listRef.current?.querySelector(`[data-key="${CSS.escape(key)}"]`)?.scrollIntoView({ block: "nearest" }));
+    requestAnimationFrame(() =>
+      listRef.current
+        ?.querySelector(`[data-key="${CSS.escape(key)}"]`)
+        ?.scrollIntoView({ block: "nearest" }),
+    );
   };
   const onListKey = (e: React.KeyboardEvent) => {
     if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
     e.preventDefault();
-    const idx = Math.max(0, items.findIndex((x) => x.key === current?.key));
-    const next = items[Math.min(items.length - 1, Math.max(0, idx + (e.key === "ArrowDown" ? 1 : -1)))];
+    const idx = Math.max(
+      0,
+      items.findIndex((x) => x.key === current?.key),
+    );
+    const next =
+      items[Math.min(items.length - 1, Math.max(0, idx + (e.key === "ArrowDown" ? 1 : -1)))];
     if (next) {
       setSelected(next.key);
-      listRef.current?.querySelector<HTMLElement>(`[data-key="${CSS.escape(next.key)}"]`)?.scrollIntoView({ block: "nearest" });
+      listRef.current
+        ?.querySelector<HTMLElement>(`[data-key="${CSS.escape(next.key)}"]`)
+        ?.scrollIntoView({ block: "nearest" });
     }
   };
 
-  const lineText = (x: Item) => fav
-    ? `Starred ${fmtDate(x.date)}`
-    : x.kind === "listing" ? `Listing · posted ${fmtDate(x.date)}` : `Investor profile · live ${fmtDate(x.date)}`;
-  const starOf = (x: Item) => x.kind === "listing"
-    ? <SaveButton square saved={stars.isStarred("listing", x.id)} onClick={() => stars.toggle("listing", x.id)} />
-    : <StarBtn saved={stars.isStarred("investor", x.id)} onClick={() => stars.toggle("investor", x.id)} />;
+  const lineText = (x: Item) =>
+    fav
+      ? `Starred ${fmtDate(x.date)}`
+      : x.kind === "listing"
+        ? `Listing · posted ${fmtDate(x.date)}`
+        : `Investor profile · live ${fmtDate(x.date)}`;
+  const starOf = (x: Item) =>
+    x.kind === "listing" ? (
+      <SaveButton
+        square
+        saved={stars.isStarred("listing", x.id)}
+        onClick={() => stars.toggle("listing", x.id)}
+      />
+    ) : (
+      <StarBtn
+        saved={stars.isStarred("investor", x.id)}
+        onClick={() => stars.toggle("investor", x.id)}
+      />
+    );
 
   const card = (x: Item, split: boolean) => {
     const selected = split && wide && current?.key === x.key;
     const onOpen = () => (split && wide ? setSelected(x.key) : openInSplit(x.key));
-    const body = x.kind === "listing" ? <StandardListingCard l={x.t.listing} deal={x.t} publicOnly topRight={starOf(x)} selected={selected} onSelect={onOpen} />
-      : <StandardInvestorCard i={x.i} topRight={starOf(x)} selected={selected} onClick={onOpen} />;
-    return fav ? <FavViewCard side="advisor" name={x.kind === "listing" ? x.t.listing.refNo : x.i.refNo} hasPrivate={false} view="public" open={selected} onView={() => {}} publicBody={body} /> : body;
+    const body =
+      x.kind === "listing" ? (
+        <StandardListingCard
+          l={x.t.listing}
+          deal={x.t}
+          publicOnly
+          topRight={starOf(x)}
+          selected={selected}
+          onSelect={onOpen}
+        />
+      ) : (
+        <StandardInvestorCard i={x.i} topRight={starOf(x)} selected={selected} onClick={onOpen} />
+      );
+    return fav ? (
+      <FavViewCard
+        side="advisor"
+        name={x.kind === "listing" ? x.t.listing.refNo : x.i.refNo}
+        hasPrivate={false}
+        view="public"
+        open={selected}
+        onView={() => {}}
+        publicBody={body}
+      />
+    ) : (
+      body
+    );
   };
 
   const th = useTranslation().language === "th";
-  const anyFilter = !!q || sector !== "all" || deal !== "all" || price !== "all" || type !== "all" || country !== "all" || !!aum || !!ticket || !!revenue;
+  const pageCount = (
+    <div ref={paging.countRef} className="browse-paging-count">
+      <BrowseCount {...paging} th={th} noun={th ? "รายการที่ติดตาม" : "in your watchlist"} />
+    </div>
+  );
+  const pager = (compact = false) => (
+    <BrowsePagination
+      {...paging}
+      th={th}
+      noun={th ? "รายการที่ติดตาม" : "in your watchlist"}
+      compact={compact}
+    />
+  );
+  const anyFilter =
+    !!q ||
+    sector !== "all" ||
+    deal !== "all" ||
+    price !== "all" ||
+    type !== "all" ||
+    country !== "all" ||
+    !!aum ||
+    !!ticket ||
+    !!revenue;
   const subtitle = needle ? (
-    <><b className="font-semibold text-foreground">{items.length}</b> of {filtered.length} match “{q.trim()}” ·{" "}
-      <button type="button" onClick={() => setQ("")} className="text-[#2563EB] hover:underline">Clear search</button></>
-  ) : fav ? "Sellers and buyers you starred"
-    : side === "sellers" ? `${sellersN} live listing${sellersN === 1 ? "" : "s"}`
-    : side === "buyers" ? `${buyersN} investor profile${buyersN === 1 ? "" : "s"}`
-    : `${sellersN} live listing${sellersN === 1 ? "" : "s"} and ${buyersN} investor profile${buyersN === 1 ? "" : "s"}`;
+    <>
+      <b className="font-semibold text-foreground">{filteredItems.length}</b> of {filtered.length}{" "}
+      match “{q.trim()}” ·{" "}
+      <button type="button" onClick={() => setQ("")} className="text-[#2563EB] hover:underline">
+        Clear search
+      </button>
+    </>
+  ) : fav ? (
+    "Sellers and buyers you starred"
+  ) : side === "sellers" ? (
+    `${sellersN} live listing${sellersN === 1 ? "" : "s"}`
+  ) : side === "buyers" ? (
+    `${buyersN} investor profile${buyersN === 1 ? "" : "s"}`
+  ) : (
+    `${sellersN} live listing${sellersN === 1 ? "" : "s"} and ${buyersN} investor profile${buyersN === 1 ? "" : "s"}`
+  );
 
   const tray = (
-    <div role="tablist" aria-label="Type" className="inline-flex gap-1 rounded-full border border-border bg-card p-0.5">
-      {([["all", "All", universe.length], ["sellers", "Sellers", sellersN], ["buyers", "Buyers", buyersN]] as const).map(([v, label, n]) => {
+    <div
+      role="tablist"
+      aria-label="Type"
+      className="inline-flex gap-1 rounded-full border border-border bg-card p-0.5"
+    >
+      {(
+        [
+          ["all", "All", universe.length],
+          ["sellers", "Sellers", sellersN],
+          ["buyers", "Buyers", buyersN],
+        ] as const
+      ).map(([v, label, n]) => {
         const on = side === v;
         return (
-          <button key={v} role="tab" aria-selected={on} type="button" onClick={() => pickSide(v)}
-            className={cn("inline-flex h-8 items-center gap-2 rounded-full px-3 text-sm font-medium transition-colors",
-              on ? "bg-[#E0F5F2] font-semibold text-[#0F766E]" : "text-muted-foreground hover:text-foreground")}>
+          <button
+            key={v}
+            role="tab"
+            aria-selected={on}
+            type="button"
+            onClick={() => pickSide(v)}
+            className={cn(
+              "inline-flex h-8 items-center gap-2 rounded-full px-3 text-sm font-medium transition-colors",
+              on
+                ? "bg-[#E0F5F2] font-semibold text-[#0F766E]"
+                : "text-muted-foreground hover:text-foreground",
+            )}
+          >
             {v === "sellers" && <span className="h-2 w-2 rounded-full bg-[#F6A823]" />}
             {v === "buyers" && <span className="h-2 w-2 rounded-full bg-[#4338CA]" />}
             {label}
-            <span className={cn("rounded-full px-1.5 text-[11.5px] font-semibold", on ? "bg-[#E0F5F2] text-[#0F766E]" : "bg-muted text-muted-foreground")}>{n}</span>
+            <span
+              className={cn(
+                "rounded-full px-1.5 text-[11.5px] font-semibold",
+                on ? "bg-[#E0F5F2] text-[#0F766E]" : "bg-muted text-muted-foreground",
+              )}
+            >
+              {n}
+            </span>
           </button>
         );
       })}
@@ -259,142 +500,370 @@ function AdvisorMarket({ mode }: { mode: "browse" | "favourites" }) {
     <div className="rounded-[14px] border border-dashed border-border py-14 text-center">
       <p className="text-sm font-semibold">Nothing matches “{q.trim()}”</p>
       <p className="mt-1 text-sm text-muted-foreground">Try another word, or clear the search.</p>
-      <Button variant="outline" size="sm" className="mt-3" onClick={() => setQ("")}>Clear search</Button>
+      <Button variant="outline" size="sm" className="mt-3" onClick={() => setQ("")}>
+        Clear search
+      </Button>
     </div>
   );
   const favEmpty = (
     <div className="rounded-lg border border-border bg-card py-16 text-center shadow-card">
       <Star className="mx-auto mb-2 h-8 w-8 text-muted-foreground opacity-50" />
       <p className="text-sm font-semibold">
-        {side === "sellers" ? "No sellers in your Favourites yet" : side === "buyers" ? "No buyers in your Favourites yet" : "Nothing in your Favourites yet"}
+        {side === "sellers"
+          ? "No sellers in your Favourites yet"
+          : side === "buyers"
+            ? "No buyers in your Favourites yet"
+            : "Nothing in your Favourites yet"}
       </p>
-      <p className="mt-1 text-sm text-muted-foreground">Star a seller or buyer in Browse marketplace and it shows here.</p>
-      <Button asChild variant="outline" size="sm" className="mt-3"><Link to="/marketplace/browse">Open Browse marketplace</Link></Button>
+      <p className="mt-1 text-sm text-muted-foreground">
+        Star a seller or buyer in Browse marketplace and it shows here.
+      </p>
+      <Button asChild variant="outline" size="sm" className="mt-3">
+        <Link to="/marketplace/browse">Open Browse marketplace</Link>
+      </Button>
     </div>
   );
   const filterEmpty = (
     <div className="rounded-lg border border-border bg-card py-16 text-center text-sm text-muted-foreground shadow-card">
       <Store className="mx-auto mb-2 h-8 w-8 opacity-50" />
-      <p>{side === "buyers" ? "No investors match your filters." : side === "sellers" ? "No listings match your filters yet." : "Nothing matches your filters yet."}</p>
+      <p>
+        {side === "buyers"
+          ? "No investors match your filters."
+          : side === "sellers"
+            ? "No listings match your filters yet."
+            : "Nothing matches your filters yet."}
+      </p>
     </div>
   );
-  const empty = needle && filtered.length > 0 ? searchEmpty : fav && sideItems.length === 0 ? favEmpty : needle ? searchEmpty : filterEmpty;
+  const empty =
+    needle && filtered.length > 0
+      ? searchEmpty
+      : fav && sideItems.length === 0
+        ? favEmpty
+        : needle
+          ? searchEmpty
+          : filterEmpty;
 
   const loading = isLoading || (fav && stars.isLoading);
   const splitFixed = wide && view === "split" && !loading && items.length > 0;
 
-  const panel = (x: Item) => x.kind === "listing" ? (
-    <>
-      <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border px-5 py-3">
-        <div className="flex min-w-0 items-center gap-2.5">
-          <RolePill kind="listing" />
-          <span className="min-w-0 truncate text-sm font-semibold">{[x.t.listing.codeName, x.t.listing.refNo].filter(Boolean).join(" · ")}</span>
+  const panel = (x: Item) =>
+    x.kind === "listing" ? (
+      <>
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border px-5 py-3">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <RolePill kind="listing" />
+            <span className="min-w-0 truncate text-sm font-semibold">
+              {[x.t.listing.codeName, x.t.listing.refNo].filter(Boolean).join(" · ")}
+            </span>
+          </div>
+          <div className="flex shrink-0 gap-2">
+            <SaveButton
+              saved={stars.isStarred("listing", x.id)}
+              onClick={() => stars.toggle("listing", x.id)}
+            />
+            <AdvisorNdaButton />
+          </div>
         </div>
-        <div className="flex shrink-0 gap-2">
-          <SaveButton saved={stars.isStarred("listing", x.id)} onClick={() => stars.toggle("listing", x.id)} />
-          <AdvisorNdaButton />
+        <div ref={panelRef} className="min-h-0 flex-1 overflow-y-auto p-5">
+          <ListingDetail t={x.t} advisor />
         </div>
+      </>
+    ) : (
+      <div ref={panelRef} className="flex min-h-0 flex-1 flex-col">
+        <InvestorDetail
+          key={x.id}
+          i={x.i}
+          saved={stars.isStarred("investor", x.id)}
+          onSave={() => stars.toggle("investor", x.id)}
+          pill={<RolePill kind="investor" />}
+          actions={
+            <div className="flex shrink-0 gap-2">
+              <SaveButton
+                saved={stars.isStarred("investor", x.id)}
+                onClick={() => stars.toggle("investor", x.id)}
+              />
+              <AdvisorNdaButton />
+            </div>
+          }
+        />
       </div>
-      <div ref={panelRef} className="min-h-0 flex-1 overflow-y-auto p-5">
-        <ListingDetail t={x.t} advisor />
-      </div>
-    </>
-  ) : (
-    <div ref={panelRef} className="flex min-h-0 flex-1 flex-col">
-      <InvestorDetail key={x.id} i={x.i} saved={stars.isStarred("investor", x.id)} onSave={() => stars.toggle("investor", x.id)}
-        pill={<RolePill kind="investor" />}
-        actions={<div className="flex shrink-0 gap-2">
-          <SaveButton saved={stars.isStarred("investor", x.id)} onClick={() => stars.toggle("investor", x.id)} />
-          <AdvisorNdaButton />
-        </div>} />
-    </div>
-  );
+    );
 
   return (
-    <div className={splitFixed ? "flex h-[calc(100vh-7.5rem)] min-h-[520px] flex-col gap-5 [&>*]:shrink-0" : "space-y-5"}>
+    <div
+      className={
+        splitFixed
+          ? "flex h-[calc(100vh-7.5rem)] min-h-[520px] flex-col gap-5 [&>*]:shrink-0"
+          : "space-y-5"
+      }
+    >
       <div>
-        <BrowseHeader role="advisor" eyebrow={<>{fav ? <Star className="h-3.5 w-3.5" /> : <Store className="h-3.5 w-3.5" />} {th ? "ค้นพบ" : "Discover"}</>}
-          title={fav ? (th ? "รายการที่ติดตาม" : "My watchlist") : (th ? "ตลาดธุรกิจ ซื้อขาย" : "Browse marketplace")}
-          subtitle={!needle && !fav && th ? `ประกาศขาย ${sellersN} รายการ และโปรไฟล์นักลงทุน ${buyersN} ราย` : fav && th ? "ผู้ขายและผู้ซื้อที่ท่านติดดาว" : subtitle}
+        <BrowseHeader
+          role="advisor"
+          eyebrow={
+            <>
+              {fav ? <Star className="h-3.5 w-3.5" /> : <Store className="h-3.5 w-3.5" />}{" "}
+              {th ? "ค้นพบ" : "Discover"}
+            </>
+          }
+          title={
+            fav
+              ? th
+                ? "รายการที่ติดตาม"
+                : "My watchlist"
+              : th
+                ? "ตลาดธุรกิจ ซื้อขาย"
+                : "Browse marketplace"
+          }
+          subtitle={
+            !needle && !fav && th
+              ? `ประกาศขาย ${sellersN} รายการ และโปรไฟล์นักลงทุน ${buyersN} ราย`
+              : fav && th
+                ? "ผู้ขายและผู้ซื้อที่ท่านติดดาว"
+                : subtitle
+          }
           toggle={<ViewToggle value={view} onChange={persist} />}
-          q={q} setQ={setQ} placeholder={fav ? (th ? "ค้นหาในรายการที่ติดตาม" : "Search my watchlist") : (th ? "ค้นหาผู้ขายและผู้ซื้อ" : "Search sellers and buyers")}
-          hasFilters={anyFilter} onClear={() => { setQ(""); pickSide(side); }}
-          count={th ? `แสดง ${items.length}` : `Showing ${items.length}`}
+          q={q}
+          setQ={setQ}
+          placeholder={
+            fav
+              ? th
+                ? "ค้นหาในรายการที่ติดตาม"
+                : "Search my watchlist"
+              : th
+                ? "ค้นหาผู้ขายและผู้ซื้อ"
+                : "Search sellers and buyers"
+          }
+          hasFilters={anyFilter}
+          onClear={() => {
+            setQ("");
+            pickSide(side);
+          }}
+          count={fav ? "" : th ? `แสดง ${items.length}` : `Showing ${items.length}`}
           lead={tray}
-          filters={!fav && <>
-            {side !== "buyers" && <FilterPill label="All sectors" value={sector} onChange={setSector} options={sectors.map((x) => ({ value: x, label: x }))} />}
-            {side === "sellers" && <FilterPill label="All deal types" value={deal} onChange={setDeal} options={dealTypes.map((x) => ({ value: x, label: x }))} />}
-            {side === "sellers" && <FilterPill label={th ? "ทุกช่วงราคา" : "Any asking price"} value={price} onChange={setPrice} options={PRICE_BANDS.map((b) => ({ value: b.key, label: th ? `ราคา ${b.th}` : `Price ${bandInText(b.label)}` }))} />}
-            {side === "buyers" && <>
-              <FilterPill label={th ? "ทุกประเภท" : "All types"} value={type} onChange={setType} options={types.map((x) => ({ value: x, label: x }))} />
-              <FilterPill label={th ? "ทุกประเทศ" : "All countries"} value={country} onChange={setCountry} options={countries.map((x) => ({ value: x, label: x }))} />
-              <FilterMenu label={th ? "ขนาด AUM" : "AUM size"} heading="AUM size" options={AUM_FILTER} value={aum} onChange={setAum} countFor={invCount("aum")}
-                hint="Fund size or AUM (group revenue for corporate buyers), matched on the band each card shows."
-                foot="Exact AUM is shown only after the NDA is approved." />
-              <FilterMenu label={th ? "ขนาดเงินลงทุน" : "Ticket size"} heading="Ticket size" options={TICKET_FILTER} value={ticket} onChange={setTicket} countFor={invCount("ticket")}
-                hint="Shows investors whose average investment is in that band."
-                foot="Exact ticket sizes are shown only after the NDA is approved." />
-              <FilterMenu label={th ? "รายได้ขั้นต่ำ" : "Revenue minimum"} heading="Revenue minimum" options={REVENUE_FILTER} value={revenue} onChange={setRevenue} countFor={invCount("revenue")}
-                hint="Shows investors whose minimum is at or below the revenue you pick." />
-            </>}
-          </>} />
-        <div className="mt-[18px] empty:hidden"><PlanEndedBar /></div>
+          filters={
+            !fav && (
+              <>
+                {side !== "buyers" && (
+                  <FilterPill
+                    label="All sectors"
+                    value={sector}
+                    onChange={setSector}
+                    options={sectors.map((x) => ({ value: x, label: x }))}
+                  />
+                )}
+                {side === "sellers" && (
+                  <FilterPill
+                    label="All deal types"
+                    value={deal}
+                    onChange={setDeal}
+                    options={dealTypes.map((x) => ({ value: x, label: x }))}
+                  />
+                )}
+                {side === "sellers" && (
+                  <FilterPill
+                    label={th ? "ทุกช่วงราคา" : "Any asking price"}
+                    value={price}
+                    onChange={setPrice}
+                    options={PRICE_BANDS.map((b) => ({
+                      value: b.key,
+                      label: th ? `ราคา ${b.th}` : `Price ${bandInText(b.label)}`,
+                    }))}
+                  />
+                )}
+                {side === "buyers" && (
+                  <>
+                    <FilterPill
+                      label={th ? "ทุกประเภท" : "All types"}
+                      value={type}
+                      onChange={setType}
+                      options={types.map((x) => ({ value: x, label: x }))}
+                    />
+                    <FilterPill
+                      label={th ? "ทุกประเทศ" : "All countries"}
+                      value={country}
+                      onChange={setCountry}
+                      options={countries.map((x) => ({ value: x, label: x }))}
+                    />
+                    <FilterMenu
+                      label={th ? "ขนาด AUM" : "AUM size"}
+                      heading="AUM size"
+                      options={AUM_FILTER}
+                      value={aum}
+                      onChange={setAum}
+                      countFor={invCount("aum")}
+                      hint="Fund size or AUM (group revenue for corporate buyers), matched on the band each card shows."
+                      foot="Exact AUM is shown only after the NDA is approved."
+                    />
+                    <FilterMenu
+                      label={th ? "ขนาดเงินลงทุน" : "Ticket size"}
+                      heading="Ticket size"
+                      options={TICKET_FILTER}
+                      value={ticket}
+                      onChange={setTicket}
+                      countFor={invCount("ticket")}
+                      hint="Shows investors whose average investment is in that band."
+                      foot="Exact ticket sizes are shown only after the NDA is approved."
+                    />
+                    <FilterMenu
+                      label={th ? "รายได้ขั้นต่ำ" : "Revenue minimum"}
+                      heading="Revenue minimum"
+                      options={REVENUE_FILTER}
+                      value={revenue}
+                      onChange={setRevenue}
+                      countFor={invCount("revenue")}
+                      hint="Shows investors whose minimum is at or below the revenue you pick."
+                    />
+                  </>
+                )}
+              </>
+            )
+          }
+        />
+        <div className="mt-[18px] empty:hidden">
+          <PlanEndedBar />
+        </div>
         <NdaInfoStrip role="advisor" />
       </div>
 
+      {fav && (view !== "split" || items.length === 0) && pageCount}
       {loading ? (
         <div className="standard-card-grid">
-          {Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-[400px] rounded-[14px]" />)}
+          {Array.from({ length: 6 }).map((_, i) => (
+            <Skeleton key={i} className="h-[400px] rounded-[14px]" />
+          ))}
         </div>
-      ) : items.length === 0 ? empty : view === "grid" ? (
+      ) : items.length === 0 ? (
+        empty
+      ) : view === "grid" ? (
         <div className="standard-card-grid">
-          {items.map((x) => <div key={x.key}><RoleLine kind={x.kind} text={lineText(x)} />{card(x, false)}</div>)}
+          {items.map((x) => (
+            <div key={x.key}>
+              <RoleLine kind={x.kind} text={lineText(x)} />
+              {card(x, false)}
+            </div>
+          ))}
         </div>
       ) : view === "split" ? (
-        <div className={splitFixed ? "!shrink grid min-h-0 flex-1 grid-cols-[400px_minmax(0,1fr)] gap-[18px]" : "grid items-start gap-[18px] min-[1100px]:grid-cols-[400px_minmax(0,1fr)]"}>
-          <div ref={listRef} tabIndex={-1} onKeyDown={onListKey}
-            className={cn("space-y-[18px] outline-none", splitFixed && "min-h-0 overflow-y-scroll pr-2 [scrollbar-gutter:stable]")}>
-            {items.map((x) => <div key={x.key} data-key={x.key}><RoleLine kind={x.kind} text={lineText(x)} />{card(x, true)}</div>)}
+        <div
+          className={
+            splitFixed
+              ? "!shrink grid min-h-0 flex-1 grid-cols-[400px_minmax(0,1fr)] gap-[18px]"
+              : "grid items-start gap-[18px] min-[1100px]:grid-cols-[400px_minmax(0,1fr)]"
+          }
+        >
+          <div className="browse-page-column">
+            {fav && pageCount}
+            <div
+              ref={listRef}
+              data-page-list
+              tabIndex={-1}
+              onKeyDown={onListKey}
+              className={cn(
+                "space-y-[18px] outline-none",
+                splitFixed && "min-h-0 overflow-y-scroll pr-2 [scrollbar-gutter:stable]",
+              )}
+            >
+              {items.map((x) => (
+                <div key={x.key} data-key={x.key}>
+                  <RoleLine kind={x.kind} text={lineText(x)} />
+                  {card(x, true)}
+                </div>
+              ))}
+            </div>
+            {fav && pager(true)}
           </div>
           {wide && (
             <div className="flex min-h-0 min-w-0 flex-col overflow-hidden rounded-[14px] border border-border bg-card shadow-sm">
-              {current ? panel(current) : <p className="py-16 text-center text-sm text-muted-foreground">Select a card to see the details.</p>}
+              {current ? (
+                panel(current)
+              ) : (
+                <p className="py-16 text-center text-sm text-muted-foreground">
+                  Select a card to see the details.
+                </p>
+              )}
             </div>
           )}
         </div>
       ) : (
         <div className="space-y-2">
           {items.map((x) => (
-            <div key={x.key} role="button" tabIndex={0} onClick={() => openInSplit(x.key)} onKeyDown={(e) => { if (e.key === "Enter") openInSplit(x.key); }}
-              className="group flex cursor-pointer flex-wrap items-center gap-3 rounded-lg border border-border bg-card p-3 shadow-card transition-all duration-200 hover:border-accent hover:shadow-[var(--shadow-elevated)]">
+            <div
+              key={x.key}
+              role="button"
+              tabIndex={0}
+              onClick={() => openInSplit(x.key)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") openInSplit(x.key);
+              }}
+              className="group flex cursor-pointer flex-wrap items-center gap-3 rounded-lg border border-border bg-card p-3 shadow-card transition-all duration-200 hover:border-accent hover:shadow-[var(--shadow-elevated)]"
+            >
               {x.kind === "listing" ? (
                 <>
-                  <SectorArt art={x.t.listing.coverArt ?? x.t.listing.sector} sector={x.t.listing.sector} imageId={x.t.listing.publicImageId} className="h-[54px] w-[96px] shrink-0 rounded-md" />
+                  <SectorArt
+                    art={x.t.listing.coverArt ?? x.t.listing.sector}
+                    sector={x.t.listing.sector}
+                    imageId={x.t.listing.publicImageId}
+                    className="h-[54px] w-[96px] shrink-0 rounded-md"
+                  />
                   <div className="min-w-0 flex-1">
                     <div className="flex min-w-0 items-center gap-2">
                       <RolePill kind="listing" />
-                      <span className="truncate text-sm font-semibold text-foreground transition-colors group-hover:text-accent">{x.t.listing.headline || x.t.listing.codeName}</span>
+                      <span className="truncate text-sm font-semibold text-foreground transition-colors group-hover:text-accent">
+                        {x.t.listing.headline || x.t.listing.codeName}
+                      </span>
                     </div>
                     <div className="truncate text-[12px] text-muted-foreground">
-                      {[x.t.listing.verified && "Verified company", x.t.listing.hasFinancials && "Verified financials", x.t.listing.revenueBand, x.t.listing.sector, x.t.listing.location].filter(Boolean).join(" · ")}
-                    </div>
-                  </div>
-                  <div className="flex shrink-0 items-center gap-1.5 max-[639px]:basis-full max-[639px]:justify-end"><ListingPill kind="hidden" newDays={x.t.listing.newDays} />{x.t.listing.managed && <ManagedBadge size="sm" />}{starOf(x)}</div>
-                </>
-              ) : (
-                <>
-                  <div className="grid h-10 w-10 shrink-0 place-items-center rounded-md bg-muted"><TypeIcon type={x.i.type} className="h-5 w-5 text-muted-foreground" /></div>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex min-w-0 items-center gap-2">
-                      <RolePill kind="investor" />
-                      <span className="truncate text-sm font-semibold text-foreground">{x.i.name || x.i.codeName} <span className="font-normal text-muted-foreground">· {x.i.refNo}</span></span>
-                    </div>
-                    <div className="truncate text-[12px] text-muted-foreground">
-                      {[x.i.country, x.i.ticketLabel && `Ticket ${x.i.ticketLabel}`, x.i.aumLabel && `${isCorporateBuyer(x.i.type) ? "Group revenue" : "AUM"} ${x.i.aumLabel}`, x.i.revLabel && `Revenue min. ${x.i.revLabel}`].filter(Boolean).join(" · ")}
+                      {[
+                        x.t.listing.verified && "Verified company",
+                        x.t.listing.hasFinancials && "Verified financials",
+                        x.t.listing.revenueBand,
+                        x.t.listing.sector,
+                        x.t.listing.location,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
                     </div>
                   </div>
                   <div className="flex shrink-0 items-center gap-1.5 max-[639px]:basis-full max-[639px]:justify-end">
-                    {!x.i.name && <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] text-amber-700"><Lock className="h-3 w-3" />Name after NDA</span>}
+                    <ListingPill kind="hidden" newDays={x.t.listing.newDays} />
+                    {x.t.listing.managed && <ManagedBadge size="sm" />}
+                    {starOf(x)}
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="grid h-10 w-10 shrink-0 place-items-center rounded-md bg-muted">
+                    <TypeIcon type={x.i.type} className="h-5 w-5 text-muted-foreground" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex min-w-0 items-center gap-2">
+                      <RolePill kind="investor" />
+                      <span className="truncate text-sm font-semibold text-foreground">
+                        {x.i.name || x.i.codeName}{" "}
+                        <span className="font-normal text-muted-foreground">· {x.i.refNo}</span>
+                      </span>
+                    </div>
+                    <div className="truncate text-[12px] text-muted-foreground">
+                      {[
+                        x.i.country,
+                        x.i.ticketLabel && `Ticket ${x.i.ticketLabel}`,
+                        x.i.aumLabel &&
+                          `${isCorporateBuyer(x.i.type) ? "Group revenue" : "AUM"} ${x.i.aumLabel}`,
+                        x.i.revLabel && `Revenue min. ${x.i.revLabel}`,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </div>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-1.5 max-[639px]:basis-full max-[639px]:justify-end">
+                    {!x.i.name && (
+                      <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] text-amber-700">
+                        <Lock className="h-3 w-3" />
+                        Name after NDA
+                      </span>
+                    )}
                     {x.i.managed && <ManagedBadge size="sm" />}
                     {starOf(x)}
                   </div>
@@ -404,6 +873,7 @@ function AdvisorMarket({ mode }: { mode: "browse" | "favourites" }) {
           ))}
         </div>
       )}
+      {fav && !loading && (view !== "split" || items.length === 0) && pager(view === "split")}
     </div>
   );
 }
