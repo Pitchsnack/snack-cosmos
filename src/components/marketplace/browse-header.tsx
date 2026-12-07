@@ -145,7 +145,7 @@ export const pillCls = (on: boolean, open?: boolean) => cn(
 export function BrowseHeader({ role, eyebrow, title, subtitle, toggle, q, setQ, placeholder, lead, filters, hasFilters, onClear, count }: {
   role: BrowseRole; eyebrow: ReactNode; title: string; subtitle?: ReactNode; toggle?: ReactNode;
   q: string; setQ: (v: string) => void; placeholder: string; lead?: ReactNode; filters?: ReactNode;
-  hasFilters: boolean; onClear: () => void; count: string;
+  hasFilters: boolean; onClear: () => void; count: ReactNode;
 }) {
   const th = useTh();
   return (
@@ -172,7 +172,7 @@ export function BrowseHeader({ role, eyebrow, title, subtitle, toggle, q, setQ, 
         {hasFilters && (
           <button type="button" onClick={onClear} className="px-1 text-[13px] font-semibold text-muted-foreground underline">{pick(th, "Clear filters", "ล้างตัวกรอง")}</button>
         )}
-        <span className="w-full text-[13px] text-muted-foreground sm:ml-auto sm:w-auto">{count}</span>
+        <div className="w-full text-[13px] text-muted-foreground sm:ml-auto sm:w-auto">{count}</div>
       </div>
     </div>
   );

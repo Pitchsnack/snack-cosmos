@@ -1,5 +1,5 @@
 # Decisions
-- Pipeline and the four paged Browse/watchlist screens share BrowseCount/BrowsePagination; browser-only paging slices authorised filtered DTOs and typed leaf search owns page history, preserving access and total counts.
+- Pipeline and all paged Browse/watchlist screens share BrowseCount/BrowsePagination; browser-only paging slices authorised filtered DTOs and typed leaf search owns page history, preserving access and total counts.
 - Pipeline keeps nav mounted, shares media-complete query options across page and review-alert readers, and defers details and reports; shared caches must never lose cover/managed DTO fields.
 - PipelineTrack owns List and compact Grid markers through pipelineTrackStates, so optional completion and connectors never diverge between views.
 - Businesses Wanted DTOs own privacy/access; scoped filters and `.bw-form` own layout, public input styles stay under `.bw` to avoid collisions. Cover pills/personas use tokens; browser-safe defaults own sector wording.

@@ -436,3 +436,7 @@
 - [x] Authenticate the worker with the managed server secret; activate the scheduler only while the queue has work.
 - [x] Adapt full-fetch Admin entry points and existing progress/results; leave sign-up and + Add unchanged.
 - [x] Final automatic TypeScript/build and 80 focused tests pass; new files lint clean and changed-file lint counts decrease without new warnings. Architecture retains its existing 32-pass/9-fail baseline. No live fetch, sign-in or browser checks.
+
+# Browse listings and marketplace paging (Dec 7)
+- [x] Reuse shared count, remembered size and full/compact paging on both pages without changing access or records.
+- [x] 186 Browse/card/filter tests and 23 Pipeline paging tests pass; automatic build passes, new lines are lint-clean, shared header findings decrease, and the existing 32-pass/9-fail architecture baseline remains. No records, sign-in or browser checks.

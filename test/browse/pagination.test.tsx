@@ -52,6 +52,8 @@ const state = vi.hoisted(() => ({
   page: 1,
   view: "grid",
   persona: "seller",
+  language: "en",
+  mixed: false,
   listeners: new Set<() => void>(),
   storage: new Map<string, string>(),
   remove: (_id: string) => {},
@@ -87,7 +89,10 @@ vi.mock("@tanstack/react-query", () => ({
     if (key === "browse-advisors")
       data = { firms: state.rows, states: {}, introSeen: true, isAdmin: true };
     if (key === "buy-orders") data = { cards: state.rows };
-    if (key === "advisor-marketplace") data = { listings: [], investors: state.rows };
+    if (key === "advisor-marketplace")
+      data = state.mixed
+        ? { listings: state.rows.slice(0, 30), investors: state.rows.slice(30) }
+        : { listings: [], investors: state.rows };
     if (key === "advisor-favourites")
       data = state.rows.map((x) => ({ kind: "investor", id: x.id, at: "2026-12-01" }));
     if (key === "saved-investors") data = state.rows.map((x) => x.id);
@@ -96,7 +101,7 @@ vi.mock("@tanstack/react-query", () => ({
   useQueryClient: () => ({ invalidateQueries: vi.fn(), setQueryData: vi.fn() }),
 }));
 vi.mock("@/i18n/language", () => ({
-  useTranslation: () => ({ language: "en", t: (s: string) => s }),
+  useTranslation: () => ({ language: state.language, t: (s: string) => s }),
   tr: (s: string) => s,
 }));
 vi.mock("@/hooks/use-marketplace", () => ({
@@ -538,6 +543,7 @@ vi.mock("@/components/marketplace/browse-header", () => ({
       {props["search"] as React.ReactNode}
       {props["publicBody"] as React.ReactNode}
       {props["footer"] as React.ReactNode}
+      {props["count"] as React.ReactNode}
     </div>
   ),
   FilterPill: (props: Record<string, unknown>) => (
@@ -615,6 +621,9 @@ vi.mock("@/components/marketplace/browse-header", () => ({
   useDismissedHints: () => ({ ready: false, has: () => true }),
 }));
 vi.mock("@/components/marketplace/browse-list-rows", () => ({
+  ListingBrowseListRow: (props: Record<string, unknown>) => (
+    <div data-name="ListingBrowseListRow" {...props} />
+  ),
   FirmBrowseList: (props: Record<string, unknown>) => (
     <div data-name="FirmBrowseList" {...props}>
       {props["children"] as React.ReactNode}
@@ -689,6 +698,8 @@ vi.mock("@/components/marketplace/buyer-browse-card", () => ({
   ),
 }));
 vi.mock("@/components/marketplace/buyer-invitations", () => ({
+  useInvitedListings: () => new Set(),
+  InvitedYouChip: () => null,
   NdaSentDialog: (props: Record<string, unknown>) => (
     <div data-name="NdaSentDialog" {...props}>
       {props["children"] as React.ReactNode}
@@ -752,6 +763,8 @@ vi.mock("@/components/marketplace/fav-view-card", () => ({
   publicStatusSentence: () => "",
 }));
 vi.mock("@/components/marketplace/listing-panel", () => ({
+  useNdaStatuses: () => ({ data: {} }),
+  NdaApprovedBadge: () => null,
   AdvisorNdaButton: (props: Record<string, unknown>) => (
     <div data-name="AdvisorNdaButton" {...props}>
       {props["children"] as React.ReactNode}
@@ -1372,7 +1385,12 @@ vi.mock("@/lib/investors.functions", () => ({
     { key: "InvestorListItem" },
   ),
 }));
-import { InvestorBrowse } from "../../src/components/marketplace/investor-browse";
+vi.mock("@/lib/hidden-profiles.functions", () => ({ listMarketplaceTeasers: vi.fn() }));
+vi.mock("@/lib/pipeline.functions", () => ({ myNdaRequestDates: vi.fn() }));
+vi.mock("@/lib/invitations.functions", () => ({ markListingViewed: vi.fn() }));
+vi.mock("@/components/marketplace/plan-strip", () => ({ ClosedListingCard: () => null }));
+import { Route as BrowseRoute } from "../../src/routes/_authenticated/marketplace.browse";
+import { InvestorBrowse, InvestorDetail } from "../../src/components/marketplace/investor-browse";
 import { SellerFavourites } from "../../src/components/marketplace/seller-favourites";
 import {
   AdvisorBrowse,
@@ -1388,8 +1406,15 @@ function BuyerWatchlist() {
   if (!Page) throw new Error("Buyer watchlist unavailable");
   return <Page />;
 }
+function BuyerBrowse() {
+  const Page = BrowseRoute.options.component;
+  if (!Page) throw new Error("Buyer browse unavailable");
+  return <Page />;
+}
 let tree: ReactTestRenderer | undefined;
 const targets = [
+  { name: "Browse listings", card: "StandardListingCard", component: () => <BuyerBrowse /> },
+  { name: "Browse marketplace", card: "StandardInvestorCard", component: () => <AdvisorBrowse /> },
   { name: "Browse investors", card: "StandardInvestorCard", component: () => <InvestorBrowse /> },
   {
     name: "Browse advisors",
@@ -1428,6 +1453,8 @@ beforeEach(() => {
   state.page = 1;
   state.view = "grid";
   state.persona = "seller";
+  state.language = "en";
+  state.mixed = false;
   state.storage.clear();
   state.listeners.clear();
   const storage = {
@@ -1453,7 +1480,8 @@ for (const target of targets) {
         state.view = view;
         state.storage.set("sp2.advisors.view", view);
         state.storage.set("ps-businesses-wanted-layout", view);
-        if (target.name === "Buyer watchlist") state.persona = "buyer";
+        if (target.name === "Buyer watchlist" || target.name === "Browse listings")
+          state.persona = "buyer";
       });
       it("defaults to 12 and supports 24 and 48, keeping the full filtered total", async () => {
         await render(target);
@@ -1552,7 +1580,8 @@ for (const target of targets) {
       state.view = view;
       state.storage.set("sp2.advisors.view", view);
       state.storage.set("ps-businesses-wanted-layout", view);
-      if (target.name === "Buyer watchlist") state.persona = "buyer";
+      if (target.name === "Buyer watchlist" || target.name === "Browse listings")
+        state.persona = "buyer";
       await render(target);
       await act(async () => pager().props.onPage(4));
       await act(async () => {
@@ -1609,7 +1638,8 @@ for (const target of targets) {
     state.view = "split";
     state.storage.set("sp2.advisors.view", "split");
     state.storage.set("ps-businesses-wanted-layout", "split");
-    if (target.name === "Buyer watchlist") state.persona = "buyer";
+    if (target.name === "Buyer watchlist" || target.name === "Browse listings")
+      state.persona = "buyer";
     await render(target);
     function selected() {
       return root()
@@ -1621,7 +1651,9 @@ for (const target of targets) {
                 ? "BrowseSelectable"
                 : target.name === "Browse advisors"
                   ? "FirmCard"
-                  : "FavViewCard") &&
+                  : target.name === "Browse marketplace"
+                    ? "StandardInvestorCard"
+                    : "FavViewCard") &&
             (x.props.selected || x.props.open),
         );
     }
@@ -1640,14 +1672,17 @@ for (const target of targets) {
     const second = selected();
     expect(second).toBeDefined();
     // Compare the selected business object, not its presentation or wording.
-    expect(second?.props.name ?? second?.props.f?.id ?? second?.props.id).not.toBe(
-      firstData?.name ?? firstData?.f?.id ?? firstData?.id,
-    );
+    expect(
+      second?.props.name ?? second?.props.f?.id ?? second?.props.i?.id ?? second?.props.id,
+    ).not.toBe(firstData?.name ?? firstData?.f?.id ?? firstData?.i?.id ?? firstData?.id);
     await act(async () => arrow("Previous page").props.onClick());
     expect(pager().props.page).toBe(1);
-    expect(selected()?.props.name ?? selected()?.props.f?.id ?? selected()?.props.id).toBe(
-      firstData?.name ?? firstData?.f?.id ?? firstData?.id,
-    );
+    expect(
+      selected()?.props.name ??
+        selected()?.props.f?.id ??
+        selected()?.props.i?.id ??
+        selected()?.props.id,
+    ).toBe(firstData?.name ?? firstData?.f?.id ?? firstData?.i?.id ?? firstData?.id);
   });
 }
 
@@ -1657,7 +1692,8 @@ for (const target of targets.filter((x) => x.name.includes("watchlist"))) {
       state.rows = fixture(14);
       state.page = 2;
       state.view = view;
-      if (target.name === "Buyer watchlist") state.persona = "buyer";
+      if (target.name === "Buyer watchlist" || target.name === "Browse listings")
+        state.persona = "buyer";
       await render(target);
       state.rows = state.rows.filter((x) => x.id !== "item-13");
       await act(async () => tree?.update(target.component()));
@@ -1671,7 +1707,7 @@ for (const target of targets.filter((x) => x.name.includes("watchlist"))) {
   }
 }
 
-it("leaves Advisor Browse marketplace unpaged", async () => {
+it("pages Advisor Browse marketplace with the shared controls", async () => {
   await act(async () => {
     tree = create(<AdvisorBrowse />);
   });
@@ -1679,6 +1715,89 @@ it("leaves Advisor Browse marketplace unpaged", async () => {
     root()
       .findAllByType("div")
       .filter((x) => x.props["data-name"] === "StandardInvestorCard"),
-  ).toHaveLength(61);
-  expect(root().findAllByType(BrowsePagination)).toHaveLength(0);
+  ).toHaveLength(12);
+  expect(pager().props.total).toBe(61);
 });
+
+for (const view of ["grid", "split", "list"]) {
+  it(`Browse marketplace ${view}: role filters retain full totals and reset the page`, async () => {
+    state.view = view;
+    state.mixed = true;
+    await act(async () => {
+      tree = create(<AdvisorBrowse />);
+    });
+    expect(pager().props.total).toBe(61);
+    await act(async () => pager().props.onPage(3));
+    const tabs = root()
+      .findAllByType("button")
+      .filter((x) => x.props.role === "tab");
+    const sellers = tabs[1];
+    const buyers = tabs[2];
+    if (!sellers || !buyers) throw new Error("Role filters missing");
+    await act(async () => sellers.props.onClick());
+    expect(state.page).toBe(1);
+    expect(pager().props.total).toBe(30);
+    await act(async () => pager().props.onPage(2));
+    await act(async () => buyers.props.onClick());
+    expect(state.page).toBe(1);
+    expect(pager().props.total).toBe(31);
+  });
+}
+for (const target of targets.filter(
+  (x) => x.name === "Browse listings" || x.name === "Browse marketplace",
+)) {
+  for (const view of ["grid", "split", "list"]) {
+    for (const language of ["en", "th"]) {
+      it(`${target.name} ${view} ${language}: remembers 48 shared with the other pages`, async () => {
+        state.persona = target.name === "Browse listings" ? "buyer" : "advisor";
+        state.view = view;
+        state.language = language;
+        state.storage.set(BROWSE_PER_PAGE_KEY, "48");
+        await render(target);
+        expect(pager().props.size).toBe(48);
+        expect(pager().props.to).toBe(48);
+        expect(pager().props.total).toBe(61);
+      });
+    }
+  }
+}
+
+for (const view of ["grid", "split", "list"]) {
+  it(`Browse listings ${view}: the header count tracks the filtered range`, async () => {
+    state.persona = "buyer";
+    state.view = view;
+    await act(async () => {
+      tree = create(<BuyerBrowse />);
+    });
+    const header = control("BrowseHeader");
+    if (!header) throw new Error("Header missing");
+    await act(async () => pager().props.onPage(2));
+    const count = header.findByType(BrowseCount);
+    expect([count.props.from, count.props.to, count.props.total]).toEqual([13, 24, 61]);
+    await act(async () => header.props.setQ("matched"));
+    expect([count.props.from, count.props.to, count.props.total]).toEqual([1, 12, 30]);
+  });
+}
+
+for (const view of ["grid", "list"]) {
+  it(`Browse marketplace ${view}: opening a page-two item retains that item's panel`, async () => {
+    state.view = view;
+    vi.stubGlobal("requestAnimationFrame", vi.fn());
+    await act(async () => {
+      tree = create(<AdvisorBrowse />);
+    });
+    await act(async () => pager().props.onPage(2));
+    const first = root()
+      .findAllByType("div")
+      .find((x) =>
+        view === "grid"
+          ? x.props["data-name"] === "StandardInvestorCard"
+          : x.props.role === "button",
+      );
+    if (!first) throw new Error("Item missing");
+    await act(async () => first.props.onClick());
+    expect(state.page).toBe(2);
+    const panel = root().findByType(InvestorDetail);
+    expect(panel.props.i.id).toBe("item-12");
+  });
+}

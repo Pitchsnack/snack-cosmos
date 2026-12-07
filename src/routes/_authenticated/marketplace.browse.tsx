@@ -1,3 +1,5 @@
+import { BrowseCount, BrowsePagination } from "@/components/shared/browse-pagination";
+import { useBrowsePagination, usePageSelection } from "@/hooks/use-browse-pagination";
 import { browsePage } from "@/lib/browse-pagination";
 import { StandardListingCard } from "@/components/marketplace/standard-listing-card";
 import { FavViewCard, type FavView } from "@/components/marketplace/fav-view-card";
@@ -5,7 +7,7 @@ import { PrivateListingPanel } from "@/components/marketplace/private-listing-pa
 import { listFavourites } from "@/lib/favourites.functions";
 import { ListingBrowseListRow } from "@/components/marketplace/browse-list-rows";
 import { PRICE_BANDS, bandInText } from "@/lib/asking-price";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -251,7 +253,7 @@ function BrowseListingsPage({
     [teasers],
   );
 
-  const items = useMemo(() => {
+  const filteredItems = useMemo(() => {
     const needle = q.trim().toLowerCase();
     return teasers.filter((t) => {
       const l = t.listing;
@@ -275,18 +277,27 @@ function BrowseListingsPage({
     });
   }, [teasers, q, sector, deal, price]);
 
+  const hasFilter = !!q || sector !== "all" || deal !== "all" || price !== "all";
+  const paging = useBrowsePagination<Teaser | ClosedTeaser>(
+    [...filteredItems, ...(!hasFilter && !ownOnly ? closedItems : [])],
+    [q, sector, deal, price, view],
+    !ownOnly,
+    !isLoading && data !== undefined,
+  );
+  const items = paging.rows.filter((x): x is Teaser => !("closed" in x));
+  const pagedClosed = paging.rows.filter((x): x is ClosedTeaser => "closed" in x);
+  usePageSelection(paging.page, () => setSelected(null));
   const current = items.find((t) => t.id === selected) ?? items[0] ?? null;
   const modal = teasers.find((t) => t.id === modalId) ?? null;
-  const hasFilter = !!q || sector !== "all" || deal !== "all" || price !== "all";
   const th = useTranslation().language === "th";
   const matches = useBrowseMatches();
   const tagOf = (id: string) => (buyer && matches[id] ? <MatchTag side="buyer" /> : undefined);
 
-  const listRef = useRef<HTMLDivElement>(null);
+  const listRef = paging.listRef;
   const splitFixed = wide && (ownOnly || view === "split") && !isLoading && items.length > 0;
   useEffect(() => {
     listRef.current?.scrollTo({ top: 0 });
-  }, [q, sector, deal, price]);
+  }, [q, sector, deal, price, paging.page, listRef]);
 
   return (
     <div
@@ -330,9 +341,9 @@ function BrowseListingsPage({
               setPrice("all");
             }}
             count={
-              th
-                ? `แสดง ${items.length} รายการ`
-                : `Showing ${items.length} listing${items.length === 1 ? "" : "s"}`
+              <div ref={paging.countRef} className="browse-paging-count">
+                <BrowseCount {...paging} th={th} noun={th ? "รายการ" : "listings"} />
+              </div>
             }
             filters={
               <>
@@ -373,7 +384,7 @@ function BrowseListingsPage({
             <Skeleton key={i} className="h-[453px] rounded-[14px]" />
           ))}
         </div>
-      ) : items.length === 0 ? (
+      ) : paging.total === 0 ? (
         <div className="rounded-lg border border-border bg-card py-16 text-center text-sm text-muted-foreground shadow-card">
           <Store className="mx-auto mb-2 h-8 w-8 opacity-50" />
           <p>
@@ -397,7 +408,7 @@ function BrowseListingsPage({
             </div>
           ))}
           {!hasFilter &&
-            closedItems.map((c) => <ClosedListingCard key={c.id} c={c} star={star(c.id)} />)}
+            pagedClosed.map((c) => <ClosedListingCard key={c.id} c={c} star={star(c.id)} />)}
         </div>
       ) : ownOnly || view === "split" ? (
         <div
@@ -407,39 +418,45 @@ function BrowseListingsPage({
               : "grid items-start gap-[18px] min-[1100px]:grid-cols-[400px_minmax(0,1fr)]"
           }
         >
-          <div
-            ref={listRef}
-            className={
-              splitFixed
-                ? "min-h-0 space-y-3 overflow-y-scroll pr-2 [scrollbar-gutter:stable]"
-                : "space-y-3"
-            }
-          >
-            {items.map((t) => (
-              <div key={t.id} data-flight-src={t.id}>
-                {ownOnly ? (
-                  <StandardListingCard
-                    tag={tagOf(t.id)}
-                    l={t.listing}
-                    deal={t}
-                    selected={wide && current?.id === t.id}
-                    onSelect={() => {
+          <div className="browse-page-column">
+            <div
+              ref={listRef}
+              data-page-list
+              className={
+                splitFixed
+                  ? "min-h-0 space-y-3 overflow-y-scroll pr-2 [scrollbar-gutter:stable]"
+                  : "space-y-3"
+              }
+            >
+              {items.map((t) => (
+                <div key={t.id} data-flight-src={t.id}>
+                  {ownOnly ? (
+                    <StandardListingCard
+                      tag={tagOf(t.id)}
+                      l={t.listing}
+                      deal={t}
+                      selected={wide && current?.id === t.id}
+                      onSelect={() => {
+                        if (wide) setSelected(t.id);
+                        else setModalId(t.id);
+                      }}
+                      status={ndaOf(t.id)}
+                    />
+                  ) : (
+                    tabbed(t, wide && current?.id === t.id, (v) => {
+                      setView(t.id, v);
                       if (wide) setSelected(t.id);
                       else setModalId(t.id);
-                    }}
-                    status={ndaOf(t.id)}
-                  />
-                ) : (
-                  tabbed(t, wide && current?.id === t.id, (v) => {
-                    setView(t.id, v);
-                    if (wide) setSelected(t.id);
-                    else setModalId(t.id);
-                  })
-                )}
-              </div>
-            ))}
-            {!hasFilter &&
-              closedItems.map((c) => <ClosedListingCard key={c.id} c={c} star={star(c.id)} />)}
+                    })
+                  )}
+                </div>
+              ))}
+              {!hasFilter &&
+                pagedClosed.map((c) => <ClosedListingCard key={c.id} c={c} star={star(c.id)} />)}
+            </div>
+            {!ownOnly && (
+              <BrowsePagination {...paging} th={th} noun={th ? "รายการ" : "listings"} compact />
+            )}
           </div>
           {wide && (
             <div className="flex min-h-0 min-w-0 flex-col overflow-hidden rounded-[14px] border border-border bg-card shadow-sm">
@@ -479,8 +496,17 @@ function BrowseListingsPage({
             </div>
           ))}
           {!hasFilter &&
-            closedItems.map((c) => <ClosedListingCard key={c.id} c={c} star={star(c.id)} />)}
+            pagedClosed.map((c) => <ClosedListingCard key={c.id} c={c} star={star(c.id)} />)}
         </div>
+      )}
+
+      {!ownOnly && !isLoading && (view !== "split" || paging.total === 0) && (
+        <BrowsePagination
+          {...paging}
+          th={th}
+          noun={th ? "รายการ" : "listings"}
+          compact={view === "split"}
+        />
       )}
 
       <Dialog open={!!modalId} onOpenChange={(o) => !o && setModalId(null)}>

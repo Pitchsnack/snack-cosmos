@@ -286,13 +286,13 @@ function AdvisorMarket({ mode }: { mode: "browse" | "favourites" }) {
   const filteredItems = filtered.filter(matchesSearch);
   const paging = useBrowsePagination(
     filteredItems,
-    [side, q, sector, deal, price, type, country, aum, ticket, revenue, view],
-    fav,
-    !isLoading && !stars.isLoading,
+    [side, q, sector, deal, price, type, country, aum, ticket, revenue],
+    true,
+    !isLoading && (!fav || !stars.isLoading),
   );
   const items = paging.rows;
   usePageSelection(paging.page, () => {
-    if (fav) setSelected(null);
+    setSelected(null);
   });
 
   const allListings = universe.filter(
@@ -410,18 +410,28 @@ function AdvisorMarket({ mode }: { mode: "browse" | "favourites" }) {
   };
 
   const th = useTranslation().language === "th";
+  const pageNoun = fav
+    ? th
+      ? "รายการที่ติดตาม"
+      : "in your watchlist"
+    : side === "sellers"
+      ? th
+        ? "ผู้ขาย"
+        : "sellers"
+      : side === "buyers"
+        ? th
+          ? "ผู้ซื้อ"
+          : "buyers"
+        : th
+          ? "ผู้ขายและผู้ซื้อ"
+          : "sellers and buyers";
   const pageCount = (
     <div ref={paging.countRef} className="browse-paging-count">
-      <BrowseCount {...paging} th={th} noun={th ? "รายการที่ติดตาม" : "in your watchlist"} />
+      <BrowseCount {...paging} th={th} noun={pageNoun} />
     </div>
   );
   const pager = (compact = false) => (
-    <BrowsePagination
-      {...paging}
-      th={th}
-      noun={th ? "รายการที่ติดตาม" : "in your watchlist"}
-      compact={compact}
-    />
+    <BrowsePagination {...paging} th={th} noun={pageNoun} compact={compact} />
   );
   const anyFilter =
     !!q ||
@@ -623,7 +633,15 @@ function AdvisorMarket({ mode }: { mode: "browse" | "favourites" }) {
                 ? "ผู้ขายและผู้ซื้อที่ท่านติดดาว"
                 : subtitle
           }
-          toggle={<ViewToggle value={view} onChange={persist} />}
+          toggle={
+            <ViewToggle
+              value={view}
+              onChange={(next) => {
+                persist(next);
+                paging.onPage(1);
+              }}
+            />
+          }
           q={q}
           setQ={setQ}
           placeholder={
@@ -640,7 +658,7 @@ function AdvisorMarket({ mode }: { mode: "browse" | "favourites" }) {
             setQ("");
             pickSide(side);
           }}
-          count={fav ? "" : th ? `แสดง ${items.length}` : `Showing ${items.length}`}
+          count=""
           lead={tray}
           filters={
             !fav && (
@@ -727,7 +745,7 @@ function AdvisorMarket({ mode }: { mode: "browse" | "favourites" }) {
         <NdaInfoStrip role="advisor" />
       </div>
 
-      {fav && (view !== "split" || items.length === 0) && pageCount}
+      {(view !== "split" || items.length === 0) && pageCount}
       {loading ? (
         <div className="standard-card-grid">
           {Array.from({ length: 6 }).map((_, i) => (
@@ -754,7 +772,7 @@ function AdvisorMarket({ mode }: { mode: "browse" | "favourites" }) {
           }
         >
           <div className="browse-page-column">
-            {fav && pageCount}
+            {pageCount}
             <div
               ref={listRef}
               data-page-list
@@ -772,7 +790,7 @@ function AdvisorMarket({ mode }: { mode: "browse" | "favourites" }) {
                 </div>
               ))}
             </div>
-            {fav && pager(true)}
+            {pager(true)}
           </div>
           {wide && (
             <div className="flex min-h-0 min-w-0 flex-col overflow-hidden rounded-[14px] border border-border bg-card shadow-sm">
@@ -873,7 +891,7 @@ function AdvisorMarket({ mode }: { mode: "browse" | "favourites" }) {
           ))}
         </div>
       )}
-      {fav && !loading && (view !== "split" || items.length === 0) && pager(view === "split")}
+      {!loading && (view !== "split" || items.length === 0) && pager(view === "split")}
     </div>
   );
 }
