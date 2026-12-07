@@ -3,10 +3,11 @@ import { approvalDate } from "@/lib/approval-date";
 import { useOpenSellerEdit } from "@/components/my-business/seller-edit-popup";
 import { composeFounderBio } from "@/lib/founder-story";
 import { handoverLine } from "@/lib/hidden-profile";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { DraftFooterText, PendingFooterText, POST_ONLINE_EVENT, POST_TEXT, PostOnlineButton } from "@/components/my-business/post-online-banner";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Clock, Send } from "lucide-react";
+import { Send } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { resumeListing, submitListing, unpublishListing } from "@/lib/approvals.functions";
@@ -36,7 +37,7 @@ export function ApprovalFooter({ profile }: { profile: HiddenProfileRow }) {
   const done = () => refreshListingStatus(qc);
   const doSubmit = useMutation({
     mutationFn: () => submit({ data: { startupId: profile.startup_id } }),
-    onSuccess: async () => { setReviewOpen(false); setFailures([]); setSentOpen(true); await done(); },
+    onSuccess: async () => { setReviewOpen(false); setFailures([]); setSentOpen(true); toast.success(POST_TEXT[language === "th" ? "th" : "en"].toast); await done(); },
     onError: (e: Error) => setFailures([e.message]),
   });
   const doUnpublish = useMutation({
@@ -49,6 +50,11 @@ export function ApprovalFooter({ profile }: { profile: HiddenProfileRow }) {
     onSuccess: async () => { toast.success(t("Live again in Browse listings.")); await done(); },
     onError: (e: Error) => toast.error(e.message),
   });
+  useEffect(() => {
+    const open = (e: Event) => { if ((e as CustomEvent<string>).detail === profile.startup_id) { setFailures([]); setReviewOpen(true); } };
+    window.addEventListener(POST_ONLINE_EVENT, open);
+    return () => window.removeEventListener(POST_ONLINE_EVENT, open);
+  }, [profile.startup_id]);
   const st = useQuery({
     queryKey: ["review-startup", profile.startup_id],
     queryFn: () => loadStartup({ data: { id: profile.startup_id } }),
@@ -94,23 +100,25 @@ export function ApprovalFooter({ profile }: { profile: HiddenProfileRow }) {
       {state === "live"
         ? <span>{t("Live in Browse listings since {date}").replace("{date}", approvalDate(profile.published_at, language))}</span>
         : state === "pending"
-          ? <span>{t("Submitted on {date}").replace("{date}", approvalDate(profile.submitted_at, language))} · {t("buyers can't find your listing yet")}</span>
+          ? <PendingFooterText sentAt={profile.submitted_at} />
           : state === "changes" || state === "declined"
             ? <span>{t("Fix what PitchSnack asked with Edit information, then register again.")}</span>
             : state === "paused"
               ? <span>{t("Hidden from Browse listings since {date}.").replace("{date}", approvalDate((profile as any).unpublished_at ?? profile.updated_at, language))}</span>
-              : <span><b className="font-semibold text-foreground">Draft</b> · not live yet. Post once: PitchSnack checks your company and publishes your listing together.</span>}
-      <span className="flex flex-col items-end gap-1">
+              : <DraftFooterText />}
+      <span className="flex flex-col items-end gap-1 max-[560px]:w-full">
         {state === "live"
           ? <>
               <Button variant="outline" size="sm" onClick={() => setWithdrawOpen(true)}>{t("Remove your company profile from listing (seller)")}</Button>
               <span className="text-[12.5px] text-[#6B7280]">{t("Your profile becomes private, and new buyers can't contact you.")}</span>
             </>
           : state === "pending"
-            ? <span className="inline-flex min-h-[38px] items-center gap-2 rounded-full border border-[#BFDBFE] bg-[#EFF6FF] px-3.5 text-[13.5px] font-semibold text-[#1D4ED8]"><Clock className="h-4 w-4" />{t("Pending approval")}</span>
+            ? null
             : state === "paused"
               ? <Button size="sm" className="whitespace-normal bg-[#1E2A4A] text-center text-white hover:bg-[#101d43]" disabled={doResume.isPending} onClick={() => doResume.mutate()}>{t("List my company so that buyers can contact me")}</Button>
-              : <Button size="sm" className="bg-[#1E2A4A] text-white hover:bg-[#101d43]" onClick={() => { setFailures([]); setReviewOpen(true); }}><Send className="mr-1.5 h-4 w-4" />{t("Post your profile online")}</Button>}
+              : state === "draft"
+                ? <PostOnlineButton size="md" onClick={() => { setFailures([]); setReviewOpen(true); }} />
+                : <Button size="sm" className="bg-[#1E2A4A] text-white hover:bg-[#101d43]" onClick={() => { setFailures([]); setReviewOpen(true); }}><Send className="mr-1.5 h-4 w-4" />{t("Post your profile online")}</Button>}
       </span>
       <ReviewCompanyDialog open={reviewOpen} role="seller" data={reviewData} failures={failures} submitting={doSubmit.isPending}
         onEdit={(section) => { setReviewOpen(false); openEdit(profile.startup_id, section === "company" ? "private" : "public", section === "company" ? "about" : "description"); }} onSubmit={() => doSubmit.mutate()} onClose={() => setReviewOpen(false)} />

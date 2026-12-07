@@ -21,6 +21,7 @@ import type { HiddenProfileRow } from "@/lib/hidden-profile";
 import { provinceOnly, type ListingSource } from "@/lib/public-listing";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { ApprovalFooter, ApprovedChip } from "@/components/my-business/approval-bits";
+import { PostOnlineBox, requestPostOnline } from "@/components/my-business/post-online-banner";
 import { cn } from "@/lib/utils";
 import { SectionEditLink } from "@/components/common/edit-section";
 import { useAdminReview } from "@/components/my-business/admin-review-context";
@@ -367,6 +368,7 @@ function PublicPanel({ s, pill, onDeleted }: { s: StartupListItem; pill: React.R
           )}
         </div>
       </div>
+      {!adminReview && <SellerPostBox id={s.id} className="mb-4" />}
       {!adminReview && <OwnerHandoverBox kind="startup" id={s.id} onEdit={(p) => openEdit(s.id, p.edit.view ?? "public", p.edit.tab ?? "identity", p.edit.section)} />}
       {!adminReview && <PublicMediaAlert id={s.id} onAdd={() => openEdit(s.id, "private", "images", "media")} />}
       <HiddenProfileTab
@@ -485,6 +487,7 @@ export function MyBusinessProfiles({ items: allItems, openId, resetKey = "" }: {
             onClose={() => closeDeleted(current.id)}
             belowHeader={
               <div className="mt-3">
+                {!adminReview && <SellerPostBox id={current.id} className="mb-4" />}
                 <Intro icon={<Lock className="h-4 w-4" />}>{setupText("Your full company details. Only buyers whose NDA you approve can see this.")}</Intro>
               </div>
             }
@@ -524,6 +527,18 @@ function PanelFooter({ s }: { s: StartupListItem }) {
   const { row } = useHiddenProfile(s.id);
   if (!row) return null;
   return <ApprovalFooter profile={row} />;
+}
+
+/** Setup finished: amber "not posted yet" box until sent, then the blue "sent" box until Admin decides. */
+function SellerPostBox({ id, className }: { id: string; className?: string }) {
+  const { row } = useHiddenProfile(id);
+  const setup = useSellerSetup(id);
+  if (!row || !setup.data?.setupDoneAt) return null;
+  const a = row.approval_status ?? "draft";
+  if (row.status === "live" || (a !== "draft" && a !== "in_review")) return null;
+  return a === "in_review"
+    ? <PostOnlineBox role="seller" state="sent" sentAt={row.submitted_at} className={className} />
+    : <PostOnlineBox role="seller" state="ready" onPost={() => requestPostOnline(row.startup_id)} className={className} />;
 }
 
 function PrivateKindPill({ id }: { id: string }) {

@@ -1,4 +1,5 @@
 import { CompanyScrollLayout } from "./company-scroll-layout";
+import { DraftFooterText, PendingFooterText, POST_TEXT, PostOnlineBox, PostOnlineButton } from "@/components/my-business/post-online-banner";
 import { SetupRequestNotice } from "./setup-request-notice";
 import { CARD_COLUMN_GRID } from "@/components/my-business/card-column";
 import { setupText, tr } from "@/i18n/language";
@@ -14,7 +15,7 @@ import { EditInfoPopup } from "@/components/common/edit-info-popup";
 import { BuyerInvestorEdit, type Data } from "@/components/my-business/buyer-investor-edit";
 import { useOpenProfileEdit } from "@/components/my-business/profile-edit-popup";
 import { useNavigate } from "@tanstack/react-router";
-import { BadgeCheck, Check, ChevronDown, Clock, Info, Lock, Eye, MoreVertical, Pencil, Plus, Trash2, Search, RefreshCw, Send, Star, X } from "lucide-react";
+import { BadgeCheck, Check, ChevronDown, Info, Lock, Eye, MoreVertical, Pencil, Plus, Trash2, Search, RefreshCw, Send, Star, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -496,10 +497,19 @@ export function PublicPanel({ p, org, d, investorId, pill, onEdit, onOpenEdit }:
   const [failures, setFailures] = useState<string[]>([]);
   const reg = useMutation({
     mutationFn: () => registerFn({ data: investorId ? { id: investorId } : {} }),
-    onSuccess: () => { setReviewOpen(false); setFailures([]); setSentOpen(true); void qc.invalidateQueries({ queryKey: KEY }); void qc.invalidateQueries({ queryKey: ["buyer-investor"] }); void qc.invalidateQueries({ queryKey: ["one-step-approvals"] }); void qc.invalidateQueries({ queryKey: ["approval-notice"] }); },
+    onSuccess: () => { setReviewOpen(false); setFailures([]); setSentOpen(true); toast.success(POST_TEXT[language === "th" ? "th" : "en"].toast); void qc.invalidateQueries({ queryKey: KEY }); void qc.invalidateQueries({ queryKey: ["buyer-investor"] }); void qc.invalidateQueries({ queryKey: ["one-step-approvals"] }); void qc.invalidateQueries({ queryKey: ["approval-notice"] }); },
     onError: (e: Error) => setFailures([e.message]),
   });
   const state = appr === "in_review" ? "pending" : appr === "changes_requested" ? "changes" : appr === "declined" ? "declined" : p.status === "live" ? "live" : p.status === "paused" ? "paused" : "draft";
+  const post = () => {
+    // What you want to buy is required: open it in Listing view instead of the review.
+    if (!buyerWantFilled((p as any).suggested_headline, (p as any).suggested_headline_th)) { openProfileEdit({ section: "want", from: "public" }); return; }
+    setFailures([]); setReviewOpen(true);
+  };
+  const sentAt = ((p as any).submitted_at ?? (inv.data?.buyer as any)?.submitted_at ?? null) as string | null;
+  const postBox = !iv || !setupDone || p.status === "live" ? null
+    : state === "pending" ? <PostOnlineBox role="buyer" state="sent" sentAt={sentAt} className="mb-4" />
+    : state === "draft" ? <PostOnlineBox role="buyer" state="ready" onPost={post} className="mb-4" /> : null;
   // Review your company data pop-up: what sellers see + what PitchSnack checks.
   const invRow = inv.data?.investor as any;
   const reviewData: ReviewCompanyData = {
@@ -535,6 +545,7 @@ export function PublicPanel({ p, org, d, investorId, pill, onEdit, onOpenEdit }:
           editLabel="Edit information" onEdit={() => openProfileEdit({ section: "description", from: "public" })} pill={pill}
           deleteDraft={iv ? { kind: "investor", id: iv.id, invalidate: [KEY, ["buyer-investor"]] } : undefined} />
         {iv && <div className="mt-4"><OwnerHandoverBox kind="investor" id={iv.id} onEdit={(x) => openProfileEdit({ section: x.edit.section as never, from: (x.edit.view ?? "public") as never })} /></div>}
+        {postBox}
         {iv && p.status !== "live" && !setupDone && <SetupBanner n={prog.n} N={prog.N} onOpen={() => openWizard()} />}
         <div className="flex flex-col gap-3 rounded-[14px] bg-[#EEF0F4] p-3.5 dark:bg-muted">
           <BuyerBrowseCard {...props} managed={managedIds.has(iv?.id ?? "")} expanded editable={(k) => openProfileEdit({ section: PART_SEC[k], from: "public" })} cardFooter={
@@ -548,27 +559,25 @@ export function PublicPanel({ p, org, d, investorId, pill, onEdit, onOpenEdit }:
         {state === "live"
           ? <span>{setupText("Live in Browse investors since")} {p.live_since ? fmtDateL(p.live_since, language) : "—"} · {org.ndas}{setupText("NDA")}{org.ndas === 1 ? "" : "s"} · {org.lois}{setupText("LOI")}{org.lois === 1 ? "" : "s"}</span>
           : state === "pending"
-            ? <span>{setupText("Submitted on")} {(p as any).submitted_at ? fmtDateL((p as any).submitted_at, language) : "—"}{setupText("· sellers can't find you yet")}</span>
+            ? <PendingFooterText sentAt={sentAt} />
           : state === "changes" || state === "declined"
             ? <span>{setupText("Fix what PitchSnack asked with Edit information, then register again.")}</span>
           : state === "paused"
             ? <span>{setupText("Hidden from Browse investors since")} {fmtDateL(p.updated_at ?? p.live_since ?? new Date().toISOString(), language)}.</span>
             : !setupDone && iv
               ? <span>{setupText("Finish setting up your profile to publish it.")}</span>
-              : <span><b className="font-semibold text-foreground">{setupText("Draft")}</b>{setupText("· not live yet. Post once: PitchSnack checks your firm and publishes your profile together.")}</span>}
+              : <DraftFooterText />}
         {state === "live"
           ? <Button variant="outline" size="sm" onClick={() => setWithdrawOpen(true)}>{setupText("Remove your company profile from listing")}</Button>
           : state === "pending"
-            ? <span className="inline-flex min-h-[38px] items-center gap-2 rounded-full border border-[#BFDBFE] bg-[#EFF6FF] px-3.5 text-[13.5px] font-semibold text-[#1D4ED8]"><Clock className="h-4 w-4" />{setupText("Pending approval")}</span>
+            ? null
           : state === "paused"
             ? <Button size="sm" className="whitespace-normal bg-[#1E2A4A] text-center text-white hover:bg-[#101d43]" disabled={listing.isPending} onClick={() => listing.mutate("live")}>{setupText("List my company so that sellers can contact me")}</Button>
           : state === "draft" && !setupDone && iv
             ? <Button size="sm" className="bg-[#1E2A4A] text-white hover:bg-[#101d43]" onClick={() => openWizard()}>{setupText("Finish setup to publish")}</Button>
-            : <Button size="sm" className="bg-[#1E2A4A] text-white hover:bg-[#101d43]" onClick={() => {
-                // What you want to buy is required: open it in Listing view instead of the review.
-                if (!buyerWantFilled((p as any).suggested_headline, (p as any).suggested_headline_th)) { openProfileEdit({ section: "want", from: "public" }); return; }
-                setFailures([]); setReviewOpen(true);
-              }}><Send className="mr-1.5 h-4 w-4" />{setupText("Post your profile online")}</Button>}
+            : state === "draft"
+              ? <PostOnlineButton size="md" onClick={post} />
+              : <Button size="sm" className="bg-[#1E2A4A] text-white hover:bg-[#101d43]" onClick={post}><Send className="mr-1.5 h-4 w-4" />{setupText("Post your profile online")}</Button>}
       </div>
       <ReviewCompanyDialog open={reviewOpen} role="buyer" data={reviewData} failures={failures} submitting={reg.isPending}
         onEdit={(section) => { setReviewOpen(false); openProfileEdit({ section: section === "company" ? "company" : "description", from: section === "company" ? "private" : "public" }); }}

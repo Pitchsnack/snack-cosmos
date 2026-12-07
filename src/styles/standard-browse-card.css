@@ -24,7 +24,10 @@
 .standard-card-status-requested { background:var(--standard-request-bg); border-color:var(--standard-request-edge); color:var(--standard-request-ink); }
 .standard-card-status-approved,.standard-card-badge { background:var(--standard-green-bg); border-color:var(--standard-green-edge); color:var(--standard-green); }
 .standard-card-owner-status { background:var(--standard-chip); border-color:var(--standard-hidden-edge); color:var(--standard-hidden-ink); }
-.standard-card-owner-status[data-status="pending"] { background:var(--standard-request-bg); border-color:var(--standard-request-edge); color:var(--standard-request-ink); }
+.standard-card-owner-status[data-status="draft_ready"] { background:#FEF3C7; border-color:#FDE68A; color:#92400E; }
+.standard-card-owner-status[data-status="draft_ready"]::before,.standard-card-owner-status[data-status="pending"]::before { content:""; display:inline-block; width:6px; height:6px; margin-right:5px; border-radius:999px; vertical-align:1px; background:#F59E0B; }
+.standard-card-owner-status[data-status="pending"]::before { background:#3B82F6; }
+.standard-card-owner-status[data-status="pending"] { background:#EFF6FF; border-color:#BFDBFE; color:#1D4ED8; }
 .standard-card-owner-status[data-status="changes"],.standard-card-owner-status[data-status="live_edits_pending"] { background:var(--standard-fit); border-color:var(--standard-request-edge); color:var(--standard-fit-ink); }
 .standard-card-owner-status[data-status="rejected"] { background:color-mix(in srgb,var(--destructive) 10%,var(--card)); border-color:var(--destructive); color:var(--destructive); }
 .standard-card-owner-status[data-status="live"] { background:var(--standard-green-bg); border-color:var(--standard-green-edge); color:var(--standard-green); }

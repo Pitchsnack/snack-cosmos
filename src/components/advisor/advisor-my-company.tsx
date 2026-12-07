@@ -1,4 +1,5 @@
 import { CompanyScrollLayout } from "@/components/my-business/company-scroll-layout";
+import { DraftFooterText, PendingFooterText, POST_TEXT, PostOnlineBox, PostOnlineButton } from "@/components/my-business/post-online-banner";
 import { SetupRequestNotice } from "@/components/my-business/setup-request-notice";
 import { CARD_COLUMN_GRID } from "@/components/my-business/card-column";
 import { licenceName } from "@/lib/advisor-licences";
@@ -18,7 +19,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import {
-  Building2, Check, ChevronDown, Clock, ExternalLink, FileText, Info, LayoutList, MapPin, MoreVertical, Navigation, Pencil,
+  Building2, Check, ChevronDown, ExternalLink, FileText, Info, LayoutList, MapPin, MoreVertical, Navigation, Pencil,
   Flag, Loader2, Plus, RefreshCw, Search, Send, ShieldCheck, Star, X,
 } from "lucide-react";
 import { registerAdvisorFirm } from "@/lib/approvals-one-step.functions";
@@ -363,7 +364,7 @@ export function FirmPanel({ f, client, views, onDeletedDraft }: { f: AdvisorFirm
   const [failures, setFailures] = useState<string[]>([]);
   const reg = useMutation({
     mutationFn: () => registerFn({ data: { firmId: f.id } }),
-    onSuccess: () => { setReviewOpen(false); setFailures([]); setSentOpen(true); void qc.invalidateQueries({ queryKey: ADVISOR_FIRMS_KEY }); void qc.invalidateQueries({ queryKey: ["approval-notice"] }); },
+    onSuccess: () => { setReviewOpen(false); setFailures([]); setSentOpen(true); toast.success(POST_TEXT[language === "th" ? "th" : "en"].toast); void qc.invalidateQueries({ queryKey: ADVISOR_FIRMS_KEY }); void qc.invalidateQueries({ queryKey: ["approval-notice"] }); },
     onError: (e: Error) => setFailures([e.message]),
   });
   const reviewData: ReviewCompanyData = {
@@ -459,6 +460,8 @@ export function FirmPanel({ f, client, views, onDeletedDraft }: { f: AdvisorFirm
         {client && f.description && <AboutSection f={f} />}
         {client && <ClientFacts f={f} />}
         {!client && <>
+        {f.status !== "live" && f.status !== "paused" && f.verification?.state === "pending" && <PostOnlineBox role="advisor" state="sent" sentAt={f.verificationRequestedAt} />}
+        {f.status === "draft" && !["pending", "re_check", "more_info", "declined"].includes(f.verification?.state ?? "") && <PostOnlineBox role="advisor" state="ready" disabled={!complete} onPost={() => { setFailures([]); setReviewOpen(true); }} />}
         {f.verification?.state === "more_info" && <FirmNotice state="more_info" note={f.verification.note} fields={f.verification.fields} />}
         {f.verification?.state === "declined" && <FirmNotice state="declined" note={f.verification.declineNote} fields={[]} reason={f.verification.reason} />}
         <IntroFold
@@ -563,8 +566,7 @@ export function FirmPanel({ f, client, views, onDeletedDraft }: { f: AdvisorFirm
           </>
         ) : f.verification?.state === "pending" ? (
           <>
-            <span>{setupText("Submitted · sellers and buyers can't find you yet")}</span>
-            <span className="inline-flex min-h-[38px] items-center gap-2 rounded-full border border-[#BFDBFE] bg-[#EFF6FF] px-3.5 text-[13.5px] font-semibold text-[#1D4ED8]"><Clock className="h-4 w-4" />{setupText("Pending approval")}</span>
+            <PendingFooterText sentAt={f.verificationRequestedAt} />
           </>
         ) : f.verification?.state === "more_info" || f.verification?.state === "declined" ? (
           <>
@@ -578,8 +580,8 @@ export function FirmPanel({ f, client, views, onDeletedDraft }: { f: AdvisorFirm
           </>
         ) : (
           <>
-            <span><b className="font-semibold text-foreground">{setupText("Draft")}</b>{setupText("· not live yet. Post once: PitchSnack checks your firm and publishes your profile together.")}{!complete && <> <span className="text-muted-foreground">{setupText("Finish the checklist first.")}</span></>}</span>
-            <Button size="sm" disabled={!complete} title={complete ? undefined : "Complete the checklist first"} onClick={() => { setFailures([]); setReviewOpen(true); }} className="bg-[#1E2A4A] text-white hover:bg-[#1E2A4A]/90"><Send className="mr-1.5 h-4 w-4" />{setupText("Post your profile online")}</Button>
+            <span className="inline-flex flex-wrap items-center gap-x-2"><DraftFooterText />{!complete && <span className="text-muted-foreground">{setupText("Finish the checklist first.")}</span>}</span>
+            <PostOnlineButton size="md" disabled={!complete} title={complete ? undefined : "Complete the checklist first"} onClick={() => { setFailures([]); setReviewOpen(true); }} />
           </>
         )}
       </div>

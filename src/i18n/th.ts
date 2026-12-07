@@ -331,6 +331,7 @@ const TH_BASE: Record<string, string> = {
   "Find Investors Aligned With Your Business: 1 decision is waiting for you.": "ค้นหานักลงทุนที่เหมาะกับธุรกิจของคุณ: มี 1 รายการรอการตัดสินใจ",
   "Open my listing": "เปิดประกาศของฉัน",
   "Pending approval": "รออนุมัติ",
+  "Draft · Not yet published": "ฉบับร่าง · ยังไม่เผยแพร่",
   Tracking: "ติดตามดีล",
   "Loading…": "กำลังโหลด…",
   "Waiting on you": "รอคุณดำเนินการ",

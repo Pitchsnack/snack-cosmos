@@ -150,6 +150,8 @@ export type AdvisorFirm = {
   status: FirmStatus; liveSince: string | null; verifiedAt: string | null; updatedAt: string;
   verification?: { state: string; note: string | null; fields: string[]; reason: string | null; declineNote: string | null };
   setupReached?: string | null; setupAnswered: string[]; setupDoneAt: string | null; wizard: WizardState;
+  /** When the firm was last sent for approval (advisor_firms.verification_requested_at). */
+  verificationRequestedAt?: string | null;
   team: FirmTeam[]; credentials: FirmCredential[]; documents: FirmDocument[]; reviews: FirmReview[];
 };
 

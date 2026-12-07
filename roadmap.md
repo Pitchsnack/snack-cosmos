@@ -445,3 +445,5 @@
 # Browse listings and marketplace paging (Dec 7)
 - [x] Reuse shared count, remembered size and full/compact paging on both pages without changing access or records.
 - [x] 186 Browse/card/filter tests and 23 Pipeline paging tests pass; automatic build passes, new lines are lint-clean, shared header findings decrease, and the existing 32-pass/9-fail architecture baseline remains. No records, sign-in or browser checks.
+
+- [x] Dec 7: My Company "Post your profile online" box, footer and pill for sellers, buyers and advisors

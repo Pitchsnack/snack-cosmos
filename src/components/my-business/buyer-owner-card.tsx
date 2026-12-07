@@ -86,7 +86,7 @@ export function BuyerOwnerCard({ p, org, d, managed = false, selected, onClick, 
   className?: string;
   exclusive?: boolean;
 }) {
-  return <StandardInvestorCard i={buyerOwnerInvestor(p, org, d, managed)} privateData={exclusive && d ? buyerOwnerPrivate(d) : null} ownerStatus={buyerOwnerStatus({ ...p, approval_status: d?.buyer.approval_status ?? (p as BuyerWithPublished).approval_status })}
+  return <StandardInvestorCard i={buyerOwnerInvestor(p, org, d, managed)} privateData={exclusive && d ? buyerOwnerPrivate(d) : null} ownerStatus={buyerOwnerStatus({ ...p, approval_status: d?.buyer.approval_status ?? (p as BuyerWithPublished).approval_status }, !!(d?.investor as { setup_done_at?: string | null } | undefined)?.setup_done_at)}
     selected={selected} onClick={onClick} className={className} />;
 }
 
@@ -97,7 +97,7 @@ export function BuyerOwnerListRow({ p, org, d, managed = false, onOpen }: {
   managed?: boolean;
   onOpen: () => void;
 }) {
-  return <InvestorBrowseListRow i={buyerOwnerInvestor(p, org, d, managed)} ownerStatus={buyerOwnerStatus({ ...p, approval_status: d?.buyer.approval_status ?? (p as BuyerWithPublished).approval_status })} onOpen={onOpen} />;
+  return <InvestorBrowseListRow i={buyerOwnerInvestor(p, org, d, managed)} ownerStatus={buyerOwnerStatus({ ...p, approval_status: d?.buyer.approval_status ?? (p as BuyerWithPublished).approval_status }, !!(d?.investor as { setup_done_at?: string | null } | undefined)?.setup_done_at)} onOpen={onOpen} />;
 }
 
 /** Hook boundary shared by the primary buyer profile and Control's authorised extra profiles. */

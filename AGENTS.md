@@ -80,3 +80,4 @@
 - Register controls opt into RegisterConfirm elevation and explicit focus return; shared dialog defaults stay unchanged so unrelated Admin confirmations are report-only.
 
 - Full register extraction uses database-claimed single-page jobs and managed scheduler authentication; the queue arms scheduler 7 only while pending and never runs from browser polling, preserving cross-request retries and one-company execution.
+- My Company posting box, footer and Draft-ready/Pending pills share post-online-banner.tsx; owner-status draft_ready needs setup-done, and the seller box reaches its footer's existing review pop-up via a window event so submission stays in one place.

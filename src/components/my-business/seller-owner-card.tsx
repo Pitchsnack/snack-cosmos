@@ -1,3 +1,4 @@
+import { useSellerSetup } from "@/components/my-business/signup-welcome";
 import { useTranslation } from "@/i18n/language";
 import { StandardListingCard } from "@/components/marketplace/standard-listing-card";
 import { ListingBrowseListRow } from "@/components/marketplace/browse-list-rows";
@@ -68,7 +69,8 @@ export function sellerOwnerPrivate(s: StartupListItem, lang: "en" | "th" = "en")
   };
 }
 
-export function SellerOwnerCard({ s, row, hasFinancials = false, coverUrl, managed = false, selected, onSelect, className, exclusive = false }: {
+export function SellerOwnerCard({ s, row, hasFinancials = false, coverUrl, managed = false, selected, onSelect, className, exclusive = false, setupDone }: {
+  setupDone?: boolean;
   s: StartupListItem;
   row: HiddenProfileRow | null | undefined;
   hasFinancials?: boolean;
@@ -81,10 +83,11 @@ export function SellerOwnerCard({ s, row, hasFinancials = false, coverUrl, manag
 }) {
   const { language } = useTranslation();
   const listing = { ...sellerOwnerListing(s, row, hasFinancials, coverUrl), managed };
-  return <StandardListingCard l={listing} deal={sellerOwnerDeal(row)} publicOnly={!exclusive} privateData={exclusive ? sellerOwnerPrivate(s, language) : null} ownerStatus={sellerOwnerStatus(row)} selected={selected} onSelect={onSelect} className={className} />;
+  return <StandardListingCard l={listing} deal={sellerOwnerDeal(row)} publicOnly={!exclusive} privateData={exclusive ? sellerOwnerPrivate(s, language) : null} ownerStatus={sellerOwnerStatus(row, setupDone)} selected={selected} onSelect={onSelect} className={className} />;
 }
 
-export function SellerOwnerListRow({ s, row, hasFinancials = false, coverUrl, managed = false, onOpen }: {
+export function SellerOwnerListRow({ s, row, hasFinancials = false, coverUrl, managed = false, onOpen, setupDone }: {
+  setupDone?: boolean;
   s: StartupListItem;
   row: HiddenProfileRow | null | undefined;
   hasFinancials?: boolean;
@@ -93,7 +96,7 @@ export function SellerOwnerListRow({ s, row, hasFinancials = false, coverUrl, ma
   onOpen: () => void;
 }) {
   const listing = { ...sellerOwnerListing(s, row, hasFinancials, coverUrl), managed };
-  return <ListingBrowseListRow l={listing} deal={sellerOwnerDeal(row)} ownerStatus={sellerOwnerStatus(row)} onOpen={onOpen} />;
+  return <ListingBrowseListRow l={listing} deal={sellerOwnerDeal(row)} ownerStatus={sellerOwnerStatus(row, setupDone)} onOpen={onOpen} />;
 }
 
 /** Existing authorised owner reads feed every seller My Company layout. */
@@ -109,12 +112,13 @@ export function SellerOwnerCardData({ s, row, selected, onSelect, className, lis
   const adminReview = useAdminReview();
   const managed = useManagedIds("startup", [s.id]);
   const { hasData } = useHasFinancials(s.id);
+  const setupDone = !!useSellerSetup(adminReview ? null : s.id).data?.setupDoneAt;
   const r = row as OwnerRow | null | undefined;
   const rawCover = adminReview?.pendingCover ?? r?.cover_image_url ?? r?.live?.cover_image_url ?? null;
   const remoteCover = rawCover && !/^https?:\/\//i.test(rawCover) ? rawCover : null;
   const signedCover = useMediaUrl(remoteCover);
   const coverUrl = rawCover ? (/^https?:\/\//i.test(rawCover) ? rawCover : signedCover) : undefined;
   return list
-    ? <SellerOwnerListRow s={s} row={row} hasFinancials={hasData} coverUrl={coverUrl} managed={managed.has(s.id)} onOpen={onSelect} />
-    : <SellerOwnerCard s={s} row={row} hasFinancials={hasData} coverUrl={coverUrl} managed={managed.has(s.id)} selected={selected} onSelect={onSelect} className={className} exclusive={exclusive} />;
+    ? <SellerOwnerListRow s={s} row={row} hasFinancials={hasData} coverUrl={coverUrl} managed={managed.has(s.id)} onOpen={onSelect} setupDone={setupDone} />
+    : <SellerOwnerCard s={s} row={row} hasFinancials={hasData} coverUrl={coverUrl} managed={managed.has(s.id)} selected={selected} onSelect={onSelect} className={className} exclusive={exclusive} setupDone={setupDone} />;
 }
