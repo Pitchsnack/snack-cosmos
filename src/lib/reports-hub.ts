@@ -162,11 +162,24 @@ export function planCardText(
     ? `${head}: ${c("no limit.", "ไม่จำกัด")}`
     : `${head}: ${c(`${r.left ?? 0} of ${r.total ?? 0} left this quarter.`, `เหลือ ${r.left ?? 0} จาก ${r.total ?? 0} รอบนี้`)}`;
 }
+export function sellerInitialHubReport(rows: HubRow[], oneBuyer: boolean): HubKey {
+  const requested = rows.find((r) => r.audience.some((a) => a.state === "asked"));
+  if (requested) return requested.key;
+  const ready = oneBuyer
+    ? rows.find((r) => r.status === "ready")
+    : [...rows]
+        .filter((r) => r.status === "ready")
+        .sort((a, b) => String(b.authorisedAt).localeCompare(String(a.authorisedAt)))[0];
+  return (ready ?? rows[0])?.key ?? "verification";
+}
+
 export type HubData = {
   buyerHasReadyReport?: boolean;
   mode: HubMode;
   companyId: string;
   pipelineId: string | null;
+  /** The deal's listing name (startups.startup_name), not the register's legal name. */
+  listingName?: string;
   company: string;
   companyTh: string | null;
   code: string | null;

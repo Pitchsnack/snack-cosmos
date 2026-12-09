@@ -95,6 +95,7 @@ import { Route as AuthenticatedMarketplaceMyCompanyRouteImport } from './routes/
 import { Route as AuthenticatedMarketplaceMyContactRouteImport } from './routes/_authenticated/marketplace.my-contact'
 import { Route as AuthenticatedMarketplaceNotificationsRouteImport } from './routes/_authenticated/marketplace.notifications'
 import { Route as AuthenticatedMarketplacePipelineRouteImport } from './routes/_authenticated/marketplace.pipeline'
+import { Route as AuthenticatedMyReportsIndexRouteImport } from './routes/_authenticated/my-reports.index'
 import { Route as AuthenticatedMyStartupsIndexRouteImport } from './routes/_authenticated/my-startups.index'
 import { Route as AuthenticatedMyStartupsIdRouteImport } from './routes/_authenticated/my-startups.$id'
 import { Route as AuthenticatedMyStartupsNewRouteImport } from './routes/_authenticated/my-startups.new'
@@ -619,6 +620,12 @@ const AuthenticatedMarketplacePipelineRoute =
     path: '/pipeline',
     getParentRoute: () => AuthenticatedMarketplaceRoute,
   } as any)
+const AuthenticatedMyReportsIndexRoute =
+  AuthenticatedMyReportsIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => AuthenticatedMyReportsRoute,
+  } as any)
 const AuthenticatedMyStartupsIndexRoute =
   AuthenticatedMyStartupsIndexRouteImport.update({
     id: '/my-startups/',
@@ -972,6 +979,7 @@ export interface FileRoutesByFullPath {
   '/global-startups/': typeof AuthenticatedGlobalStartupsIndexRoute
   '/investors/': typeof AuthenticatedInvestorsIndexRoute
   '/marketplace/': typeof AuthenticatedMarketplaceIndexRoute
+  '/my-reports/': typeof AuthenticatedMyReportsIndexRoute
   '/my-startups/': typeof AuthenticatedMyStartupsIndexRoute
   '/shared-deals/': typeof AuthenticatedSharedDealsIndexRoute
   '/startups/': typeof AuthenticatedStartupsIndexRoute
@@ -1039,7 +1047,6 @@ export interface FileRoutesByTo {
   '/intake-queue': typeof AuthenticatedIntakeQueueRoute
   '/my-financials': typeof AuthenticatedMyFinancialsRoute
   '/my-page': typeof AuthenticatedMyPageRoute
-  '/my-reports': typeof AuthenticatedMyReportsRouteWithChildren
   '/my-risk': typeof AuthenticatedMyRiskRoute
   '/my-valuation': typeof AuthenticatedMyValuationRoute
   '/my-verification': typeof AuthenticatedMyVerificationRoute
@@ -1091,6 +1098,7 @@ export interface FileRoutesByTo {
   '/global-startups': typeof AuthenticatedGlobalStartupsIndexRoute
   '/investors': typeof AuthenticatedInvestorsIndexRoute
   '/marketplace': typeof AuthenticatedMarketplaceIndexRoute
+  '/my-reports': typeof AuthenticatedMyReportsIndexRoute
   '/my-startups': typeof AuthenticatedMyStartupsIndexRoute
   '/shared-deals': typeof AuthenticatedSharedDealsIndexRoute
   '/startups': typeof AuthenticatedStartupsIndexRoute
@@ -1224,6 +1232,7 @@ export interface FileRoutesById {
   '/_authenticated/global-startups/': typeof AuthenticatedGlobalStartupsIndexRoute
   '/_authenticated/investors/': typeof AuthenticatedInvestorsIndexRoute
   '/_authenticated/marketplace/': typeof AuthenticatedMarketplaceIndexRoute
+  '/_authenticated/my-reports/': typeof AuthenticatedMyReportsIndexRoute
   '/_authenticated/my-startups/': typeof AuthenticatedMyStartupsIndexRoute
   '/_authenticated/shared-deals/': typeof AuthenticatedSharedDealsIndexRoute
   '/_authenticated/startups/': typeof AuthenticatedStartupsIndexRoute
@@ -1357,6 +1366,7 @@ export interface FileRouteTypes {
     | '/global-startups/'
     | '/investors/'
     | '/marketplace/'
+    | '/my-reports/'
     | '/my-startups/'
     | '/shared-deals/'
     | '/startups/'
@@ -1424,7 +1434,6 @@ export interface FileRouteTypes {
     | '/intake-queue'
     | '/my-financials'
     | '/my-page'
-    | '/my-reports'
     | '/my-risk'
     | '/my-valuation'
     | '/my-verification'
@@ -1476,6 +1485,7 @@ export interface FileRouteTypes {
     | '/global-startups'
     | '/investors'
     | '/marketplace'
+    | '/my-reports'
     | '/my-startups'
     | '/shared-deals'
     | '/startups'
@@ -1608,6 +1618,7 @@ export interface FileRouteTypes {
     | '/_authenticated/global-startups/'
     | '/_authenticated/investors/'
     | '/_authenticated/marketplace/'
+    | '/_authenticated/my-reports/'
     | '/_authenticated/my-startups/'
     | '/_authenticated/shared-deals/'
     | '/_authenticated/startups/'
@@ -2277,6 +2288,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedMarketplacePipelineRouteImport
       parentRoute: typeof AuthenticatedMarketplaceRoute
     }
+    '/_authenticated/my-reports/': {
+      id: '/_authenticated/my-reports/'
+      path: '/'
+      fullPath: '/my-reports/'
+      preLoaderRoute: typeof AuthenticatedMyReportsIndexRouteImport
+      parentRoute: typeof AuthenticatedMyReportsRoute
+    }
     '/_authenticated/my-startups/': {
       id: '/_authenticated/my-startups/'
       path: '/my-startups'
@@ -2767,11 +2785,13 @@ const AuthenticatedMarketplaceRouteWithChildren =
   )
 
 interface AuthenticatedMyReportsRouteChildren {
+  AuthenticatedMyReportsIndexRoute: typeof AuthenticatedMyReportsIndexRoute
   AuthenticatedMyReportsBuyerPipelineIdRoute: typeof AuthenticatedMyReportsBuyerPipelineIdRoute
 }
 
 const AuthenticatedMyReportsRouteChildren: AuthenticatedMyReportsRouteChildren =
   {
+    AuthenticatedMyReportsIndexRoute: AuthenticatedMyReportsIndexRoute,
     AuthenticatedMyReportsBuyerPipelineIdRoute:
       AuthenticatedMyReportsBuyerPipelineIdRoute,
   }

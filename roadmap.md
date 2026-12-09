@@ -1,3 +1,9 @@
+# Seller one-buyer Reports pop-up and route (Dec 9)
+- [x] Open the seller deal-card Reports button in the existing report window without navigation, scoped to that deal's company and buyer on All deals and Deal watchlist in List/Grid and Grid details.
+- [x] Show the deal listing/ref company line in all four seller one-buyer hosts and select a pending request, otherwise the first ready report, otherwise the first row; named reports still win.
+- [x] Make `/my-reports/buyer/$pipelineId` render its own one-buyer page while `/my-reports` retains Tools › My reports; preserve buyer and Admin views, access rules and data.
+- [x] Sixteen focused tests plus 83 existing report/Pipeline tests pass; TypeScript, automatic builds, new-file lint and diff checks pass, with inherited lint counts unchanged and architecture at 32 pass/9 existing failures. No sign-in, browser checks, screenshots or record changes.
+
 # Browse subtitle counts and filter rows (Dec 7)
 - [x] Move the live range/total into Browse investors, Browse advisors, every role watchlist and advisor Browse marketplace headers; retain the bottom paging bars and Browse listings' right-aligned filter count.
 - [x] Group search beside filters with whole-group wrapping, remove duplicate standalone counts, and align Split panels with cards (including advisor role lines); leave Businesses Wanted unchanged.

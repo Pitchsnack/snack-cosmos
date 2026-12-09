@@ -62,6 +62,7 @@ import {
   type HubKey,
   type HubRow,
   type Audience,
+  sellerInitialHubReport,
 } from "@/lib/reports-hub";
 import { CompanyVerificationPage } from "@/components/company-verification/page";
 import { LockedReportPage } from "@/components/my-business/locked-report-page";
@@ -97,6 +98,7 @@ export function ReportsHub({
   initialReport,
   initialReportTab,
   pipelinePage,
+  fullPage,
   footerExtra,
 }: {
   mode: HubMode;
@@ -105,6 +107,7 @@ export function ReportsHub({
   pipelineId?: string;
   initialReport?: HubKey;
   pipelinePage?: boolean;
+  fullPage?: boolean;
   footerExtra?: string;
 }) {
   const location = useRouterState({ select: (s) => s.location });
@@ -187,15 +190,10 @@ export function ReportsHub({
         [...hub.rows]
           .filter((r) => r.openedAt)
           .sort((a, b) => String(b.openedAt).localeCompare(String(a.openedAt)))[0];
-    else if (mode === "seller")
-      row =
-        hub.rows.find((r) => r.audience.some((a) => a.state === "asked")) ??
-        (!pipelineId
-          ? [...hub.rows]
-              .filter((r) => r.status === "ready")
-              .sort((a, b) => String(b.authorisedAt).localeCompare(String(a.authorisedAt)))[0]
-          : hub.rows[0]);
-    else
+    else if (mode === "seller") {
+      const key = sellerInitialHubReport(hub.rows, !!pipelineId);
+      row = hub.rows.find((r) => r.key === key);
+    } else
       row =
         hub.rows.find((r) => r.orderId && r.generatedAt && r.status !== "ready") ??
         hub.rows.find((r) => r.orderId && !r.generatedAt) ??
@@ -540,7 +538,7 @@ export function ReportsHub({
     }, `Authorised. ${hub.company} can now see the ${row.name} report and share it with buyers.`);
   return (
     <div className="reports-hub" data-mode={mode} ref={rootRef}>
-      {perBuyer && !pipelinePage && (
+      {perBuyer && fullPage && (
         <Button variant="ghost" className="mb-3" asChild>
           <Link to={returnTo}>
             <ArrowLeft size={15} />
@@ -588,6 +586,14 @@ export function ReportsHub({
                 : [hub.sector, hub.province].filter(Boolean).join(" · ") || "—"}
             </span>
           </div>
+          {perBuyer && (
+            <p className="hub-company-line">
+              {c(
+                `Reports on ${hub.listingName ?? hub.company} · ${hub.ref ?? "—"}, for this buyer:`,
+                `รายงานของ ${hub.listingName ?? hub.company} · ${hub.ref ?? "—"} สำหรับผู้ซื้อรายนี้:`,
+              )}
+            </p>
+          )}
           <h2>{perBuyer ? buyer?.name : hub.company}</h2>
           {!perBuyer && hub.companyTh && hub.companyTh !== hub.company && (
             <p className="hub-muted">{hub.companyTh}</p>
@@ -1457,7 +1463,7 @@ export function ReportsHubWindow({
   onClose,
   returnFocus,
 }: {
-  mode: "buyer" | "admin";
+  mode: "buyer" | "seller" | "admin";
   companyId?: string;
   pipelineId?: string;
   initialReport?: HubKey;
@@ -1475,6 +1481,7 @@ export function ReportsHubWindow({
         <DialogPrimitive.Overlay className="hub-overlay" />
         <DialogPrimitive.Content
           className="hub-dialog"
+          aria-modal="true"
           aria-describedby={undefined}
           onCloseAutoFocus={(e) => {
             e.preventDefault();
@@ -1499,6 +1506,7 @@ export function ReportsHubWindow({
             companyId={companyId}
             pipelineId={pipelineId}
             initialReport={initialReport}
+            pipelinePage={mode === "seller"}
           />
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>
@@ -1516,12 +1524,6 @@ export function PipelineReportsButton({
   summary?: PipelineReportSummary;
   summaryOnly?: boolean;
 }) {
-  const path = useRouterState({ select: (s) => s.location.pathname });
-  const from = path.endsWith("/reports")
-    ? "reports"
-    : path.endsWith("/watchlist")
-      ? "watchlist"
-      : "all-deals";
   const { c } = useHubCopy();
   const fn = useServerFn(getReportsHub);
   const [open, setOpen] = useState(false);
@@ -1546,16 +1548,19 @@ export function PipelineReportsButton({
         </span>
       )}
       {seller ? (
-        <Button variant="outline" className="hub-button" asChild>
-          <Link to="/my-reports/buyer/$pipelineId" params={{ pipelineId }} search={{ from }}>
-            <FileText size={14} />
-            {c("Reports", "รายงาน")}
-            {(summaryOnly
-              ? (summary?.waitingCount ?? 0) > 0
-              : q.data?.rows.some((r) => r.audience.some((a) => a.state === "asked"))) && (
-              <span className="hub-dot" />
-            )}
-          </Link>
+        <Button
+          variant="outline"
+          className="hub-button"
+          ref={trigger}
+          onClick={() => setOpen(true)}
+        >
+          <FileText size={14} />
+          {c("Reports", "รายงาน")}
+          {(summaryOnly
+            ? (summary?.waitingCount ?? 0) > 0
+            : q.data?.rows.some((r) => r.audience.some((a) => a.state === "asked"))) && (
+            <span className="hub-dot" />
+          )}
         </Button>
       ) : (
         <Button
@@ -1570,7 +1575,7 @@ export function PipelineReportsButton({
       )}
       {open && (
         <ReportsHubWindow
-          mode="buyer"
+          mode={seller ? "seller" : "buyer"}
           pipelineId={pipelineId}
           returnFocus={trigger.current}
           onClose={() => setOpen(false)}
@@ -1687,6 +1692,8 @@ export function SellerReportsPage({
           companyId={cid}
           pipelineId={pipelineId}
           initialReport={initialReport}
+          pipelinePage={!!pipelineId}
+          fullPage={!!pipelineId}
         />
       ) : (
         <p className="hub-empty">

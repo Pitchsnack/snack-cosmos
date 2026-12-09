@@ -17,7 +17,7 @@
 
 - Admin approves listings; seller resume restores only RLS-visible approved snapshots via resume-listing.server with conditional writes. listing-status refreshes owner queries before unlocking actions. Seller covers use sector-matched setMyListingImage picks.
 - Admin review uses MyBusinessProfiles in AdminReviewCtx; StartupCard serves My Business/Directory; private_notes stay server-only.
-- Reports: reports-hub scopes company/deal reads; report_shares gates buyer DTOs. Private company_report_records hold analyst content. Sellers unlock on delivery; one seven-report hub reuses viewers and legacy redirects. Valuation generation needs usable peer-based inputs, not import alone.
+- Reports: reports-hub scopes company/deal reads; report_shares gates buyer DTOs. Private company_report_records hold analyst content. Sellers unlock on delivery; one seven-report hub reuses viewers and legacy redirects. Seller one-buyer hosts share the deal-scoped view; my-reports is an Outlet layout with an index leaf. Valuation generation needs usable peer-based inputs, not import alone.
 - Deal steps: deal_pipelines/_events via pipeline.functions.ts only, after access checks; 'waiting on you' logic in pipeline-state.ts drives filters and badge.
 - Messages share messages-page.tsx; check membership each call. admin-help.server.ts requires Control+Admin; latest receipt clears team unread; user DTOs hide admin identity. Users ?edit= opens editor; chat profiles read-only.
 - Buyer My Company: buyer_profiles.investor_id links to the Investors Directory row (buyer-investor.functions.ts); sellers get toPublic() only until NDA.

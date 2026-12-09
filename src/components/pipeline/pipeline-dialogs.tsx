@@ -132,7 +132,7 @@ export function ReportViewer({ p: pRow, seller, viewerName, onClose, sample, ini
   const [valTab, setValTab] = useState<"summary" | "methods" | "adjustments" | "peers">("summary");
 
 
-  if (!sample && pRow) return <ReportsHubWindow mode="buyer" pipelineId={pRow.id} initialReport={initialTab === 'val' ? 'valuation' : 'statements'} onClose={onClose}/>;
+  if (!sample && pRow) return <ReportsHubWindow mode={seller ? "seller" : "buyer"} pipelineId={pRow.id} initialReport={initialTab === 'val' ? 'valuation' : 'statements'} onClose={onClose}/>;
   if (!sample) return null;
   const company = sample.company;
   const cashOf = (y: number) => sample?.cash[y] ?? null;
