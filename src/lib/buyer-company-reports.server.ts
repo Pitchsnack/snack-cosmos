@@ -4,7 +4,12 @@ import type { HubKey } from "./reports-hub";
  * Seller opens or orders a report on the deal's buyer company. Same tables and quote as the seller's own
  * orders (report_orders, plan_usage, buyer_report_access); buyer_company_open re-checks the active NDA.
  */
-export async function openBuyerCompanyReport(ctx: any, pipelineId: string, key: HubKey, pay: boolean) {
+export async function openBuyerCompanyReport(
+  ctx: { supabase: unknown; userId: string },
+  pipelineId: string,
+  key: HubKey,
+  pay: boolean,
+) {
   const { hubData, hubScope } = await import("./reports-hub.server");
   const hub = await hubData(ctx, "buyer", undefined, pipelineId, "buyer");
   if (hub.noRecord || !hub.companyId) throw new Error("No reports on this buyer");
