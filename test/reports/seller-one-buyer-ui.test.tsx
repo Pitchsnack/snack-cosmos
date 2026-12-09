@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 const mock = vi.hoisted(() => ({
   hub: vi.fn(),
+  buyerHub: vi.fn(),
   myState: vi.fn(),
   pipelineReport: vi.fn(),
   location: { pathname: "/marketplace/pipeline/all-deals", search: {} as Record<string, unknown> },
@@ -203,8 +204,11 @@ beforeEach(() => {
   mock.location.search = {};
   mock.language = "en";
   mock.hub.mockImplementation(
-    async ({ data }: { data: { mode: "seller" | "buyer"; pipelineId?: string } }) =>
-      hubFor(data.mode, data.pipelineId),
+    async ({
+      data,
+    }: {
+      data: { mode: "seller" | "buyer"; pipelineId?: string; subject?: "buyer" };
+    }) => (data.subject === "buyer" ? mock.buyerHub() : hubFor(data.mode, data.pipelineId)),
   );
   mock.myState.mockResolvedValue({
     lastCompanyId: "company-a",
@@ -300,7 +304,7 @@ describe("seller one-buyer report hosts", () => {
         summary={{ count: 3, waitingCount: 1, fresh: false }}
       />,
     );
-    const trigger = button("Reports", mount);
+    const trigger = button("Seller report", mount);
     expect(trigger.closest("a")).toBeNull();
     trigger.focus();
     await click(trigger);
@@ -324,7 +328,7 @@ describe("seller one-buyer report hosts", () => {
   it("request actions refresh both report data and Pipeline counts behind the pop-up", async () => {
     const invalidate = vi.spyOn(qc, "invalidateQueries");
     await render(<PipelineReportsButton pipelineId="deal-b" seller summaryOnly />);
-    await click(button("Reports", mount));
+    await click(button("Seller report", mount));
     const dialog = document.querySelector<HTMLElement>("[role=dialog]");
     if (!dialog) throw new Error("Reports dialog missing");
     await click(button("Decline", dialog));
@@ -389,5 +393,107 @@ describe("seller one-buyer report hosts", () => {
     expect(mock.hub).toHaveBeenCalledWith({ data: { mode: "buyer", pipelineId: "deal-b" } });
     expect(dialog?.textContent).not.toContain("for this buyer:");
     expect(dialog?.querySelector(".reports-hub")?.getAttribute("data-mode")).toBe("buyer");
+  });
+});
+
+function buyerCompanyHub(values: Partial<HubData> = {}): HubData {
+  const rows = REPORT_KEYS.map((key) => {
+    if (key === "verification")
+      return row(key, {
+        status: "ready",
+        generatedAt: "2026-12-05T00:00:00Z",
+        buyerState: "yours",
+        openedAt: "2026-12-06T00:00:00Z",
+      });
+    if (key === "pnl") return row(key, { inPlan: true, left: 2, total: 3, buyerState: "plan" });
+    if (key === "risk")
+      return row(key, { inPlan: true, unlimited: true, buyerState: "plan" } as Partial<HubRow>);
+    if (key === "valuation") return row(key, { left: 0, total: 3, price: 4500 });
+    return row(key, { price: 2500 });
+  });
+  return {
+    ...hubFor("buyer", "deal-b"),
+    subject: "buyer",
+    noRecord: null,
+    company: "Buyer Two Co., Ltd.",
+    ref: "INV-2002",
+    buyer,
+    rows,
+    count: 1,
+    ...values,
+  };
+}
+
+describe("Buyer report on a seller's deal card", () => {
+  beforeEach(() => {
+    mock.buyerHub.mockImplementation(async () => buyerCompanyHub());
+  });
+
+  it("shows an orange Seller report and a blue Buyer report, and no Reports button", async () => {
+    await render(<PipelineReportsButton pipelineId="deal-b" seller summaryOnly />);
+    const labels = [...mount.querySelectorAll("button")].map((b) => b.textContent?.trim());
+    expect(labels).toEqual(["Seller report", "Buyer report"]);
+    expect(button("Seller report", mount).dataset["tone"]).toBe("seller");
+    expect(button("Buyer report", mount).dataset["tone"]).toBe("buyer");
+  });
+
+  it("a buyer's deal card keeps its Reports button", async () => {
+    await render(<PipelineReportsButton pipelineId="deal-b" seller={false} summaryOnly />);
+    const labels = [...mount.querySelectorAll("button")].map((b) => b.textContent?.trim());
+    expect(labels).toEqual(["Reports"]);
+  });
+
+  it("Buyer report opens the same pop-up for the buyer's company, without share parts", async () => {
+    await render(<PipelineReportsButton pipelineId="deal-b" seller summaryOnly />);
+    const trigger = button("Buyer report", mount);
+    trigger.focus();
+    await click(trigger);
+    expect(mock.hub).toHaveBeenCalledWith({
+      data: { mode: "buyer", pipelineId: "deal-b", subject: "buyer" },
+    });
+    const dialog = document.querySelector<HTMLElement>("[role=dialog]");
+    if (!dialog) throw new Error("Buyer report dialog missing");
+    expect(dialog.getAttribute("aria-modal")).toBe("true");
+    expect(dialog.textContent).toContain("Buyer report");
+    expect(dialog.textContent).toContain("Reports on this buyer's company:");
+    expect(dialog.textContent).toContain("INV-2002 · Buyer Contact · Corporate · Bangkok");
+    expect(dialog.textContent).toContain("Reports: 1 unlocked");
+    expect(dialog.querySelectorAll(".hub-row")).toHaveLength(7);
+    expect(dialog.textContent).not.toContain("Who can see this report");
+    expect(dialog.textContent).not.toContain("Ask the seller to share");
+    expect(dialog.textContent).toContain(
+      "You can open a report on this buyer while your NDA with them lasts. A report you've opened stays yours.",
+    );
+    const close = dialog.querySelector<HTMLButtonElement>('button[aria-label="Close"]');
+    if (close) await click(close);
+    expect(document.activeElement).toBe(trigger);
+  });
+
+  it("each row's label shows the seller's own access", async () => {
+    await render(<ReportsHubWindow mode="seller" subject="buyer" pipelineId="deal-b" onClose={() => {}} />);
+    const label = (key: HubKey) =>
+      [...document.querySelectorAll<HTMLElement>(".hub-row")][REPORT_KEYS.indexOf(key)]?.textContent ?? "";
+    expect(label("verification")).toContain("✓ Unlocked");
+    expect(label("pnl")).toContain("2/3 free");
+    expect(label("risk")).toContain("No limit");
+    expect(label("valuation")).toContain("Free ones used");
+    expect(label("credit")).toContain("2,500");
+    expect(label("shareholders")).toContain("Not available");
+  });
+
+  it("a buyer firm with no company record gets the No reports card", async () => {
+    mock.buyerHub.mockImplementation(async () => buyerCompanyHub({ noRecord: "firm", rows: [] }));
+    await render(<ReportsHubWindow mode="seller" subject="buyer" pipelineId="deal-b" onClose={() => {}} />);
+    expect(document.body.textContent).toContain("No reports on this buyer");
+    expect(document.body.textContent).toContain("This buyer's firm is registered outside Thailand");
+    expect(document.querySelectorAll(".hub-row")).toHaveLength(0);
+  });
+
+  it("an individual investor gets the individual text", async () => {
+    mock.buyerHub.mockImplementation(async () =>
+      buyerCompanyHub({ noRecord: "individual", rows: [] }),
+    );
+    await render(<ReportsHubWindow mode="seller" subject="buyer" pipelineId="deal-b" onClose={() => {}} />);
+    expect(document.body.textContent).toContain("This buyer is an individual investor");
   });
 });

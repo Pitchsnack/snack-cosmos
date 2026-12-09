@@ -16,6 +16,7 @@ import {
   X,
   Download,
   ArrowLeft,
+  Building2,
   MessageSquare,
   Maximize2,
   ChevronUp,
@@ -92,7 +93,8 @@ const initials = (name: string) =>
 const price = thb;
 
 export function ReportsHub({
-  mode,
+  mode: modeProp,
+  subject,
   companyId,
   pipelineId,
   initialReport,
@@ -102,6 +104,8 @@ export function ReportsHub({
   footerExtra,
 }: {
   mode: HubMode;
+  /** "buyer": the seller's Buyer report — this same hub about the deal's buyer company, in the viewer (buyer-mode) layout. */
+  subject?: "buyer";
   initialReportTab?: string;
   companyId?: string;
   pipelineId?: string;
@@ -110,6 +114,8 @@ export function ReportsHub({
   fullPage?: boolean;
   footerExtra?: string;
 }) {
+  const bs = subject === "buyer";
+  const mode: HubMode = bs ? "buyer" : modeProp;
   const location = useRouterState({ select: (s) => s.location });
   const legacyTab = initialReportTab ?? (location.search as { tab?: string }).tab;
   const source = (location.search as { from?: string }).from;
@@ -135,8 +141,9 @@ export function ReportsHub({
   const expandBtn = useRef<HTMLButtonElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const query = useQuery({
-    queryKey: ["reports-hub", mode, companyId, pipelineId],
-    queryFn: () => fn({ data: { mode, companyId, pipelineId } }),
+    queryKey: ["reports-hub", bs ? "buyer-company" : mode, companyId, pipelineId],
+    queryFn: () =>
+      fn({ data: { mode, companyId, pipelineId, ...(bs ? { subject: "buyer" as const } : {}) } }),
     retry: false,
   });
   const openPlan = useServerFn(openHubWithPlan),
@@ -184,7 +191,12 @@ export function ReportsHub({
   useEffect(() => {
     if (!hub || selected) return;
     let row: HubRow | undefined;
-    if (mode === "buyer")
+    if (bs)
+      row =
+        [...hub.rows]
+          .filter((r) => r.openedAt)
+          .sort((a, b) => String(b.openedAt).localeCompare(String(a.openedAt)))[0] ?? hub.rows[0];
+    else if (mode === "buyer")
       row =
         hub.rows.find((r) => r.buyerState === "shared" && !r.openedAt) ??
         [...hub.rows]
@@ -216,12 +228,15 @@ export function ReportsHub({
         </Button>
       </div>
     );
+  if (bs && hub.noRecord) return <BuyerNoRecord hub={hub} c={c} />;
   const picked = hub.rows.find((r) => r.key === selected) ?? hub.rows[0];
   const row = reportUnavailable(picked, mode)
     ? (hub.rows.find((r) => !reportUnavailable(r, mode)) ?? picked)
     : picked;
   const Icon = ICONS[row.key];
   const perBuyer = mode === "seller" && !!pipelineId;
+  /** Header uses the one-buyer header parts for both the Seller report and the Buyer report. */
+  const buyerHead = perBuyer || bs;
   const buyer = hub.buyer;
   const person = row.audience.find((a) => a.state === "asked") ?? row.audience[0];
   const label = (r: HubRow) =>
@@ -511,7 +526,14 @@ export function ReportsHub({
     });
   const buyerAction = () =>
     run(
-      () => openPlan({ data: { pipelineId: hub.pipelineId ?? "", key: row.key } }),
+      () =>
+        openPlan({
+          data: {
+            pipelineId: hub.pipelineId ?? "",
+            key: row.key,
+            ...(bs ? { subject: "buyer" as const } : {}),
+          },
+        }),
       row.group === "control"
         ? row.status === "ready"
           ? c("Opened.", "เปิดแล้ว")
@@ -554,10 +576,11 @@ export function ReportsHub({
       )}
       <header className="hub-header">
         <span className="hub-tile">
-          {initials(perBuyer ? (buyer?.name ?? hub.company) : hub.company)}
+          {initials(buyerHead ? (buyer?.name ?? hub.company) : hub.company)}
         </span>
         <div className="hub-heading">
           <div className="hub-chips">
+            {bs && <span className="hub-pill hub-subject-pill">{c("Buyer report", "รายงานผู้ซื้อ")}</span>}
             {hub.ndaAt && (
               <>
                 <span className="hub-pill">
@@ -581,11 +604,16 @@ export function ReportsHub({
               </span>
             )}
             <span className="hub-pill" data-tone="muted">
-              {perBuyer
+              {buyerHead
                 ? buyer?.sub
                 : [hub.sector, hub.province].filter(Boolean).join(" · ") || "—"}
             </span>
           </div>
+          {bs && (
+            <p className="hub-company-line">
+              {c("Reports on this buyer's company:", "รายงานของบริษัทผู้ซื้อรายนี้:")}
+            </p>
+          )}
           {perBuyer && (
             <p className="hub-company-line">
               {c(
@@ -594,17 +622,22 @@ export function ReportsHub({
               )}
             </p>
           )}
-          <h2>{perBuyer ? buyer?.name : hub.company}</h2>
-          {!perBuyer && hub.companyTh && hub.companyTh !== hub.company && (
+          <h2>{buyerHead ? buyer?.name : hub.company}</h2>
+          {!buyerHead && hub.companyTh && hub.companyTh !== hub.company && (
             <p className="hub-muted">{hub.companyTh}</p>
           )}
           <div className="hub-meta">
             <span>
-              {perBuyer
-                ? [buyer?.ref, buyer?.contact].filter(Boolean).join(" · ")
+              {buyerHead
+                ? [buyer?.ref, buyer?.contact, bs ? buyer?.sub : null].filter(Boolean).join(" · ")
                 : [hub.code, hub.ref].filter(Boolean).join(" · ")}
             </span>
-            {!perBuyer && <code>{hub.registration ?? "—"}</code>}
+            {bs && (
+              <span>
+                {c(`Reports: ${hub.count} unlocked`, `รายงาน: ปลดล็อกแล้ว ${hub.count} ฉบับ`)}
+              </span>
+            )}
+            {!buyerHead && <code>{hub.registration ?? "—"}</code>}
             {mode === "admin" && (
               <span>
                 {hub.runBy === "pitchsnack"
@@ -612,7 +645,7 @@ export function ReportsHub({
                   : `Owner ${hub.owner ?? "Not assigned"}`}
               </span>
             )}
-            {hub.companyStatus && (
+            {hub.companyStatus && !bs && (
               <span>
                 {c(
                   hub.companyStatus,
@@ -624,7 +657,7 @@ export function ReportsHub({
                 )}
               </span>
             )}
-            {hub.fiscalYear && !perBuyer && (
+            {hub.fiscalYear && !buyerHead && (
               <span>
                 {c("Accounts filed to", "ยื่นงบถึง")} {year(hub.fiscalYear)}
               </span>
@@ -652,12 +685,12 @@ export function ReportsHub({
               <Button variant="outline" className="hub-button" asChild>
                 <a href={`/marketplace/messages?thread=p:${hub.pipelineId}`}>
                   <MessageSquare size={14} />
-                  {perBuyer
+                  {buyerHead
                     ? c("Message buyer", "ส่งข้อความถึงผู้ซื้อ")
                     : c("Message seller", "ส่งข้อความถึงผู้ขาย")}
                 </a>
               </Button>
-              {perBuyer ? (
+              {buyerHead ? (
                 <Button
                   variant="outline"
                   className="hub-button"
@@ -1124,7 +1157,8 @@ export function ReportsHub({
                                 : c("Order with your plan", "สั่งด้วยแพ็กเกจ")
                             : c(`Buy for ${price(row.price)}`, `ซื้อ ${price(row.price)}`)}
                       </Button>
-                      {row.buyerState !== "asked" &&
+                      {!bs &&
+                        row.buyerState !== "asked" &&
                         !["shared", "yours"].includes(row.buyerState) && (
                           <Button
                             variant="outline"
@@ -1228,7 +1262,14 @@ export function ReportsHub({
                     </Button>
                   ) : null}
                 </div>
-                {mode === "buyer" && (
+                {bs ? (
+                  <small>
+                    {c(
+                      "The report stays in your account for this deal.",
+                      "รายงานจะเก็บไว้ในบัญชีของท่านสำหรับดีลนี้",
+                    )}
+                  </small>
+                ) : mode === "buyer" && (
                   <small>
                     {c(
                       "The report stays in your account for this deal. The seller sees that you opened it.",
@@ -1242,7 +1283,12 @@ export function ReportsHub({
         </div>
       </div>
       <p className="hub-footer">
-        {mode === "buyer"
+        {bs
+          ? c(
+              "You can open a report on this buyer while your NDA with them lasts. A report you've opened stays yours.",
+              "ท่านเปิดดูรายงานของผู้ซื้อรายนี้ได้ตลอดช่วงที่ NDA กับผู้ซื้อยังมีผล รายงานที่ท่านเปิดแล้วจะเป็นของท่านต่อไป",
+            )
+          : mode === "buyer"
           ? c(
               "The seller sees which reports you open. Reports are prepared by PitchSnack from public company filings; the seller's own documents stay in the data room.",
               "ผู้ขายเห็นว่าท่านเปิดรายงานใด รายงานจัดทำโดย PitchSnack จากข้อมูลที่บริษัทยื่นต่อหน่วยงานรัฐ เอกสารของผู้ขายเองยังอยู่ในห้องข้อมูล",
@@ -1328,7 +1374,7 @@ export function ReportsHub({
                 {name(row.key)} · {price(row.inPlan ? 0 : (row.orderAmount ?? row.price))}
               </DialogPrimitive.Title>
               <p className="my-5 text-sm text-muted-foreground">
-                {mode === "seller" && row.key !== "verification"
+                {(mode === "seller" || bs) && row.key !== "verification"
                   ? c(
                       "Online payments are not available. Confirming records a manual order as paid for Admin review, using the existing checkout. No money is collected.",
                       "ยังไม่เปิดรับชำระเงินออนไลน์ การยืนยันจะบันทึกคำสั่งซื้อแบบเดิมเป็นชำระแล้วเพื่อให้ผู้ดูแลตรวจสอบ โดยไม่มีการเรียกเก็บเงินจริง",
@@ -1346,6 +1392,33 @@ export function ReportsHub({
                   <Link to="/my-verification" search={{ company: hub.companyId }}>
                     {c("Open company verification", "เปิดการตรวจสอบบริษัท")}
                   </Link>
+                </Button>
+              )}
+              {bs && row.price !== null && row.key !== "verification" && (
+                <Button
+                  className="hub-button hub-seller-button mt-3"
+                  disabled={busy}
+                  onClick={() =>
+                    run(
+                      async () => {
+                        await openPlan({
+                          data: {
+                            pipelineId: hub.pipelineId ?? "",
+                            key: row.key,
+                            subject: "buyer",
+                            pay: true,
+                          },
+                        });
+                        setCheckout(false);
+                      },
+                      c(
+                        "Manual order recorded for Admin review. No money collected.",
+                        "บันทึกคำสั่งซื้อให้ผู้ดูแลตรวจสอบแล้ว ไม่มีการเรียกเก็บเงินจริง",
+                      ),
+                    )
+                  }
+                >
+                  {c("Confirm manual order · no charge", "ยืนยันคำสั่งซื้อ · ไม่เรียกเก็บเงิน")}
                 </Button>
               )}
               {mode === "seller" && row.price !== null && row.key !== "verification" && (
@@ -1453,10 +1526,86 @@ function BuyerPicker({
     </div>
   );
 }
-import { getSellerHubBuyers } from "@/lib/reports-hub.functions";
+import { getSellerHubBuyers, getInvestorReportsCompany } from "@/lib/reports-hub.functions";
+
+/** Buyer report for a buyer with no 13-digit company record (individual investor or firm registered abroad). */
+function BuyerNoRecord({ hub, c }: { hub: HubData; c: (en: string, th: string) => string }) {
+  const [investorOpen, setInvestorOpen] = useState(false);
+  const buyer = hub.buyer;
+  const profile = (
+    <Button variant="outline" className="hub-button" onClick={() => setInvestorOpen(true)}>
+      {c("Investor profile", "โปรไฟล์นักลงทุน")}
+    </Button>
+  );
+  return (
+    <div className="reports-hub" data-mode="buyer">
+      <header className="hub-header">
+        <span className="hub-tile">{initials(buyer?.name ?? hub.company)}</span>
+        <div className="hub-heading">
+          <div className="hub-chips">
+            <span className="hub-pill hub-subject-pill">{c("Buyer report", "รายงานผู้ซื้อ")}</span>
+            {hub.ndaAt && (
+              <span className="hub-pill" data-tone="success">
+                {c("✓ NDA approved", "✓ อนุมัติ NDA")}
+              </span>
+            )}
+          </div>
+          <p className="hub-company-line">
+            {c("Reports on this buyer's company:", "รายงานของบริษัทผู้ซื้อรายนี้:")}
+          </p>
+          <h2>{buyer?.name}</h2>
+          <div className="hub-meta">
+            <span>{[buyer?.ref, buyer?.contact, buyer?.sub].filter(Boolean).join(" · ")}</span>
+          </div>
+        </div>
+        <div className="hub-actions">
+          <Button variant="outline" className="hub-button" asChild>
+            <a href={`/marketplace/messages?thread=p:${hub.pipelineId}`}>
+              <MessageSquare size={14} />
+              {c("Message buyer", "ส่งข้อความถึงผู้ซื้อ")}
+            </a>
+          </Button>
+          {profile}
+        </div>
+      </header>
+      <section className="hub-no-record" data-kind={hub.noRecord}>
+        <span className="hub-no-record-tile">
+          <Building2 size={26} />
+        </span>
+        <h3>{c("No reports on this buyer", "ไม่มีรายงานของผู้ซื้อรายนี้")}</h3>
+        <p>
+          {hub.noRecord === "individual"
+            ? c(
+                "PitchSnack makes these reports from the company register in Thailand. This buyer is an individual investor, so there is no company record to make them from.",
+                "PitchSnack จัดทำรายงานเหล่านี้จากระบบทะเบียนนิติบุคคลของไทย ผู้ซื้อรายนี้เป็นนักลงทุนรายบุคคล จึงไม่มีข้อมูลบริษัทสำหรับจัดทำรายงาน",
+              )
+            : c(
+                "PitchSnack makes these reports from the company register in Thailand. This buyer's firm is registered outside Thailand, so there is no record to make them from.",
+                "PitchSnack จัดทำรายงานเหล่านี้จากระบบทะเบียนนิติบุคคลของไทย บริษัทของผู้ซื้อรายนี้จดทะเบียนนอกประเทศไทย จึงไม่มีข้อมูลสำหรับจัดทำรายงาน",
+              )}
+        </p>
+        <small>
+          {c(
+            "What the buyer told us is in their Investor profile.",
+            "ข้อมูลที่ผู้ซื้อให้ไว้อยู่ในโปรไฟล์นักลงทุน",
+          )}
+        </small>
+        {profile}
+      </section>
+      {investorOpen && hub.pipelineId && (
+        <ProfileBox
+          pipelineId={hub.pipelineId}
+          asSide="seller"
+          onClose={() => setInvestorOpen(false)}
+        />
+      )}
+    </div>
+  );
+}
 
 export function ReportsHubWindow({
   mode,
+  subject,
   companyId,
   pipelineId,
   initialReport,
@@ -1464,6 +1613,7 @@ export function ReportsHubWindow({
   returnFocus,
 }: {
   mode: "buyer" | "seller" | "admin";
+  subject?: "buyer";
   companyId?: string;
   pipelineId?: string;
   initialReport?: HubKey;
@@ -1489,7 +1639,7 @@ export function ReportsHubWindow({
           }}
         >
           <DialogPrimitive.Title className="sr-only">
-            {c("Reports", "รายงาน")}
+            {subject === "buyer" ? c("Buyer report", "รายงานผู้ซื้อ") : c("Reports", "รายงาน")}
           </DialogPrimitive.Title>
           <Button
             variant="ghost"
@@ -1503,6 +1653,7 @@ export function ReportsHubWindow({
           </Button>
           <ReportsHub
             mode={mode}
+            {...(subject ? { subject } : {})}
             companyId={companyId}
             pipelineId={pipelineId}
             initialReport={initialReport}
@@ -1526,8 +1677,9 @@ export function PipelineReportsButton({
 }) {
   const { c } = useHubCopy();
   const fn = useServerFn(getReportsHub);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState<false | "seller" | "buyer">(false);
   const trigger = useRef<HTMLButtonElement>(null);
+  const buyerTrigger = useRef<HTMLButtonElement>(null);
   const q = useQuery({
     queryKey: ["reports-hub", seller ? "seller" : "buyer", undefined, pipelineId],
     queryFn: () => fn({ data: { mode: seller ? "seller" : "buyer", pipelineId } }),
@@ -1548,26 +1700,39 @@ export function PipelineReportsButton({
         </span>
       )}
       {seller ? (
-        <Button
-          variant="outline"
-          className="hub-button"
-          ref={trigger}
-          onClick={() => setOpen(true)}
-        >
-          <FileText size={14} />
-          {c("Reports", "รายงาน")}
-          {(summaryOnly
-            ? (summary?.waitingCount ?? 0) > 0
-            : q.data?.rows.some((r) => r.audience.some((a) => a.state === "asked"))) && (
-            <span className="hub-dot" />
-          )}
-        </Button>
+        <span className="hub-report-pair">
+          <Button
+            variant="outline"
+            className="hub-button hub-report-btn"
+            data-tone="seller"
+            ref={trigger}
+            onClick={() => setOpen("seller")}
+          >
+            <FileText size={14} />
+            {c("Seller report", "รายงานผู้ขาย")}
+            {(summaryOnly
+              ? (summary?.waitingCount ?? 0) > 0
+              : q.data?.rows.some((r) => r.audience.some((a) => a.state === "asked"))) && (
+              <span className="hub-dot" />
+            )}
+          </Button>
+          <Button
+            variant="outline"
+            className="hub-button hub-report-btn"
+            data-tone="buyer"
+            ref={buyerTrigger}
+            onClick={() => setOpen("buyer")}
+          >
+            <FileText size={14} />
+            {c("Buyer report", "รายงานผู้ซื้อ")}
+          </Button>
+        </span>
       ) : (
         <Button
           variant="outline"
           className={`hub-button ${(summaryOnly ? summary?.fresh : q.data?.fresh) ? "hub-buyer-button" : ""}`}
           ref={trigger}
-          onClick={() => setOpen(true)}
+          onClick={() => setOpen("seller")}
         >
           <FileText size={14} />
           {c("Reports", "รายงาน")}
@@ -1576,12 +1741,58 @@ export function PipelineReportsButton({
       {open && (
         <ReportsHubWindow
           mode={seller ? "seller" : "buyer"}
+          {...(open === "buyer" ? { subject: "buyer" as const } : {})}
           pipelineId={pipelineId}
-          returnFocus={trigger.current}
+          returnFocus={open === "buyer" ? buyerTrigger.current : trigger.current}
           onClose={() => setOpen(false)}
         />
       )}
     </span>
+  );
+}
+/** Admin › Investors Directory: the same Reports pop-up Startups Directory opens, for the investor's company. */
+export function InvestorReportsButton({ investorId }: { investorId: string }) {
+  const fn = useServerFn(getInvestorReportsCompany);
+  const [companyId, setCompanyId] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const q = useQuery({
+    queryKey: ["investor-reports-company", investorId],
+    queryFn: () => fn({ data: { investorId } }),
+  });
+  if (!q.data?.hasReg) return null;
+  return (
+    <>
+      <Button
+        ref={trigger}
+        variant="outline"
+        className="hub-button hub-admin-button"
+        disabled={busy}
+        onClick={async () => {
+          setBusy(true);
+          try {
+            const r = await fn({ data: { investorId, make: true } });
+            if (!r.companyId) throw new Error("No company record for this registration number");
+            setCompanyId(r.companyId);
+          } catch (e) {
+            toast.error((e as Error).message);
+          } finally {
+            setBusy(false);
+          }
+        }}
+      >
+        <FileText size={14} />
+        Reports
+      </Button>
+      {companyId && (
+        <ReportsHubWindow
+          mode="admin"
+          companyId={companyId}
+          returnFocus={trigger.current}
+          onClose={() => setCompanyId(null)}
+        />
+      )}
+    </>
   );
 }
 export function AdminReportsControls({

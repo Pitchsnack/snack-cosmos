@@ -7536,6 +7536,8 @@ export type Database = {
           business_address_th: string | null
           business_model: string | null
           business_size: string | null
+          buyer_company_ref: string | null
+          buyer_company_reg: string | null
           city: string | null
           company_size: string | null
           company_type: string | null
@@ -7608,6 +7610,8 @@ export type Database = {
           business_address_th?: string | null
           business_model?: string | null
           business_size?: string | null
+          buyer_company_ref?: string | null
+          buyer_company_reg?: string | null
           city?: string | null
           company_size?: string | null
           company_type?: string | null
@@ -7679,6 +7683,8 @@ export type Database = {
           business_address_th?: string | null
           business_model?: string | null
           business_size?: string | null
+          buyer_company_ref?: string | null
+          buyer_company_reg?: string | null
           city?: string | null
           company_size?: string | null
           company_type?: string | null
@@ -8847,6 +8853,17 @@ export type Database = {
         Returns: number
       }
       asking_price_band: { Args: { _thb: number }; Returns: string }
+      buyer_company_ensure: { Args: { _reg: string }; Returns: Json }
+      buyer_company_open: {
+        Args: {
+          _company: string
+          _pay: boolean
+          _pipeline: string
+          _report: string
+          _uid: string
+        }
+        Returns: Json
+      }
       can_access_deal: {
         Args: { _deal_id: string; _user_id: string }
         Returns: boolean

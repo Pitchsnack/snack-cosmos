@@ -12,6 +12,7 @@ const scope = z.object({
   mode: z.enum(["buyer", "seller", "admin"]),
   companyId: z.string().uuid().optional(),
   pipelineId: z.string().uuid().optional(),
+  subject: z.literal("buyer").optional(),
 });
 const keyed = scope.extend({ key: z.enum(REPORT_KEYS) });
 
@@ -28,7 +29,7 @@ export const getReportsHub = createServerFn({ method: "GET" })
   .inputValidator((d) => scope.parse(d))
   .handler(async ({ data, context }) => {
     const { hubData } = await import("./reports-hub.server");
-    return hubData(context, data.mode, data.companyId, data.pipelineId);
+    return hubData(context, data.mode, data.companyId, data.pipelineId, data.subject);
   });
 export const getSellerHubBuyers = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -70,6 +71,27 @@ export const getHubReport = createServerFn({ method: "POST" })
   .inputValidator((d) => keyed.parse(d))
   .handler(async ({ data, context }) => {
     const { hubContent, hubScope, hubData } = await import("./reports-hub.server");
+    if (data.subject === "buyer") {
+      // Buyer report: the seller's own opening; the buyer's deal tracker and shares are untouched and the buyer isn't told.
+      const { sb, companyId, p } = await hubScope(context, "buyer", undefined, data.pipelineId, "buyer");
+      const result = await hubContent(context, "buyer", companyId, p.id, data.key, false, "buyer");
+      const now = new Date().toISOString();
+      await sb
+        .from("buyer_report_access")
+        .update({ last_opened_at: now })
+        .eq("company_id", companyId)
+        .eq("buyer_id", context.userId)
+        .eq("report_key", data.key);
+      const { error } = await sb.from("report_open_events").insert({
+        company_id: companyId,
+        pipeline_id: p.id,
+        buyer_id: context.userId,
+        report_key: data.key,
+        via: "yours",
+      });
+      if (error) throw new Error("The report opening could not be logged");
+      return result;
+    }
     const { sb, companyId, p } = await hubScope(
       context,
       data.mode,
@@ -121,10 +143,21 @@ export const getHubReport = createServerFn({ method: "POST" })
 export const openHubWithPlan = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) =>
-    z.object({ pipelineId: z.string().uuid(), key: z.enum(REPORT_KEYS) }).parse(d),
+    z
+      .object({
+        pipelineId: z.string().uuid(),
+        key: z.enum(REPORT_KEYS),
+        subject: z.literal("buyer").optional(),
+        pay: z.boolean().optional(),
+      })
+      .parse(d),
   )
   .handler(async ({ data, context }) => {
     if (data.key === "shareholders") throw new Error("Not available");
+    if (data.subject === "buyer") {
+      const { openBuyerCompanyReport } = await import("./buyer-company-reports.server");
+      return openBuyerCompanyReport(context, data.pipelineId, data.key, !!data.pay);
+    }
     const { hubData, hubScope } = await import("./reports-hub.server");
     const hub = await hubData(context, "buyer", undefined, data.pipelineId);
     const row = hub.rows.find((r) => r.key === data.key);
@@ -515,4 +548,32 @@ export const listHubSummaries = createServerFn({ method: "GET" })
         ];
       }),
     );
+  });
+
+/** Admin › Investors Directory: the hidden buyer company behind an investor's 13-digit number (made on first need). */
+export const getInvestorReportsCompany = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) =>
+    z.object({ investorId: z.string().uuid(), make: z.boolean().optional() }).parse(d),
+  )
+  .handler(async ({ data, context }): Promise<{ hasReg: boolean; companyId: string | null }> => {
+    const { data: ctl } = await context.supabase.rpc("is_control", { _user_id: context.userId });
+    if (!ctl) throw new Error("Control Admin only");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const sb = supabaseAdmin as any;
+    const { data: iv } = await sb
+      .from("investors")
+      .select("registration_no")
+      .eq("id", data.investorId)
+      .maybeSingle();
+    const reg = String(iv?.registration_no ?? "").replace(/\D/g, "");
+    if (reg.length !== 13) return { hasReg: false, companyId: null };
+    if (!data.make) return { hasReg: true, companyId: null };
+    const { data: made, error } = await sb.rpc("buyer_company_ensure", { _reg: reg });
+    if (error) throw new Error("Buyer company unavailable");
+    if (made?.created && made?.stored) {
+      const { produceSellerReports } = await import("./dbd-store.server");
+      await produceSellerReports(context, sb, [made.id], context.userId);
+    }
+    return { hasReg: true, companyId: made?.id ?? null };
   });

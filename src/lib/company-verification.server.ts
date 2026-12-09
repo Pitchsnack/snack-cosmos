@@ -37,15 +37,19 @@ export async function verificationState(
   companyId: string,
   pipelineId?: string,
   hubShared = false,
+  /** Set only by the Buyer report, after the reports hub checked the seller's active NDA. */
+  checkedSide?: "seller",
 ): Promise<VerificationState> {
-  const { buyer } = await verificationScope(sb, userId, companyId, pipelineId);
+  const { buyer } = checkedSide
+    ? { buyer: true }
+    : await verificationScope(sb, userId, companyId, pipelineId);
   const plan = await planAccess(userId);
   const { data: me } = await sb.from("users").select("account_role").eq("id", userId).maybeSingle();
   const isAdmin = me?.account_role === "admin";
   const { data: quote, error: quoteError } = await sb.rpc("report_quote", {
     _uid: userId,
     _key: "verification",
-    _side: buyer ? "buyer" : "seller",
+    _side: checkedSide ?? (buyer ? "buyer" : "seller"),
   });
   if (quoteError) throw new Error("Report price unavailable");
   const [

@@ -148,3 +148,18 @@
  .hub-dialog>.reports-hub[data-mode=buyer] .rs-wrap[data-fit]>.rs-box{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
  .hub-dialog>.reports-hub[data-mode=buyer] .rs-wrap[data-fit] .rs{flex:1 1 auto;min-height:0;overflow-x:hidden;overflow-y:auto;scrollbar-width:thin}
 }
+
+/* Seller's deal card: Seller report (orange) and Buyer report (blue) share the Reports button part. */
+.hub-report-pair { display: inline-flex; flex-wrap: wrap; gap: 8px; }
+.hub-report-btn[data-tone="seller"] { --hub-report-bg: #f5a524; --hub-report-fg: #1f2937; }
+.hub-report-btn[data-tone="buyer"] { --hub-report-bg: #2563eb; --hub-report-fg: #ffffff; }
+.hub-report-btn[data-tone] { background: var(--hub-report-bg); border-color: var(--hub-report-bg); color: var(--hub-report-fg); }
+.hub-report-btn[data-tone]:hover { background: color-mix(in srgb, var(--hub-report-bg) 88%, #000); border-color: color-mix(in srgb, var(--hub-report-bg) 88%, #000); color: var(--hub-report-fg); }
+.hub-report-btn[data-tone] svg { color: var(--hub-report-fg); }
+.hub-report-btn[data-tone="seller"] .hub-dot { background: #b91c1c; box-shadow: 0 0 0 1.5px #ffffff; }
+.hub-subject-pill { background: #151a28; color: #ffffff; font-weight: 600; border-color: #151a28; }
+.hub-no-record { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; min-height: 420px; padding: 40px 32px; border: 1px solid #e6e8ec; border-radius: 18px; text-align: center; margin-top: 16px; }
+.hub-no-record-tile { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 14px; background: #f3f4f6; color: #4b5563; }
+.hub-no-record h3 { font-size: 22px; font-weight: 700; margin: 0; }
+.hub-no-record p { font-size: 15px; color: #4b5563; max-width: 600px; margin: 0; }
+.hub-no-record small { font-size: 13.5px; color: #6b7280; }

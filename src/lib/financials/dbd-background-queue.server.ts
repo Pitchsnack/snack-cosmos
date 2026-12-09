@@ -6,7 +6,7 @@ import {
   inspectDbdQueuePage,
   readDbdQueuePage,
 } from "./dbd-firecrawl.server";
-import { outcomeToData, produceSellerReports } from "../dbd-store.server";
+import { outcomeToData, produceSellerReports, withBuyerCompanies } from "../dbd-store.server";
 
 export type QueueClient = {
   rpc: (
@@ -108,7 +108,7 @@ export async function runDbdQueuePage(sb: QueueClient) {
       await produceSellerReports(
         { supabase: sb, userId: job.started_by },
         sb,
-        finished.saved.startup_ids ?? [],
+        await withBuyerCompanies(sb, job.registration_number, finished.saved.startup_ids ?? []),
         job.started_by,
       );
     } catch {

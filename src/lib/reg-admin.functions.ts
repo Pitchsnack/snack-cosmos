@@ -47,6 +47,7 @@ async function duplicates(sb: any, reg: string, self: Target) {
       .from("startups")
       .select("id, startup_name, hidden_profiles(ref_no, id)")
       .eq("registered_number", reg)
+      .is("buyer_company_reg", null)
       .limit(10),
     sb.from("investors").select("id, investor_name").eq("registration_no", reg).limit(10),
     sb.from("advisor_firms").select("id, name, ref_no").eq("registration_no", reg).limit(10),

@@ -54,7 +54,7 @@ async function loadCompanies(sb: any): Promise<PaidCompany[]> {
       sb
         .from("report_orders")
         .select(
-          "id, ref, kind, status, paid_at, amount, method, generated_at, delivered_at, startup_id, startups!inner(id, startup_name, registered_number, hidden_profiles(ref_no))",
+          "id, ref, kind, status, paid_at, amount, method, generated_at, delivered_at, startup_id, startups!inner(id, startup_name, registered_number, buyer_company_ref, hidden_profiles(ref_no))",
         )
         .in("status", ["paid", "generated", "delivered"])
         .neq("kind", "credit")
@@ -64,7 +64,7 @@ async function loadCompanies(sb: any): Promise<PaidCompany[]> {
     readAll(() =>
       sb
         .from("startups")
-        .select("id, startup_name, registered_number, hidden_profiles(ref_no, approval_status)")
+        .select("id, startup_name, registered_number, buyer_company_ref, hidden_profiles(ref_no, approval_status)")
         .not("registered_number", "is", null)
         .order("id"),
     ),
@@ -201,7 +201,7 @@ async function loadCompanies(sb: any): Promise<PaidCompany[]> {
       c = {
         startupId: o.startup_id,
         name: st?.startup_name ?? "—",
-        ref: one(st?.hidden_profiles)?.ref_no ?? null,
+        ref: one(st?.hidden_profiles)?.ref_no ?? st?.buyer_company_ref ?? null,
         reg,
         orders: [],
         dbd,
@@ -260,7 +260,7 @@ async function loadCompanies(sb: any): Promise<PaidCompany[]> {
     by.set(s.id, {
       startupId: s.id,
       name: s.startup_name ?? "—",
-      ref: one(s.hidden_profiles)?.ref_no ?? null,
+      ref: one(s.hidden_profiles)?.ref_no ?? s.buyer_company_ref ?? null,
       reg,
       orders: [],
       totalOrders: 0,

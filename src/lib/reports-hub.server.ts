@@ -5,7 +5,28 @@ import { planAccess,requireRole } from './plan-access.server';
 
 /** Control (Control role + Admin account) or an account on a corporate plan; null for everyone else. */
 export async function reportGroupOf(ctx:any):Promise<'control'|'corporate'|null>{const [{data:ctl},{data:corp}]=await Promise.all([ctx.supabase.rpc('report_control_account',{_uid:ctx.userId}),ctx.supabase.rpc('report_corporate_plan',{_uid:ctx.userId})]);return ctl?'control':Array.isArray(corp)&&corp.length?'corporate':null;}
-export async function hubScope(ctx:any, mode:HubMode, companyId?:string,pipelineId?:string) {
+export type HubSubject='buyer'|undefined;
+const INDIVIDUAL=/individual|angel|private investor|person|บุคคล/i;
+/** Buyer report: the deal's seller (or Control) looks at the buyer's own company. One hidden company record per 13-digit number, made on first need. */
+export async function buyerCompanyScope(ctx:any,pipelineId?:string){
+  if(!pipelineId)throw new Error('Choose a deal');
+  const {data:p,error}=await ctx.supabase.from('deal_pipelines').select('*').eq('id',pipelineId).maybeSingle();if(error||!p)throw new Error('Deal unavailable');
+  if(!(await reportGroupOf(ctx))&&!sellerHubRoleAllowed(await requireRole(ctx.userId,['seller'])))throw new Error('Seller view unavailable');
+  const {data:own}=await ctx.supabase.rpc('verification_owner',{_uid:ctx.userId,_company:p.startup_id});if(!own)throw new Error('Not your company');
+  const {scopeStartupIds}=await import('./workspace-scope.server');if(!(await scopeStartupIds(ctx.userId,[p.startup_id])).includes(p.startup_id))throw new Error('Not in your workspace');
+  if(!hubNdaActive(p))throw new Error('An approved active NDA is required');
+  const {supabaseAdmin}=await import('@/integrations/supabase/client.server');const sb=supabaseAdmin as any;
+  const {data:bp}=await sb.from('buyer_profiles').select('investor_id,buyer_relation,investors(registration_no,investor_type)').eq('user_id',p.buyer_user_id).maybeSingle();
+  const iv=bp?.investors;const reg=String(iv?.registration_no??'').replace(/\D/g,'');
+  const kind:'firm'|'individual'=INDIVIDUAL.test(`${iv?.investor_type??''} ${bp?.buyer_relation??''}`)?'individual':'firm';
+  if(reg.length!==13)return {sb,p,companyId:null as string|null,noRecord:kind};
+  const {data:made,error:me}=await sb.rpc('buyer_company_ensure',{_reg:reg});if(me)throw new Error('Buyer company unavailable');
+  if(!made?.id)return {sb,p,companyId:null as string|null,noRecord:kind};
+  if(made.created&&made.stored){try{const {produceSellerReports}=await import('./dbd-store.server');await produceSellerReports({supabase:sb,userId:ctx.userId},sb,[made.id],ctx.userId);}catch(e){console.error('[buyer-report] first reports not made',(e as Error).message);}}
+  return {sb,p,companyId:made.id as string,noRecord:null as null|'firm'|'individual'};
+}
+export async function hubScope(ctx:any, mode:HubMode, companyId?:string,pipelineId?:string,subject?:HubSubject) {
+  if(subject==='buyer'){const b=await buyerCompanyScope(ctx,pipelineId);if(!b.companyId)throw new Error('No reports on this buyer');return {sb:b.sb,companyId:b.companyId,p:b.p};}
   let p:any=null;
   if(pipelineId){const {data,error}=await ctx.supabase.from('deal_pipelines').select('*').eq('id',pipelineId).maybeSingle();if(error||!data)throw new Error('Deal unavailable');p=data;companyId=p.startup_id;}
   if(!companyId)throw new Error('Choose a company');
@@ -18,10 +39,15 @@ const getRows=async(q:any)=>{const {data,error}=await q;if(error){console.error(
 const text=(x:any):string|null=>typeof x==='string'&&x.trim()?x:null;
 const num=(x:any):number|null=>typeof x==='number'&&Number.isFinite(x)?x:null;
 
-export async function hubData(ctx:any,mode:HubMode,companyId?:string,pipelineId?:string):Promise<HubData>{
-  const {sb,companyId:cid,p}=await hubScope(ctx,mode,companyId,pipelineId);
+export async function hubData(ctx:any,mode:HubMode,companyId?:string,pipelineId?:string,subject?:HubSubject):Promise<HubData>{
+  let sb:any,cid:string,p:any;
+  if(subject==='buyer'){
+    mode='buyer';const b=await buyerCompanyScope(ctx,pipelineId);
+    if(!b.companyId)return noRecordHub(ctx,b.sb,b.p,b.noRecord??'firm');
+    ({sb,companyId:cid,p}={sb:b.sb,companyId:b.companyId,p:b.p});
+  } else ({sb,companyId:cid,p}=await hubScope(ctx,mode,companyId,pipelineId));
   const [sts,hps,cis,records,orders,vs,vos,fs,ps,shares,access,requests,va] = await Promise.all([
-    getRows(sb.from('startups').select('id,startup_name,registered_name,registered_number,sector,address_province_state,status,run_by').eq('id',cid)),
+    getRows(sb.from('startups').select('id,startup_name,registered_name,registered_number,sector,address_province_state,status,run_by,buyer_company_ref').eq('id',cid)),
     getRows(sb.from('hidden_profiles').select('code_name,ref_no,approval_status').eq('startup_id',cid)),
     getRows(sb.from('company_info_th').select('legal_name_en,legal_name_th,registration_number,legal_entity_status_th').eq('startup_id',cid)),
     getRows(sb.from('company_report_records').select('report_key,status,generated_at,authorised_at,ready_by,content').eq('company_id',cid)),
@@ -36,7 +62,7 @@ export async function hubData(ctx:any,mode:HubMode,companyId?:string,pipelineId?
     getRows(sb.from('verification_access').select('buyer_account_id,via,opened_at,open_until').eq('company_id',cid)),
   ]);
   const s=sts[0];if(!s)throw new Error('Company unavailable');const hp=hps[0],ci=cis[0],v=vs[0];
-  const ids=[...new Set(ps.map((d:any)=>d.buyer_user_id))] as string[];
+  const ids=[...new Set([...ps.map((d:any)=>d.buyer_user_id),...(subject==='buyer'?[p.buyer_user_id]:[])])] as string[];
   const [bps,owners,sellerUsers]=await Promise.all([
     ids.length?getRows(sb.from('buyer_profiles').select('user_id,investor_id,ref_no,city,investors(investor_name,investor_type,acts_for_types)').in('user_id',ids)):[],
     getRows(sb.from('startup_ownership').select('owning_agent_user_id').eq('startup_id',cid)),
@@ -45,7 +71,7 @@ export async function hubData(ctx:any,mode:HubMode,companyId?:string,pipelineId?
   const userIds=[...new Set([...ids,...owners.map((o:any)=>o.owning_agent_user_id),...sellerUsers.map((o:any)=>o.user_id)])].filter(Boolean);
   const users=userIds.length?await getRows(sb.from('users').select('id,first_name,last_name').in('id',userIds)):[];
   const buyerFor=(id:string)=>{const bp=bps.find((b:any)=>b.user_id===id),u=users.find((u:any)=>u.id===id);return {id,name:bp?.investors?.investor_name??([u?.first_name,u?.last_name].filter(Boolean).join(' ')||'Buyer'),sub:[typeName(bp?.investors?.investor_type,bp?.investors?.acts_for_types),bp?.city].filter(Boolean).join(' · '),ref:bp?.ref_no??null,contact:[u?.first_name,u?.last_name].filter(Boolean).join(' ')||null};};
-  const quotes=await Promise.all(REPORT_KEYS.map(async key=>{const {data,error}=await sb.rpc('report_quote',{_uid:ctx.userId,_key:key,...(mode==='admin'?{}:{_side:mode})});if(error)throw new Error('Report prices unavailable');return [key,data] as const;}));
+  const quotes=await Promise.all(REPORT_KEYS.map(async key=>{const {data,error}=await sb.rpc('report_quote',{_uid:ctx.userId,_key:key,...(mode==='admin'?{}:{_side:subject==='buyer'?'seller':mode})});if(error)throw new Error('Report prices unavailable');return [key,data] as const;}));
   const prices=Object.fromEntries(quotes);
   const yearCount=new Set(fs.map((r:any)=>r.fiscal_year)).size;const years=yearCount>=5?5:yearCount>=3?3:1;
   const rows:HubRow[]=REPORT_KEYS.map(key=>{
@@ -66,7 +92,8 @@ export async function hubData(ctx:any,mode:HubMode,companyId?:string,pipelineId?
       else if(own)audience.push({pipelineId:d.id,buyerId:b.id,name:b.name,sub:b.sub,ref:b.ref,contact:b.contact,state:'yours',at:own.opened_at,openedAt:own.last_opened_at??own.opened_at,allowDownload:true});
       if(req&&!shared)audience.push({pipelineId:d.id,buyerId:b.id,name:b.name,sub:b.sub,ref:b.ref,contact:b.contact,state:'asked',at:req.requested_at,openedAt:null,allowDownload:false});
     }
-    const mine=p?audience.filter(x=>x.pipelineId===p.id):[];const sh=mine.find(x=>x.state==='shared'),own=mine.find(x=>x.state==='yours'),asked=mine.find(x=>x.state==='asked');const declined=p?requests.find((x:any)=>x.pipeline_id===p.id&&x.report_key===key&&x.status==='declined'):null;
+    const mine=p?audience.filter(x=>x.pipelineId===p.id):[];
+    if(subject==='buyer'){const a=access.find((x:any)=>x.buyer_id===ctx.userId&&x.report_key===key);const b=buyerFor(p.buyer_user_id);if(a)mine.push({pipelineId:p.id,buyerId:b.id,name:b.name,sub:b.sub,ref:b.ref,contact:b.contact,state:'yours',at:a.opened_at,openedAt:a.last_opened_at??a.opened_at,allowDownload:true});}const sh=mine.find(x=>x.state==='shared'),own=mine.find(x=>x.state==='yours'),asked=mine.find(x=>x.state==='asked');const declined=p&&subject!=='buyer'?requests.find((x:any)=>x.pipeline_id===p.id&&x.report_key===key&&x.status==='declined'):null;
     if(mode==='buyer'&&own&&generatedAt)status='ready';
     const price=quote.priceType==='on_request'?null:Number(quote.price);
     return {key,planKey,years:key==='statements'?years:0,name:HUB_NAMES[key],status,generatedAt,authorisedAt,readyBy,orderId:o?.id??null,paidAt:o?.paid_at??(key==='verification'?vos.find((o:any)=>o.status==='paid')?.paid_at:null),paidAmount:o?Number(o.amount):null,price,freePeriod:quote.freePeriod,freeUntil:quote.freeUntil,orderAmount:quote.amount,priceType:quote.priceType,group:quote.group??'plan',unlimited:!!quote.unlimited,quarterStart:quote.quarterStart??null,buyerState:buyerReportState({shared:!!sh,yours:!!own,asked:!!asked,ready:status==='ready',inPlan}),openedAt:sh?.openedAt??own?.openedAt??null,askedAt:asked?.at??null,declinedAt:declined?.resolved_at??null,inPlan,left,total,included:key==='verification'&&!!v?.included,audience:mode==='buyer'?[]:p?mine:audience,allowDownload:sh?.allowDownload??!!own};
@@ -75,11 +102,19 @@ export async function hubData(ctx:any,mode:HubMode,companyId?:string,pipelineId?
   const buyerHasReadyReport=!!p&&hubNdaActive(p)&&rows.some(r=>(r.buyerState==='shared'&&r.status==='ready')||(r.buyerState==='yours'&&(r.status==='ready'||!!r.generatedAt)));
   const ownerIds=[...owners.map((x:any)=>x.owning_agent_user_id),...sellerUsers.map((x:any)=>x.user_id)];const owner=users.filter((u:any)=>ownerIds.includes(u.id)).map((u:any)=>[u.first_name,u.last_name].filter(Boolean).join(' ')).filter(Boolean).join(', ')||null;
   const planName=mode!=='buyer'?null:rows[0]?.group==='control'?null:rows[0]?.group==='corporate'?'Corporate':((await sb.from('subscriptions').select('plans(name)').eq('user_id',ctx.userId).eq('status','active').maybeSingle()).data as any)?.plans?.name??null;
-  return {planName,buyerHasReadyReport,mode,companyId:cid,pipelineId:p?.id??null,listingName:s.startup_name??hp?.ref_no??'Company',company:ci?.legal_name_en??s.registered_name??ci?.legal_name_th??s.startup_name??hp?.ref_no??'Company',companyTh:ci?.legal_name_th??null,code:hp?.code_name??null,ref:hp?.ref_no??null,registration:ci?.registration_number??s.registered_number??null,sector:s.sector??null,province:s.address_province_state??null,companyStatus:s.status??null,fiscalYear:fs.length?Math.max(...fs.map((x:any)=>x.fiscal_year)):null,owner,runBy:s.run_by??null,buyer:p?buyerFor(p.buyer_user_id):null,ndaAt:p?.nda_approved_at??null,step,stepName:STEPS[step]??'NDA',rows,count:mode==='buyer'?accessibleCount(rows):rows.filter(r=>r.status==='ready').length,waiting:rows.filter(r=>r.orderId&&r.status!=='ready').length,fresh:rows.some(r=>r.status==='ready'&&['shared','yours','plan'].includes(r.buyerState)&&(!r.openedAt||!!r.generatedAt&&r.generatedAt>r.openedAt))};
+  return {subject:subject??'seller',noRecord:null,planName,buyerHasReadyReport,mode,companyId:cid,pipelineId:p?.id??null,listingName:s.startup_name??hp?.ref_no??'Company',company:ci?.legal_name_en??s.registered_name??ci?.legal_name_th??s.startup_name??hp?.ref_no??'Company',companyTh:ci?.legal_name_th??null,code:hp?.code_name??null,ref:hp?.ref_no??s.buyer_company_ref??null,registration:ci?.registration_number??s.registered_number??null,sector:s.sector??null,province:s.address_province_state??null,companyStatus:s.status??null,fiscalYear:fs.length?Math.max(...fs.map((x:any)=>x.fiscal_year)):null,owner,runBy:s.run_by??null,buyer:p?buyerFor(p.buyer_user_id):null,ndaAt:p?.nda_approved_at??null,step,stepName:STEPS[step]??'NDA',rows,count:mode==='buyer'?accessibleCount(rows):rows.filter(r=>r.status==='ready').length,waiting:rows.filter(r=>r.orderId&&r.status!=='ready').length,fresh:rows.some(r=>r.status==='ready'&&['shared','yours','plan'].includes(r.buyerState)&&(!r.openedAt||!!r.generatedAt&&r.generatedAt>r.openedAt))};
 }
 
-export async function hubContent(ctx:any,mode:HubMode,cid:string,pipelineId:string|undefined,key:HubKey,allowUngenerated=false):Promise<HubContent>{
-  const data=await hubData(ctx,mode,cid,pipelineId);const row=data.rows.find(r=>r.key===key);if(!row)throw new Error('Report unavailable');
+async function noRecordHub(ctx:any,sb:any,p:any,kind:'firm'|'individual'):Promise<HubData>{
+  const [{data:bp},{data:u}]=await Promise.all([sb.from('buyer_profiles').select('ref_no,city,investors(investor_name,investor_type,acts_for_types)').eq('user_id',p.buyer_user_id).maybeSingle(),sb.from('users').select('first_name,last_name').eq('id',p.buyer_user_id).maybeSingle()]);
+  const contact=[u?.first_name,u?.last_name].filter(Boolean).join(' ')||null;
+  const buyer={id:p.buyer_user_id,name:bp?.investors?.investor_name??contact??'Buyer',sub:[typeName(bp?.investors?.investor_type,bp?.investors?.acts_for_types),bp?.city].filter(Boolean).join(' · '),ref:bp?.ref_no??null,contact};
+  const step=Math.min(6,currentStep({ndaApprovedAt:p.nda_approved_at,reportSharedAt:p.report_shared_at,loiAcceptedAt:p.loi_accepted_at,contactAt:p.contact_at,legalAt:p.legal_at,spaAt:p.spa_at,paymentAt:p.payment_at} as any));
+  void ctx;
+  return {subject:'buyer',noRecord:kind,planName:null,mode:'buyer',companyId:'',pipelineId:p.id,company:buyer.name,companyTh:null,code:null,ref:buyer.ref,registration:null,sector:null,province:null,companyStatus:null,fiscalYear:null,owner:null,runBy:null,buyer,ndaAt:p.nda_approved_at??null,step,stepName:STEPS[step]??'NDA',rows:[],count:0,waiting:0,fresh:false} as HubData;
+}
+export async function hubContent(ctx:any,mode:HubMode,cid:string,pipelineId:string|undefined,key:HubKey,allowUngenerated=false,subject?:HubSubject):Promise<HubContent>{
+  const data=await hubData(ctx,mode,cid,pipelineId,subject);if(subject==='buyer'){mode='buyer';cid=data.companyId;}const row=data.rows.find(r=>r.key===key);if(!row)throw new Error('Report unavailable');
   if(mode!=='admin'&&(row.status!=='ready'||(mode==='buyer'&&!['shared','yours'].includes(row.buyerState))))throw new Error('Open or order this report first');
   if(mode==='admin'&&!allowUngenerated&&!row.generatedAt){
     // Stored-data Admin preview is read-only; it never grants seller readiness or fabricates analyst content.
@@ -96,9 +131,9 @@ export async function hubContent(ctx:any,mode:HubMode,cid:string,pipelineId:stri
     const stored=linked&&!orders.length?await getRows(sb.from('dbd_company_records').select('registration_number').eq('registration_number',reg)):[];
     if(!stored.length)throw new Error('No report has been generated yet');
   }
-  const {sb}=await hubScope(ctx,mode,cid,pipelineId);
+  const {sb}=await hubScope(ctx,mode,cid,pipelineId,subject);
   if(key==='verification'){
-    const {verificationState}=await import('./company-verification.server');const state=await verificationState(sb,ctx.userId,cid,pipelineId,mode==='buyer'&&['shared','yours'].includes(row.buyerState));
+    const {verificationState}=await import('./company-verification.server');const state=await verificationState(sb,ctx.userId,cid,pipelineId,mode==='buyer'&&['shared','yours'].includes(row.buyerState),subject==='buyer'?'seller':undefined);
     // Shared verification is authorised by the hub, but the canonical private reader is still enforced.
     if(mode==='buyer'&&!state.record)throw new Error('Company verification access unavailable');
     return {verification:state};

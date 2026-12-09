@@ -43,6 +43,7 @@ import { CompanyEntityPill } from "@/components/relationships/company-entity-pil
 import { HatSkeleton } from "@/components/ui/PitchSnackLoader";
 import { PairedSection } from "@/components/shared/paired-section";
 import { CompanyProfileIdentity } from "@/components/shared/company-profile-parts";
+import { InvestorReportsButton } from "@/components/reports/reports-hub";
 
 function monogram(name: string | null | undefined) {
   if (!name) return "";
@@ -252,6 +253,7 @@ export function InvestorDetailPanel({
 
         <div className="flex flex-col items-end gap-2">
           {sv?.action}
+          {!buyer && !sv && isControl && !compact && <InvestorReportsButton investorId={i.id} />}
           {!buyer && showEdit && canManage && !compact && (
             <Button
               asChild

@@ -51,6 +51,7 @@ function HubReportContent({ hub, row, tab: tabProp, onTab }: HubReportProps) {
           companyId: hub.companyId,
           pipelineId: hub.pipelineId ?? undefined,
           key: row.key,
+          ...(hub.subject === "buyer" ? { subject: "buyer" as const } : {}),
         },
       });
       if (hub.mode === "buyer") {

@@ -7,6 +7,7 @@ export default {
       "test/reports/automatic-verification-producer.handlers.ts",
       "test/reports/paid-verification-readiness.handlers.ts",
       "test/financials/dbd-extract-incomplete.handlers.ts",
+      "test/reports/buyer-company-run.handlers.ts",
     ],
   },
 };

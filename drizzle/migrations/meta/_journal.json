@@ -1184,6 +1184,13 @@
       "when": 1796573032518,
       "tag": "0168_verification_on_every_register_save",
       "breakpoints": true
+    },
+    {
+      "idx": 169,
+      "version": "7",
+      "when": 1796838200869,
+      "tag": "0169_buyer_company_reports",
+      "breakpoints": true
     }
   ]
 }

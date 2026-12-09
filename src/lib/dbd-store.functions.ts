@@ -162,7 +162,7 @@ export const saveManualDbd = createServerFn({ method: "POST" })
       };
     if (!data.form.company.nameTh?.trim() && !data.form.company.nameEn?.trim())
       return { ok: false as const, error: "Add the company name." };
-    const { manualToData, produceSellerReports } = await import("./dbd-store.server");
+    const { manualToData, produceSellerReports, withBuyerCompanies } = await import("./dbd-store.server");
     const name = await actorName(sb, ctx.userId);
     const { data: res, error } = await sb.rpc("dbd_store_save", {
       _actor: ctx.userId,
@@ -178,7 +178,12 @@ export const saveManualDbd = createServerFn({ method: "POST" })
       _actor_name: name,
     });
     if (error) throw new Error(error.message);
-    await produceSellerReports(context, sb, (res?.startup_ids ?? []) as string[], ctx.userId);
+    await produceSellerReports(
+      context,
+      sb,
+      await withBuyerCompanies(sb, data.reg, (res?.startup_ids ?? []) as string[]),
+      ctx.userId,
+    );
     return { ok: true as const, retrievedAt: res?.retrieved_at as string };
   });
 

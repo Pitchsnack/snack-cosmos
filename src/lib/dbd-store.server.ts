@@ -340,6 +340,17 @@ export async function storeState(
  * Risk, Credit risk, Company verification and (when peers allow) Valuation, and move paid orders to Generated so
  * they wait for Authorise seller. Never authorises anything.
  */
+/** Adds the hidden buyer company for this number (made on first need) so its reports come from the same run. */
+export async function withBuyerCompanies(sb: any, reg: string, ids: string[]): Promise<string[]> {
+  const { data, error } = await sb.rpc("buyer_company_ensure", { _reg: reg });
+  if (error) {
+    console.error("[buyer-company] not linked", error.message);
+    return ids;
+  }
+  const id = (data as { id?: string } | null)?.id;
+  return id && !ids.includes(id) ? [...ids, id] : ids;
+}
+
 export async function produceSellerReports(
   context: any,
   sb: any,
