@@ -283,6 +283,8 @@ export const addInvestorProfile = createServerFn({ method: "POST" })
       created_by: context.userId, updated_by: context.userId,
     }).select("id").single();
     if (error) throw new Error(error.message);
+    // Owned like a seller business, so invitations, NDAs and deals reach Control for this profile.
+    await sb.from("investor_ownership").insert({ tenant_id: tenant.id, investor_id: inv.id, owning_agent_user_id: context.userId });
     return { id: inv.id as string };
   });
 

@@ -8,6 +8,18 @@ export async function reportGroupOf(ctx:any):Promise<'control'|'corporate'|null>
 export type HubSubject='buyer'|undefined;
 const INDIVIDUAL=/individual|angel|private investor|person|บุคคล/i;
 /** Buyer report: the deal's seller (or Control) looks at the buyer's own company. One hidden company record per 13-digit number, made on first need. */
+
+/** The buyer profile a deal was made for (Control can act for several), in the buyer_profiles shape. */
+async function dealBuyerProfile(sb:any,p:any,cols:string):Promise<any>{
+  if(p.investor_id){
+    const {data:own}=await sb.from('buyer_profiles').select(cols).eq('investor_id',p.investor_id).maybeSingle();if(own)return own;
+    const {data:iv}=await sb.from('investors').select('investor_name,investor_type,acts_for_types,registration_no,wizard').eq('id',p.investor_id).maybeSingle();
+    if(iv){const w=(iv.wizard?.bp??{}) as any;return {investor_id:p.investor_id,buyer_relation:w.buyer_relation??null,ref_no:w.ref_no??null,city:w.city??null,investors:iv};}
+  }
+  return (await sb.from('buyer_profiles').select(cols).eq('user_id',p.buyer_user_id).maybeSingle()).data;
+}
+async function dealBuyerFor(sb:any,p:any){const bp=await dealBuyerProfile(sb,p,'ref_no,city,investors(investor_name,investor_type,acts_for_types)');if(!bp?.investors)return {};return {name:bp.investors.investor_name??'Buyer',sub:[typeName(bp.investors.investor_type,bp.investors.acts_for_types),bp.city].filter(Boolean).join(' · '),ref:bp.ref_no??null};}
+
 export async function buyerCompanyScope(ctx:any,pipelineId?:string){
   if(!pipelineId)throw new Error('Choose a deal');
   const {data:p,error}=await ctx.supabase.from('deal_pipelines').select('*').eq('id',pipelineId).maybeSingle();if(error||!p)throw new Error('Deal unavailable');
@@ -16,7 +28,7 @@ export async function buyerCompanyScope(ctx:any,pipelineId?:string){
   const {scopeStartupIds}=await import('./workspace-scope.server');if(!(await scopeStartupIds(ctx.userId,[p.startup_id])).includes(p.startup_id))throw new Error('Not in your workspace');
   if(!hubNdaActive(p))throw new Error('An approved active NDA is required');
   const {supabaseAdmin}=await import('@/integrations/supabase/client.server');const sb=supabaseAdmin as any;
-  const {data:bp}=await sb.from('buyer_profiles').select('investor_id,buyer_relation,investors(registration_no,investor_type)').eq('user_id',p.buyer_user_id).maybeSingle();
+  const bp=await dealBuyerProfile(sb,p,'investor_id,buyer_relation,investors(registration_no,investor_type)');
   const iv=bp?.investors;const reg=String(iv?.registration_no??'').replace(/\D/g,'');
   const kind:'firm'|'individual'=INDIVIDUAL.test(`${iv?.investor_type??''} ${bp?.buyer_relation??''}`)?'individual':'firm';
   if(reg.length!==13)return {sb,p,companyId:null as string|null,noRecord:kind};
@@ -102,11 +114,11 @@ export async function hubData(ctx:any,mode:HubMode,companyId?:string,pipelineId?
   const buyerHasReadyReport=!!p&&hubNdaActive(p)&&rows.some(r=>(r.buyerState==='shared'&&r.status==='ready')||(r.buyerState==='yours'&&(r.status==='ready'||!!r.generatedAt)));
   const ownerIds=[...owners.map((x:any)=>x.owning_agent_user_id),...sellerUsers.map((x:any)=>x.user_id)];const owner=users.filter((u:any)=>ownerIds.includes(u.id)).map((u:any)=>[u.first_name,u.last_name].filter(Boolean).join(' ')).filter(Boolean).join(', ')||null;
   const planName=mode!=='buyer'?null:rows[0]?.group==='control'?null:rows[0]?.group==='corporate'?'Corporate':((await sb.from('subscriptions').select('plans(name)').eq('user_id',ctx.userId).eq('status','active').maybeSingle()).data as any)?.plans?.name??null;
-  return {subject:subject??'seller',noRecord:null,planName,buyerHasReadyReport,mode,companyId:cid,pipelineId:p?.id??null,listingName:s.startup_name??hp?.ref_no??'Company',company:ci?.legal_name_en??s.registered_name??ci?.legal_name_th??s.startup_name??hp?.ref_no??'Company',companyTh:ci?.legal_name_th??null,code:hp?.code_name??null,ref:hp?.ref_no??s.buyer_company_ref??null,registration:ci?.registration_number??s.registered_number??null,sector:s.sector??null,province:s.address_province_state??null,companyStatus:s.status??null,fiscalYear:fs.length?Math.max(...fs.map((x:any)=>x.fiscal_year)):null,owner,runBy:s.run_by??null,buyer:p?buyerFor(p.buyer_user_id):null,ndaAt:p?.nda_approved_at??null,step,stepName:STEPS[step]??'NDA',rows,count:mode==='buyer'?accessibleCount(rows):rows.filter(r=>r.status==='ready').length,waiting:rows.filter(r=>r.orderId&&r.status!=='ready').length,fresh:rows.some(r=>r.status==='ready'&&['shared','yours','plan'].includes(r.buyerState)&&(!r.openedAt||!!r.generatedAt&&r.generatedAt>r.openedAt))};
+  return {subject:subject??'seller',noRecord:null,planName,buyerHasReadyReport,mode,companyId:cid,pipelineId:p?.id??null,listingName:s.startup_name??hp?.ref_no??'Company',company:ci?.legal_name_en??s.registered_name??ci?.legal_name_th??s.startup_name??hp?.ref_no??'Company',companyTh:ci?.legal_name_th??null,code:hp?.code_name??null,ref:hp?.ref_no??s.buyer_company_ref??null,registration:ci?.registration_number??s.registered_number??null,sector:s.sector??null,province:s.address_province_state??null,companyStatus:s.status??null,fiscalYear:fs.length?Math.max(...fs.map((x:any)=>x.fiscal_year)):null,owner,runBy:s.run_by??null,buyer:p?(p.investor_id?{...buyerFor(p.buyer_user_id),...(await dealBuyerFor(sb,p))}:buyerFor(p.buyer_user_id)):null,ndaAt:p?.nda_approved_at??null,step,stepName:STEPS[step]??'NDA',rows,count:mode==='buyer'?accessibleCount(rows):rows.filter(r=>r.status==='ready').length,waiting:rows.filter(r=>r.orderId&&r.status!=='ready').length,fresh:rows.some(r=>r.status==='ready'&&['shared','yours','plan'].includes(r.buyerState)&&(!r.openedAt||!!r.generatedAt&&r.generatedAt>r.openedAt))};
 }
 
 async function noRecordHub(ctx:any,sb:any,p:any,kind:'firm'|'individual'):Promise<HubData>{
-  const [{data:bp},{data:u}]=await Promise.all([sb.from('buyer_profiles').select('ref_no,city,investors(investor_name,investor_type,acts_for_types)').eq('user_id',p.buyer_user_id).maybeSingle(),sb.from('users').select('first_name,last_name').eq('id',p.buyer_user_id).maybeSingle()]);
+  const [bp,{data:u}]=await Promise.all([dealBuyerProfile(sb,p,'ref_no,city,investors(investor_name,investor_type,acts_for_types)'),sb.from('users').select('first_name,last_name').eq('id',p.buyer_user_id).maybeSingle()]);
   const contact=[u?.first_name,u?.last_name].filter(Boolean).join(' ')||null;
   const buyer={id:p.buyer_user_id,name:bp?.investors?.investor_name??contact??'Buyer',sub:[typeName(bp?.investors?.investor_type,bp?.investors?.acts_for_types),bp?.city].filter(Boolean).join(' · '),ref:bp?.ref_no??null,contact};
   const step=Math.min(6,currentStep({ndaApprovedAt:p.nda_approved_at,reportSharedAt:p.report_shared_at,loiAcceptedAt:p.loi_accepted_at,contactAt:p.contact_at,legalAt:p.legal_at,spaAt:p.spa_at,paymentAt:p.payment_at} as any));

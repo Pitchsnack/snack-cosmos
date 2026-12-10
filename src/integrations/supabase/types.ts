@@ -8822,6 +8822,10 @@ export type Database = {
     Functions: {
       account_role_of: { Args: { _uid: string }; Returns: string }
       active_tenant_id: { Args: { _user_id: string }; Returns: string }
+      acts_for_investor: {
+        Args: { _investor: string; _uid: string }
+        Returns: boolean
+      }
       address_place: {
         Args: { _country: string; _district: string; _province: string }
         Returns: string
@@ -9117,6 +9121,7 @@ export type Database = {
       nda_request_commit: {
         Args: {
           _actor: string
+          _investor?: string
           _invitation: string
           _listing: string
           _message?: string

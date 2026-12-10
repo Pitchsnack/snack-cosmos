@@ -37,7 +37,7 @@ async function statesFor(sb: any, hp: any, investorIds?: string[]): Promise<Reco
   if (investorIds) iq = iq.in("investor_id", investorIds);
   const [{ data: invs }, { data: pipes }] = await Promise.all([
     iq,
-    sb.from("deal_pipelines").select("id, buyer_user_id, status, nda_requested_at, nda_approved_at, nda_expires_at, updated_at, created_at").eq("hidden_profile_id", hp.id),
+    sb.from("deal_pipelines").select("id, buyer_user_id, investor_id, status, nda_requested_at, nda_approved_at, nda_expires_at, updated_at, created_at").eq("hidden_profile_id", hp.id),
   ]);
   const buyerIds = [...new Set((pipes ?? []).map((p: any) => p.buyer_user_id))];
   const { data: bps } = buyerIds.length
@@ -46,7 +46,7 @@ async function statesFor(sb: any, hp: any, investorIds?: string[]): Promise<Reco
   const invOfUser = new Map<string, string>((bps ?? []).map((b: any) => [b.user_id, b.investor_id]));
   const latestPipe = new Map<string, any>();
   for (const p of pipes ?? []) {
-    const inv = invOfUser.get(p.buyer_user_id);
+    const inv = p.investor_id ?? invOfUser.get(p.buyer_user_id);
     if (!inv) continue;
     const prev = latestPipe.get(inv);
     if (!prev || (p.nda_requested_at ?? p.created_at) > (prev.nda_requested_at ?? prev.created_at)) latestPipe.set(inv, p);
@@ -175,9 +175,10 @@ export const listMyInvitations = createServerFn({ method: "GET" })
     const { orgInvitations } = await import("./invitations.server");
     const { rows,org } = await orgInvitations(context.userId);
     const sb = await admin();
-    const {data:standalone}=await sb.from("deal_pipelines").select("*").in("buyer_user_id",org.userIds);
-    const linked=new Set(rows.map(r=>r.inv.hidden_profile_id));
-    for(const p of standalone??[]){if(linked.has(p.hidden_profile_id))continue;rows.push({inv:{id:p.id,hidden_profile_id:p.hidden_profile_id,sent_at:p.nda_requested_at,viewed_at:null,choice_at:null,closed_at:null,closed_reason:null},pipe:p,status:p.status==="ended"||p.status==="revoked"||(p.nda_approved_at&&p.nda_expires_at&&Date.parse(p.nda_expires_at)<=Date.now())?"closed":p.status==="withdrawn"?"withdrawn":p.status==="declined"?"declined":p.nda_approved_at?"approved":"waiting"});}
+    const {data:standalone0}=await sb.from("deal_pipelines").select("*").in("buyer_user_id",org.userIds);
+    const standalone=(standalone0??[]).filter((p:any)=>!p.investor_id||org.investorIds.includes(p.investor_id));
+    const linked=new Set(rows.map(r=>`${r.inv.hidden_profile_id}:${r.inv.investor_id??r.pipe?.investor_id??""}`));
+    for(const p of standalone){if(linked.has(`${p.hidden_profile_id}:${p.investor_id??""}`)||rows.some(r=>r.pipe?.id===p.id))continue;rows.push({inv:{id:p.id,hidden_profile_id:p.hidden_profile_id,investor_id:p.investor_id,sent_at:p.nda_requested_at,viewed_at:null,choice_at:null,closed_at:null,closed_reason:null},pipe:p,status:p.status==="ended"||p.status==="revoked"||(p.nda_approved_at&&p.nda_expires_at&&Date.parse(p.nda_expires_at)<=Date.now())?"closed":p.status==="withdrawn"?"withdrawn":p.status==="declined"?"declined":p.nda_approved_at?"approved":"waiting"});}
     if(!rows.length)return [];
     const hpIds = rows.map((r) => r.inv.hidden_profile_id as string);
     const [{ data: hps }, { loadMarketplaceTeasers }] = await Promise.all([
@@ -189,8 +190,10 @@ export const listMyInvitations = createServerFn({ method: "GET" })
     const approvedIds = rows.filter((r) => r.status === "approved").map((r) => hpBy.get(r.inv.hidden_profile_id)?.startup_id).filter(Boolean);
     const { data: sts } = approvedIds.length ? await sb.from("startups").select("id, startup_name").in("id", approvedIds) : { data: [] };
     const nameBy = new Map<string, string>((sts ?? []).map((s: any) => [s.id, s.startup_name]));
-    const buyerOrg = await myOrgName(context.userId);
+    const orgNames = new Map<string, string | null>();
+    for (const id of new Set(rows.map((r) => (r.inv.investor_id ?? r.pipe?.investor_id ?? "") as string))) orgNames.set(id, await myOrgName(context.userId, id || null));
     return Promise.all(rows.map(async ({ inv, pipe, status }): Promise<BuyerInvitation> => {
+      const buyerOrg = orgNames.get((inv.investor_id ?? pipe?.investor_id ?? "") as string) ?? null;
       if(pipe?.nda_approved_at&&(pipe.status==="ended"||pipe.status==="revoked"||(pipe.nda_expires_at&&Date.parse(pipe.nda_expires_at)<=Date.now())))status="closed";
       const hp = hpBy.get(inv.hidden_profile_id);
       let t = teasers.get(inv.hidden_profile_id) ?? null;
@@ -319,14 +322,14 @@ async function sellerRows(userId: string): Promise<SellerInvitation[]> {
   const {data:allPipes}=await sb.from("deal_pipelines").select("*").in("startup_id",ids);
   const invitations=invs??[];
   const {data:allBps}=await sb.from("buyer_profiles").select("user_id,investor_id").in("user_id",(allPipes??[]).map((p:any)=>p.buyer_user_id));
-  for(const p of allPipes??[]){const bp=allBps?.find((b:any)=>b.user_id===p.buyer_user_id);if(invitations.some((i:any)=>i.pipeline_id===p.id))continue;if(invitations.some((i:any)=>i.hidden_profile_id===p.hidden_profile_id&&i.investor_id===bp?.investor_id))continue;invitations.push({id:p.id,hidden_profile_id:p.hidden_profile_id,startup_id:p.startup_id,investor_id:bp?.investor_id,sent_at:p.nda_requested_at,viewed_at:null,choice_at:null,closed_at:p.status==="ended"||p.status==="revoked"?p.updated_at:null,closed_reason:p.status==="ended"||p.status==="revoked"?"nda_ended":null});}
+  for(const p of allPipes??[]){const bp={investor_id:p.investor_id??allBps?.find((b:any)=>b.user_id===p.buyer_user_id)?.investor_id};if(invitations.some((i:any)=>i.pipeline_id===p.id))continue;if(invitations.some((i:any)=>i.hidden_profile_id===p.hidden_profile_id&&i.investor_id===bp?.investor_id))continue;invitations.push({id:p.id,hidden_profile_id:p.hidden_profile_id,startup_id:p.startup_id,investor_id:bp?.investor_id,sent_at:p.nda_requested_at,viewed_at:null,choice_at:null,closed_at:p.status==="ended"||p.status==="revoked"?p.updated_at:null,closed_reason:p.status==="ended"||p.status==="revoked"?"nda_ended":null});}
   if(!invitations.length)return [];
   const hpIds = [...new Set(invitations.map((i: any) => i.hidden_profile_id as string))];
   const invIds: string[] = [...new Set<string>(invitations.map((i: any) => i.investor_id).filter(Boolean))];
   const [{ data: hps }, { data: sts }, { data: pipes }, { data: bps }, { loadPublicInvestors }, { isBuyerVisible }, { deriveStatus }] = await Promise.all([
     sb.from("hidden_profiles").select("id, startup_id, ref_no, code_name, approval_status, live").in("id", hpIds),
     sb.from("startups").select("id, startup_name").in("id", ids),
-    sb.from("deal_pipelines").select("id, hidden_profile_id, buyer_user_id, status, nda_requested_at, nda_approved_at, nda_expires_at, ended_at, updated_at, created_at").in("hidden_profile_id", hpIds),
+    sb.from("deal_pipelines").select("id, hidden_profile_id, buyer_user_id, investor_id, status, nda_requested_at, nda_approved_at, nda_expires_at, ended_at, updated_at, created_at").in("hidden_profile_id", hpIds),
     sb.from("buyer_profiles").select("user_id, investor_id").in("investor_id", invIds),
     import("./investor-browse.functions"),
     import("@/lib/hidden-profile"),
@@ -337,7 +340,7 @@ async function sellerRows(userId: string): Promise<SellerInvitation[]> {
   const invOfUser = new Map<string, string>((bps ?? []).map((b: any) => [b.user_id, b.investor_id]));
   const latest = new Map<string, any>();
   for (const p of pipes ?? []) {
-    const inv = invOfUser.get(p.buyer_user_id);
+    const inv = p.investor_id ?? invOfUser.get(p.buyer_user_id);
     if (!inv) continue;
     const k = `${p.hidden_profile_id}:${inv}`;
     const prev = latest.get(k);
@@ -416,7 +419,7 @@ export const sellerNdaReview = createServerFn({ method: "GET" })
     const [{ data: hp }, { data: st }, { data: bp }] = await Promise.all([
       sb.from("hidden_profiles").select("ref_no, code_name").eq("id", p.hidden_profile_id).maybeSingle(),
       sb.from("startups").select("startup_name").eq("id", p.startup_id).maybeSingle(),
-      sb.from("buyer_profiles").select("investor_id").eq("user_id", p.buyer_user_id).maybeSingle(),
+      p.investor_id ? Promise.resolve({ data: { investor_id: p.investor_id } }) : sb.from("buyer_profiles").select("investor_id").eq("user_id", p.buyer_user_id).maybeSingle(),
     ]);
     let investor = null;
     let invitationId: string | null = null;
@@ -446,12 +449,12 @@ export const invitationPrivateProfile=createServerFn({method:"GET"}).middleware(
  const {hubNdaActive}=await import("./reports-hub");if(!hubNdaActive(p))throw new Error("An approved valid NDA is required");
  const nda={approvedAt:p.nda_approved_at as string,endAt:p.nda_expires_at as string|null};
  if(data.as==="buyer"){const {loadBuyerFavourites}=await import("./favourites.functions");const row=(await loadBuyerFavourites(context.userId)).find(r=>r.id===p.hidden_profile_id&&r.pipelineId===p.id);return {buyer:row??null,seller:null,nda};}
- const {data:bp}=await sb.from("buyer_profiles").select("investor_id").eq("user_id",p.buyer_user_id).maybeSingle();const {loadSellerFavourites}=await import("./investor-browse.functions");const row=(await loadSellerFavourites(context.userId)).find(r=>r.id===bp?.investor_id);return {buyer:null,seller:row??null,nda};
+ const {data:bp}=p.investor_id?{data:{investor_id:p.investor_id}}:await sb.from("buyer_profiles").select("investor_id").eq("user_id",p.buyer_user_id).maybeSingle();const {loadSellerFavourites}=await import("./investor-browse.functions");const row=(await loadSellerFavourites(context.userId)).find(r=>r.id===bp?.investor_id);return {buyer:null,seller:row??null,nda};
 });
 
-async function myOrgName(userId: string): Promise<string | null> {
+async function myOrgName(userId: string, investorId?: string | null): Promise<string | null> {
   const sb = await admin();
-  const { data: bp } = await sb.from("buyer_profiles").select("investor_id").eq("user_id", userId).not("investor_id", "is", null).limit(1).maybeSingle();
+  const { data: bp } = investorId ? { data: { investor_id: investorId } } : await sb.from("buyer_profiles").select("investor_id").eq("user_id", userId).not("investor_id", "is", null).limit(1).maybeSingle();
   if (bp?.investor_id) { const { data: i } = await sb.from("investors").select("investor_name").eq("id", bp.investor_id).maybeSingle(); if (i?.investor_name) return i.investor_name; }
   const { data: up } = await sb.from("user_profiles").select("organisation").eq("user_id", userId).maybeSingle();
   return up?.organisation ?? null;
@@ -506,11 +509,11 @@ async function summaryFor(p: any): Promise<ApprovalSummary | null> {
   const [{ data: hp }, { data: st }, { data: bp }] = await Promise.all([
     sb.from("hidden_profiles").select("ref_no, code_name").eq("id", p.hidden_profile_id).maybeSingle(),
     sb.from("startups").select("startup_name").eq("id", p.startup_id).maybeSingle(),
-    sb.from("buyer_profiles").select("investor_id").eq("user_id", p.buyer_user_id).maybeSingle(),
+    p.investor_id ? Promise.resolve({ data: { investor_id: p.investor_id } }) : sb.from("buyer_profiles").select("investor_id").eq("user_id", p.buyer_user_id).maybeSingle(),
   ]);
   let pub: any = null;
   if (bp?.investor_id) { const { loadPublicInvestors } = await import("./investor-browse.functions"); [pub] = await loadPublicInvestors(sb, [bp.investor_id]); }
-  const org = (await myOrgName(p.buyer_user_id)) ?? "Buyer";
+  const org = (await myOrgName(p.buyer_user_id, p.investor_id)) ?? "Buyer";
   return { pipelineId: p.id, name: st?.startup_name ?? "", other: org, typeName: pub?.codeName ?? "Investor", investorRef: pub?.refNo ?? null,
     listingName: hp?.code_name || hp?.ref_no || "Listing", listingRef: hp?.ref_no ?? null, approvedAt: p.nda_approved_at };
 }

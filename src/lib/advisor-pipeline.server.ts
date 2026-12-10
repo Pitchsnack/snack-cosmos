@@ -39,7 +39,7 @@ export async function dealParties(sb: any, deals: any[]) {
     bIds.length ? sb.from("buyer_profiles").select("user_id, investor_id").in("user_id", bIds) : e,
     bIds.length ? sb.from("user_profiles").select("user_id, city, organisation").in("user_id", bIds) : e,
   ]);
-  const invIds = (bps ?? []).map((b: any) => b.investor_id).filter(Boolean);
+  const invIds = [...new Set([...(bps ?? []).map((b: any) => b.investor_id), ...deals.map((d: any) => d.investor_id)].filter(Boolean))];
   const { data: invs } = invIds.length ? await sb.from("investors").select("id, investor_name, investor_type, city").in("id", invIds) : e;
   const hp = Object.fromEntries((hps ?? []).map((x: any) => [x.id, x]));
   const st = Object.fromEntries((sts ?? []).map((x: any) => [x.id, x]));
@@ -49,10 +49,10 @@ export async function dealParties(sb: any, deals: any[]) {
   const bp = Object.fromEntries((bps ?? []).map((x: any) => [x.user_id, inv[x.investor_id]]));
   const out: Record<string, { seller: { name: string; sub: string; key: string }; buyer: { name: string; sub: string; key: string } }> = {};
   for (const d of deals) {
-    const h = hp[d.hidden_profile_id] ?? {}, s = st[d.startup_id] ?? {}, b = bv[d.buyer_user_id] ?? {}, i = bp[d.buyer_user_id] ?? {}, u = up[d.buyer_user_id] ?? {};
+    const h = hp[d.hidden_profile_id] ?? {}, s = st[d.startup_id] ?? {}, b = bv[d.buyer_user_id] ?? {}, i = (d.investor_id ? inv[d.investor_id] : null) ?? bp[d.buyer_user_id] ?? {}, u = up[d.buyer_user_id] ?? {};
     out[d.id] = {
       seller: { name: s.startup_name || h.code_name || h.ref_no || "Seller", sub: [h.code_name, h.ref_no, s.city || h.region].filter(Boolean).join(" · "), key: `seller:${d.startup_id}` },
-      buyer: { name: i.investor_name || b.company_name || u.organisation || "Buyer", sub: [i.investor_type || b.buyer_type, i.city || u.city].filter(Boolean).join(" · "), key: `buyer:${d.buyer_user_id}` },
+      buyer: { name: i.investor_name || b.company_name || u.organisation || "Buyer", sub: [i.investor_type || b.buyer_type, i.city || u.city].filter(Boolean).join(" · "), key: `buyer:${d.investor_id ?? d.buyer_user_id}` },
     };
   }
   return out;

@@ -47,6 +47,7 @@ import { bandText, typeName } from "@/lib/investor-bands";
 import { buyerProgressFor, type BuyerRelation } from "@/lib/buyer-wizard";
 import { ViewToggle, type ViewMode } from "@/components/shared/view-toggle";
 import { BuyerPrivateCardBody, BuyerPrivatePanel, useBuyerInvestor } from "@/components/my-business/buyer-private-view";
+import { myActingProfiles } from "@/lib/pipeline.functions";
 import { AddInvestorProfileButton, AdminInvestorProfiles, useAddInvestorProfile, useMyInvestorProfileIds } from "@/components/my-business/admin-investor-profiles";
 
 type View = "public" | "private";
@@ -149,6 +150,21 @@ export function BuyerPill({ p, org, onItem, setup }: { p: BuyerProfile; org: Buy
         </div>
       )}
     </div>
+  );
+}
+
+/** Control: top dropdown to switch between its buyer profiles, like the seller business switcher. */
+function ProfileSwitcher({ primaryId, value, onChange }: { primaryId: string | null; value: string | null; onChange: (id: string | null) => void }) {
+  const { language } = useTranslation();
+  const fn = useServerFn(myActingProfiles);
+  const { data } = useQuery({ queryKey: ["pipeline", "acting-profiles"], queryFn: () => fn(), staleTime: 60_000 });
+  if (!data?.length) return null;
+  const cur = value ?? primaryId ?? "";
+  return (
+    <select aria-label={language === "th" ? "โปรไฟล์ผู้ซื้อ" : "Buyer profile"} value={cur} onChange={(e) => onChange(e.target.value === primaryId ? null : e.target.value)}
+      className="h-9 max-w-[260px] rounded-md border border-input bg-background px-2 text-xs font-medium">
+      {data.map((x) => <option key={x.id} value={x.id}>{x.name || (language === "th" ? "โปรไฟล์ร่าง" : "Draft profile")}{x.refNo ? ` · ${x.refNo}` : ""}</option>)}
+    </select>
   );
 }
 
@@ -287,6 +303,7 @@ export function BuyerMyCompany() {
           <Button variant={layout === "profiles" ? "default" : "outline"} size="sm" className="h-9" onClick={() => setLayout("profiles")}>{setupText("Profiles")}</Button>
           <ViewToggle value={layout === "profiles" ? ("" as never) : layout} onChange={(l) => { setLayout(l); if (l === "split") setView("private"); }} />
           {addProfile.dialog}
+          {isAdmin && extraIds.length > 0 && <ProfileSwitcher primaryId={inv.data?.investor.id ?? null} value={selectedExtra} onChange={(id) => openInSplit(id)} />}
           {isAdmin
             ? <AddInvestorProfileButton onClick={() => void addProfile.run()} busy={addProfile.busy} />
             : <AddInvestorProfileButton onClick={() => (setup ? openWizard() : setNewOpen(true))} />}

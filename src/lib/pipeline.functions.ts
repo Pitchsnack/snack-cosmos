@@ -160,21 +160,29 @@ function mapRow(r: any, counterparty: PipelineRow["counterparty"], asking: numbe
 /** Buyer: request the NDA for a live listing. Requires buyer verification. */
 export const requestNda = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => z.object({ listingId: z.string().uuid(), invitationId:z.string().uuid().optional(), message: z.string().max(1000).optional(), consent: z.string().max(500).optional() }).parse(d))
+  .inputValidator((d) => z.object({ listingId: z.string().uuid(), invitationId:z.string().uuid().optional(), investorId:z.string().uuid().optional(), message: z.string().max(1000).optional(), consent: z.string().max(500).optional() }).parse(d))
   .handler(async ({ data, context }) => {
     const sb = await admin();
     const { data: hp } = await sb.from("hidden_profiles").select("id, startup_id, approval_status, live").eq("id", data.listingId).maybeSingle();
     // Approval is the only source of truth for what a buyer may reach.
     if (!isBuyerVisible(hp)) throw new Error("This listing isn't available");
-    const { data: bv } = await (await import("./profile-verification.server")).verificationByUser(sb, context.userId, "status").then((data: any) => ({ data }));
-    const { data: uv } = await sb.from("user_verifications").select("user_id").eq("user_id", context.userId).maybeSingle();
-    if (!uv && bv?.status !== "verified") throw new Error("Verify your buyer profile first");
+    if (data.investorId) {
+      // Control acting for one of its own buyer profiles: that profile must be its own and verified.
+      const { data: mayAct } = await sb.rpc("acts_for_investor", { _uid: context.userId, _investor: data.investorId });
+      if (!mayAct) throw new Error("You cannot act for this buyer profile");
+      const { data: ver } = await sb.rpc("investor_is_verified", { _ids: [data.investorId] });
+      if (!(ver as any[])?.[0]?.verified) throw new Error("Verify your buyer profile first");
+    } else {
+      const { data: bv } = await (await import("./profile-verification.server")).verificationByUser(sb, context.userId, "status").then((data: any) => ({ data }));
+      const { data: uv } = await sb.from("user_verifications").select("user_id").eq("user_id", context.userId).maybeSingle();
+      if (!uv && bv?.status !== "verified") throw new Error("Verify your buyer profile first");
+    }
     const { requireRole, planAccess, valueCap, spendRequest } = await import("./plan-access.server");
     await requireRole(context.userId, ["buyer"]);
     // An invitation still New or Viewed opens the listing on any plan and uses no request.
     const { orgInvitations } = await import("./invitations.server");
     const orgRows=(await orgInvitations(context.userId,[hp.id])).rows;
-    const invRow = orgRows.find((r) => (!data.invitationId||r.inv.id===data.invitationId)&&(r.status === "new" || r.status === "viewed" || r.status === "not_interested")) ?? null;
+    const invRow = orgRows.find((r) => (!data.invitationId||r.inv.id===data.invitationId)&&(data.invitationId||!data.investorId||r.inv.investor_id===data.investorId)&&(r.status === "new" || r.status === "viewed" || r.status === "not_interested")) ?? null;
     if(data.invitationId&&!invRow)throw new Error('This NDA has changed. The list is up to date.');
     if (!invRow) {
       const cap = valueCap(await planAccess(context.userId));
@@ -182,7 +190,7 @@ export const requestNda = createServerFn({ method: "POST" })
       if (cap !== null && ask != null && ask / 1_000_000 > cap) throw new Error("This listing is above your plan's price range");
       await spendRequest(context.userId, "nda", hp.id);
     }
-    const {data:row,error}=await sb.rpc("nda_request_commit",{_listing:hp.id,_startup:hp.startup_id,_actor:context.userId,_invitation:invRow?.inv.id??null,_message:data.message??null});
+    const {data:row,error}=await sb.rpc("nda_request_commit",{_listing:hp.id,_startup:hp.startup_id,_actor:context.userId,_invitation:invRow?.inv.id??null,_message:data.message??null,_investor:invRow?.inv.investor_id??data.investorId??null});
     if(error)throw new Error(error.message);
     if(row?.changed){
       if(data.consent) await sb.from('deal_pipeline_events').update({note:data.consent}).eq('pipeline_id',row.id).eq('event','nda_requested').eq('actor_id',context.userId).gte('created_at',new Date(Date.now()-60000).toISOString());
@@ -277,7 +285,7 @@ export const listPipeline = createServerFn({ method: "GET" })
     const stMap = Object.fromEntries((sts ?? []).map((s: any) => [s.id, s]));
     const ownerMap = Object.fromEntries((owners ?? []).map((o: any) => [o.startup_id, o.owning_agent_user_id]));
     const bpMap: Record<string, any> = Object.fromEntries((buyerProfiles ?? []).map((b: any) => [b.user_id, b]));
-    const investorIds = [...new Set((buyerProfiles ?? []).map((b: any) => b.investor_id).filter(Boolean))] as string[];
+    const investorIds = [...new Set([...(buyerProfiles ?? []).map((b: any) => b.investor_id), ...rows.map((r) => r.investor_id)].filter(Boolean))] as string[];
     const { data: investorRows } = investorIds.length
       ? await sb.from("investors").select("id, investor_name, investor_type, logo_url, country").in("id", investorIds)
       : empty;
@@ -291,10 +299,13 @@ export const listPipeline = createServerFn({ method: "GET" })
       if (inv.investor_name) cur.company_name = inv.investor_name;
       if (inv.investor_type) cur.buyer_type = inv.investor_type;
     }
+    // A deal belongs to the buyer profile it was made for (Control can hold several).
+    const bpOf = (r: any): any => { const bp = bpMap[r.buyer_user_id]; return r.investor_id && bp?.investor_id !== r.investor_id ? { investor_id: r.investor_id, ref_no: null, logo_url: null, country: investorMap[r.investor_id]?.country ?? null } : bp; };
+    const bvOf = (r: any): any => { const bv = bvMap[r.buyer_user_id] ?? {}; const inv = r.investor_id ? investorMap[r.investor_id] : null; return inv && bpMap[r.buyer_user_id]?.investor_id !== r.investor_id ? { ...bv, company_name: inv.investor_name ?? bv.company_name, buyer_type: inv.investor_type ?? bv.buyer_type } : bv; };
     const logoPath = (r: any): string | null => {
       if (!ndaActive(r)) return null;
       if (data.as === "buyer") return stMap[r.startup_id]?.logo_url ?? null;
-      const bp = bpMap[r.buyer_user_id];
+      const bp = bpOf(r);
       return bp?.investor_id ? investorMap[bp.investor_id]?.logo_url ?? null : bp?.logo_url ?? null;
     };
     const logoPaths = rows.map(logoPath).filter((p: any): p is string => !!p && !/^https?:\/\//.test(p));
@@ -320,7 +331,7 @@ export const listPipeline = createServerFn({ method: "GET" })
     const items = rows.map((r) => {
       const hp = hpMap[r.hidden_profile_id] ?? {};
       const st0 = stMap[r.startup_id] ?? {};
-      const bv0 = bvMap[r.buyer_user_id] ?? {};
+      const bv0 = bvOf(r);
       const revealed0 = ndaActive(r);
       const parties = {
         sellerCompany: data.as === "seller" || revealed0 ? st0.startup_name || hp.code_name || hp.ref_no || "Business" : hp.code_name || hp.ref_no || "Business",
@@ -332,8 +343,8 @@ export const listPipeline = createServerFn({ method: "GET" })
       // Sellers see their own amount; a buyer sees it only with an approved NDA.
       const asking = data.as === "seller" || revealed0 ? thbOf(hp) : null;
       if (data.as === "seller") {
-        const bv = bvMap[r.buyer_user_id] ?? {};
-        const bp = bpMap[r.buyer_user_id] ?? {};
+        const bv = bvOf(r);
+        const bp = bpOf(r) ?? {};
         const inv = investorMap[bp.investor_id];
         return mapRow(r, {
           name: revealed0 ? bv.company_name || names[r.buyer_user_id] || "Buyer" : bv.buyer_type || "Buyer",
@@ -369,7 +380,7 @@ export const listPipeline = createServerFn({ method: "GET" })
       it.listingCoverArt = (hp?.live as any)?.cover_art ?? hp?.cover_art ?? null;
       it.listingPublicImageId = hp?.public_image_id ?? null;
       it.listingManaged = managed.has(r.startup_id);
-      it.ownCompanyName = dealCompanyName(data.as === "seller", st?.startup_name, bvMap[r.buyer_user_id]?.company_name);
+      it.ownCompanyName = dealCompanyName(data.as === "seller", st?.startup_name, bvOf(r)?.company_name);
       const mine = (shares ?? []).filter((x: any) => x.pipeline_id === r.id);
       const act = mine.find((x: any) => !x.revoked_at);
       const d = dk[r.startup_id];
@@ -829,3 +840,24 @@ export const setDealWatchlist = createServerFn({method:"POST"}).middleware([requ
  const sb=await admin();const result=data.starred?await sb.from("deal_watchlist").upsert({user_id:context.userId,deal_id:p.id},{onConflict:"user_id,deal_id",ignoreDuplicates:true}):await sb.from("deal_watchlist").delete().eq("user_id",context.userId).eq("deal_id",p.id);
  if(result.error)throw new Error("Deal watchlist could not be saved");return {ok:true};
 });
+
+export type ActingProfile = { id: string; name: string; refNo: string | null; verified: boolean };
+/** Buyer profiles the caller can request an NDA for. Only Control holds more than one. */
+export const myActingProfiles = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<ActingProfile[]> => {
+    const { extraInvestorIds } = await import("./invitations.server");
+    const extras = await extraInvestorIds(context.userId);
+    if (!extras.length) return [];
+    const sb = await admin();
+    const { data: own } = await sb.from("buyer_profiles").select("investor_id").eq("user_id", context.userId).not("investor_id", "is", null).maybeSingle();
+    const ids = [...new Set([...(own?.investor_id ? [own.investor_id as string] : []), ...extras])];
+    const [{ data: invs }, { data: ver }, { loadPublicInvestors }] = await Promise.all([
+      sb.from("investors").select("id, investor_name").in("id", ids),
+      sb.rpc("investor_is_verified", { _ids: ids }),
+      import("./investor-browse.functions"),
+    ]);
+    const pubs = await loadPublicInvestors(sb, ids).catch(() => [] as any[]);
+    const verified = new Map<string, boolean>(((ver as any[]) ?? []).map((v: any) => [v.investor_id, !!v.verified]));
+    return ids.map((id) => ({ id, name: (invs ?? []).find((i: any) => i.id === id)?.investor_name ?? "Buyer profile", refNo: (pubs as any[]).find((p: any) => p.id === id)?.refNo ?? null, verified: verified.get(id) ?? false }));
+  });

@@ -9,7 +9,8 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { PublicListingCard } from "@/components/hidden-profile/public-listing-card";
 import { useMyVerification } from "@/components/marketplace/buyer-verification";
-import { myNdaStatuses, requestNda } from "@/lib/pipeline.functions";
+import { myActingProfiles, myNdaStatuses, requestNda } from "@/lib/pipeline.functions";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "@/components/ui/dialog";
 import { myInvitedListings } from "@/lib/invitations.functions";
 import { mySavedListingIds, toggleSavedListing } from "@/lib/favourites.functions";
 import type { PublicListing } from "@/lib/public-listing";
@@ -105,6 +106,21 @@ export function NdaButton({ className, listingId, onRequested }: { className?: s
   const qc = useQueryClient();
   const st = statuses?.[listingId];
   const { data: strip } = usePlanStrip();
+  const actingFn = useServerFn(myActingProfiles);
+  const { data: acting } = useQuery({ queryKey: ["pipeline", "acting-profiles"], queryFn: () => actingFn(), staleTime: 60_000 });
+  const [choose, setChoose] = useState(false);
+  const [pick, setPick] = useState<string>("");
+  const { language } = useTranslation();
+  const c = (en: string, th: string) => (language === "th" ? th : en);
+  const send = async (investorId?: string) => {
+    setBusy(true);
+    try {
+      const res = await req({ data: investorId ? { listingId, investorId } : { listingId } }) as { invitationId?: string | null };
+      if (onRequested) onRequested(listingId, { invitationId: res?.invitationId ?? null });
+      else toast.success("NDA request sent to the seller.");
+      invalidate();
+    } catch (err) { toast.error((err as Error).message); } finally { setBusy(false); qc.invalidateQueries({ queryKey: ["plan-strip"] }); qc.invalidateQueries({ queryKey: ["invitations"] }); }
+  };
   const invitedFn = useServerFn(myInvitedListings);
   const { data: invited } = useQuery({ queryKey: ["invitations", "invited-ids"], queryFn: () => invitedFn(), staleTime: 15_000 });
   // An invitation still New or Viewed opens Request NDA on any plan.
@@ -122,7 +138,7 @@ export function NdaButton({ className, listingId, onRequested }: { className?: s
       {t("Connect seller")}
     </PendingContactButton>
   );
-  return (
+  const button = (
     <Button
       type="button"
       title={locked ? t("Submit for verification on My Profile first") : undefined}
@@ -130,18 +146,33 @@ export function NdaButton({ className, listingId, onRequested }: { className?: s
       onClick={async (e) => {
         e.stopPropagation();
         if (planLock) { toast(t(planLock), { action: { label: t("See plans"), onClick: () => { window.location.href = "/preferences#subscription"; } } }); return; }
-        setBusy(true);
-        try {
-          const res = await req({ data: { listingId } }) as { invitationId?: string | null };
-          if (onRequested) onRequested(listingId, { invitationId: res?.invitationId ?? null });
-          else toast.success("NDA request sent to the seller.");
-          invalidate();
-        } catch (err) { toast.error((err as Error).message); } finally { setBusy(false); qc.invalidateQueries({ queryKey: ["plan-strip"] }); qc.invalidateQueries({ queryKey: ["invitations"] }); }
+        // Control holds several buyer profiles: ask which one this request is for.
+        if (acting && acting.length > 1) { setPick(acting.find((x) => x.verified)?.id ?? ""); setChoose(true); return; }
+        await send();
       }}
       className={cn(planLock && "opacity-70", "h-[34px] whitespace-nowrap rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-60", className)}
     >
       {locked ? t("Available after verification") : planLock ? <span className="inline-flex items-center gap-1.5"><Lock className="h-3.5 w-3.5" />{t(planLock === "Renew to request" ? "Renew to request" : "Connect seller")}</span> : t("Connect seller")}
     </Button>
+  );
+  if (!choose || !acting) return button;
+  return (
+    <>
+      {button}
+      <Dialog open onOpenChange={(o) => !o && setChoose(false)}>
+        <DialogContent onClick={(e) => e.stopPropagation()}>
+          <DialogTitle>{c("Acting as which profile?", "ดำเนินการในนามโปรไฟล์ใด")}</DialogTitle>
+          <DialogDescription>{c("The NDA request is sent for the buyer profile you choose.", "คำขอ NDA จะส่งในนามโปรไฟล์ผู้ซื้อที่ท่านเลือก")}</DialogDescription>
+          <select aria-label={c("Buyer profile", "โปรไฟล์ผู้ซื้อ")} value={pick} onChange={(e) => setPick(e.target.value)} className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm">
+            {acting.map((x) => <option key={x.id} value={x.id} disabled={!x.verified}>{x.name}{x.refNo ? ` · ${x.refNo}` : ""}{x.verified ? "" : c(" (not verified)", " (ยังไม่ยืนยัน)")}</option>)}
+          </select>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setChoose(false)}>{t("Cancel")}</Button>
+            <Button disabled={!pick || busy} onClick={() => { setChoose(false); void send(pick); }}>{c("Send NDA request", "ส่งคำขอ NDA")}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }
 

@@ -1205,6 +1205,13 @@
       "when": 1796891244836,
       "tag": "0171_buyer_side_stage1_alongside",
       "breakpoints": true
+    },
+    {
+      "idx": 172,
+      "version": "7",
+      "when": 1796891431452,
+      "tag": "0172_buyer_side_stage3_deal_per_profile",
+      "breakpoints": true
     }
   ]
 }

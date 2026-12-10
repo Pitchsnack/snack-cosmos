@@ -69,7 +69,7 @@ export async function loadMarketplaceContacts(data: {as: ContactView}, context: 
 
     const personIds = rows.flatMap(r=>data.as==='advisor'?[r.buyer_user_id,ownerOf[r.startup_id]]:[data.as==='seller'?r.buyer_user_id:ownerOf[r.startup_id]]).filter(Boolean);
     const {data:bps} = personIds.length ? await sb.from('buyer_profiles').select('user_id,investor_id,ref_no').in('user_id',[...new Set(personIds)]) : {data:[]};
-    const invIds=(bps||[]).map((b:any)=>b.investor_id).filter(Boolean);
+    const invIds=[...new Set([...(bps||[]).map((b:any)=>b.investor_id),...rows.map((r:any)=>r.investor_id)].filter(Boolean))];
     const {data:invs}=invIds.length?await sb.from('investors').select('id,investor_name,investor_type,acts_for_types').in('id',invIds):{data:[]};
     const buyerOf=Object.fromEntries((bps||[]).map((b:any)=>[b.user_id,{...b,investor:(invs||[]).find((i:any)=>i.id===b.investor_id)}]));
     const { users, profs } = await people(sb, [...new Set([...personIds, context.userId])]);
@@ -80,9 +80,10 @@ export async function loadMarketplaceContacts(data: {as: ContactView}, context: 
       const sides: ('seller'|'buyer')[]=data.as==='advisor'?['seller','buyer']:[data.as==='seller'?'buyer':'seller'];
       for(const side of sides) {
         const pid=side==='buyer'?r.buyer_user_id:ownerOf[r.startup_id];
-        if(!pid || seen.has(`${side}:${pid}`))continue;
-        seen.add(`${side}:${pid}`);
-        const u=users[pid], p=profs[pid]||{}, st=stMap[r.startup_id]||{}, bp=buyerOf[pid], inv=bp?.investor;
+        const sk=side==='buyer'&&r.investor_id?`${side}:${pid}:${r.investor_id}`:`${side}:${pid}`;
+        if(!pid || seen.has(sk))continue;
+        seen.add(sk);
+        const u=users[pid], p=profs[pid]||{}, st=stMap[r.startup_id]||{}, bp0=buyerOf[pid], bp=side==='buyer'&&r.investor_id&&bp0?.investor_id!==r.investor_id?{investor_id:r.investor_id,ref_no:null,investor:(invs||[]).find((i:any)=>i.id===r.investor_id)}:bp0, inv=bp?.investor;
         const a=advisorLinks.find(a=>a.deal_id===r.id), n=advisorNdas.find(n=>n.id===a?.advisor_nda_id);
         const client=a?.side==='seller'?st.startup_name:buyerOf[r.buyer_user_id]?.investor?.investor_name||'Buyer';
         const c:ContactPerson={id:`${r.id}:${side}:${pid}`,group:'counterparty',contactRole:side,name:fullName(u)||'Contact',role:side==='buyer'?'Buyer':'Seller',title:p.title||null,company:p.organisation||(side==='buyer'?inv?.investor_name:st.startup_name)||null,email:u?.email||null,phone:p.phone||null,linkedin:p.linkedin||null,bestTime:null,companyType:side==='buyer'?investorClassification(inv?.investor_type||null,inv?.acts_for_types):(owners||[]).find((o:any)=>o.startup_id===r.startup_id && o.owning_agent_user_id===pid)?.seller_relation||null,location:null,city:p.city||null,country:p.country||null,bio:p.bio||null,memberSince:u?.created_at||null,lastActive:null,website:null,connectedAt:data.as==='advisor'?n?.signed_at||null:r.nda_approved_at,pipelineStep:step(r),personId:pid,organisationId:side==='buyer'?bp?.investor_id||null:r.startup_id,dealId:r.id,how:data.as==='advisor'?a?.side===side?'advisor-client':'advisor-other':'nda',client:data.as==='advisor'?client:null};
