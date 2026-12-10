@@ -82,4 +82,4 @@
 - Full register extraction uses database-claimed single-page jobs and managed scheduler authentication; the queue arms scheduler 7 only while pending and never runs from browser polling, preserving cross-request retries and one-company execution.
 - My Company posting box, footer and Draft-ready/Pending pills share post-online-banner.tsx; owner-status draft_ready needs setup-done, and the seller box reaches its footer's existing review pop-up via a window event so submission stays in one place.
 
-- Buyer side rebuild (alongside): deal_pipelines.investor_id is filled by trigger from buyer_profiles when omitted; Control-added profiles are owned via investor_ownership. Old user-keyed paths stay until all five stages work.
+- Buyer rebuild: deal investor_id auto-filled by trigger; extras owned via investor_ownership; old user paths stay until stage 5.
