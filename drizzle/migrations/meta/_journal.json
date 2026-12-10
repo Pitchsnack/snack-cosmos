@@ -1198,6 +1198,13 @@
       "when": 1796876554424,
       "tag": "0170_investor_verified_admin_extra_approval",
       "breakpoints": true
+    },
+    {
+      "idx": 171,
+      "version": "7",
+      "when": 1796891244836,
+      "tag": "0171_buyer_side_stage1_alongside",
+      "breakpoints": true
     }
   ]
 }

@@ -3020,6 +3020,7 @@ export type Database = {
           exclusivity_until: string | null
           hidden_profile_id: string
           id: string
+          investor_id: string | null
           legal_at: string | null
           loi_accept_consent: Json | null
           loi_accepted_at: string | null
@@ -3070,6 +3071,7 @@ export type Database = {
           exclusivity_until?: string | null
           hidden_profile_id: string
           id?: string
+          investor_id?: string | null
           legal_at?: string | null
           loi_accept_consent?: Json | null
           loi_accepted_at?: string | null
@@ -3119,6 +3121,7 @@ export type Database = {
           exclusivity_until?: string | null
           hidden_profile_id?: string
           id?: string
+          investor_id?: string | null
           legal_at?: string | null
           loi_accept_consent?: Json | null
           loi_accepted_at?: string | null
@@ -3162,6 +3165,13 @@ export type Database = {
             columns: ["hidden_profile_id"]
             isOneToOne: false
             referencedRelation: "hidden_profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "deal_pipelines_investor_id_fkey"
+            columns: ["investor_id"]
+            isOneToOne: false
+            referencedRelation: "investors"
             referencedColumns: ["id"]
           },
         ]
