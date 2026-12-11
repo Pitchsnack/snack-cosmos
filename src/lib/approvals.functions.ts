@@ -187,10 +187,10 @@ export const listApprovals = createServerFn({ method: "GET" })
       Object.assign(names, await userNames(sb, (bv ?? []).map((b: any) => b.user_id)));
     }
     // Investor profiles waiting to go live in Browse investors (firm data from the linked investors row).
-    // buyer_profiles is keyed by user_id (no id column) — user_id is the profile identifier everywhere.
+    // Legacy approval links identify only the account's primary buyer profile.
     const { data: profRows } = await sb.from("buyer_profiles")
       .select("user_id, ref_no, investor_id, approval_status, submitted_at, description, buyer_relation, deal_types, pof_verified_at")
-      .in("approval_status", ["in_review", "changes_requested"]);
+      .in("approval_status", ["in_review", "changes_requested"]).eq("is_primary", true);
     const invIds = (profRows ?? []).map((r: any) => r.investor_id).filter(Boolean);
     const { data: invs } = invIds.length
       ? await sb.from("investors").select("id, investor_name, investor_type, website_url, registration_no, aum_band, ticket_band, revenue_min_band, preferred_industries, preferred_stages, investment_focus").in("id", invIds)
@@ -250,7 +250,7 @@ export const pendingApprovalsCount = createServerFn({ method: "GET" })
     // Buyer profile and verification move together, so they count once.
     // Paid reports have their own menu item and count (paidReportsCount).
     const { count: a } = await sb.from("hidden_profiles").select("id", { count: "exact", head: true }).eq("approval_status", "in_review");
-    const { count: d } = await sb.from("buyer_profiles").select("user_id", { count: "exact", head: true }).eq("approval_status", "in_review");
+    const { count: d } = await sb.from("buyer_profiles").select("user_id", { count: "exact", head: true }).eq("approval_status", "in_review").eq("is_primary", true);
     const { count: e } = await sb.from("advisor_firms").select("id", { count: "exact", head: true }).eq("advisor_verification", "pending");
     const { listAdminExtraBuyerApprovals } = await import("./buyer-approval-profile.server");
     const extraBuyers = await listAdminExtraBuyerApprovals(sb, ["in_review"]);
@@ -473,15 +473,15 @@ export const decideBuyerProfile = createServerFn({ method: "POST" })
     await assertAdmin(context as Ctx);
     if (data.action !== "approve" && !data.note?.trim()) throw new Error("Add a note for the buyer");
     const sb = await admin();
-    // data.id is the buyer's user_id — buyer_profiles has no id column.
-    const { data: p } = await sb.from("buyer_profiles").select("user_id, approval_status, live_since").eq("user_id", data.id).maybeSingle();
+    // Legacy approval links use the primary buyer's user_id.
+    const { data: p } = await sb.from("buyer_profiles").select("user_id, approval_status, live_since").eq("user_id", data.id).eq("is_primary", true).maybeSingle();
     if (!p) throw new Error("Profile not found");
     if (p.approval_status !== "in_review") throw new Error("This profile is no longer waiting for review");
     const now = new Date().toISOString();
     const approval_status = { approve: "approved", request_changes: "changes_requested", decline: "declined" }[data.action];
     const patch: Record<string, unknown> = { approval_status, decided_at: now, decided_by: context.userId, decision_note: data.note ?? null, updated_at: now };
     if (data.action === "approve") { patch.status = "live"; if (!p.live_since) patch.live_since = now; }
-    const { error } = await sb.from("buyer_profiles").update(patch).eq("user_id", p.user_id);
+    const { error } = await sb.from("buyer_profiles").update(patch).eq("user_id", p.user_id).eq("is_primary", true);
     if (error) throw new Error(error.message);
     await logEvent({ item_type: "buyer_profile", item_id: p.user_id, subject_user_id: p.user_id, action: data.action === "approve" ? "approve" : data.action, actor_id: context.userId, note: data.note ?? null });
     const msg = {
@@ -493,7 +493,7 @@ export const decideBuyerProfile = createServerFn({ method: "POST" })
     {
       const { sendAlert } = await import("./email-alerts.server");
       const key = { approve: "approved", request_changes: "changes_requested", decline: "declined" }[data.action];
-      const { data: bp } = await sb.from("buyer_profiles").select("investor_id").eq("user_id", p.user_id).maybeSingle();
+      const { data: bp } = await sb.from("buyer_profiles").select("investor_id").eq("user_id", p.user_id).eq("is_primary", true).maybeSingle();
       const { data: iv } = bp?.investor_id ? await sb.from("investors").select("investor_type").eq("id", bp.investor_id).maybeSingle() : { data: null };
       const code = iv?.investor_type ? `a ${iv.investor_type} investor` : "a verified investor";
       await sendAlert({ alert: key, role: "buyer", userIds: [p.user_id], vars: { "buyer code name": code }, details: data.action === "approve" ? [["Shown as", code], ["Verified", new Date().toLocaleDateString("en-GB", { timeZone: "Asia/Bangkok" })]] : [["Reason", data.note ?? ""]], quote: data.action === "approve" ? null : data.note, refKey: `buyer_profile:${p.user_id}:${data.action}:${now}` });

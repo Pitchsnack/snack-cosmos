@@ -47,11 +47,11 @@ export const getSellerHubBuyers = createServerFn({ method: "GET" })
     const { data: bps } = ids.length
       ? await sb
           .from("buyer_profiles")
-          .select("user_id,investors(investor_name,investor_type)")
+          .select("user_id,investor_id,is_primary,investors(investor_name,investor_type)")
           .in("user_id", ids)
       : { data: [] };
     return live.map((p: any) => {
-      const bp = bps?.find((b: any) => b.user_id === p.buyer_user_id);
+      const bp = (p.investor_id && bps?.find((b: any) => b.investor_id === p.investor_id)) || bps?.find((b: any) => b.user_id === p.buyer_user_id && b.is_primary !== false);
       return {
         pipelineId: p.id,
         buyerId: p.buyer_user_id,
@@ -210,11 +210,9 @@ export const askHubReport = createServerFn({ method: "POST" })
     }
     const { sellerTeam, sendAlert } = await import("./email-alerts.server");
     const ids = await sellerTeam(companyId);
-    const { data: bp } = await sb
-      .from("buyer_profiles")
-      .select("investors(investor_name)")
-      .eq("user_id", context.userId)
-      .maybeSingle();
+    const { data: bp } = p.investor_id
+      ? await sb.from("buyer_profiles").select("investors(investor_name)").eq("investor_id", p.investor_id).maybeSingle()
+      : await sb.from("buyer_profiles").select("investors(investor_name)").eq("user_id", context.userId).eq("is_primary", true).maybeSingle();
     const buyer = bp?.investors?.investor_name ?? "A buyer";
     const name = HUB_NAMES[data.key];
     const link = `/my-reports/buyer/${p.id}?report=${data.key}`;

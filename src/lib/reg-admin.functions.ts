@@ -28,13 +28,10 @@ async function target(sb: any, kind: string, id: string): Promise<Target> {
     return { table: "startups", id: data?.startup_id ?? id, col: "registered_number" };
   }
   if (kind === "buyer") {
-    const { data } = await sb
-      .from("buyer_profiles")
-      .select("investor_id")
-      .eq("user_id", id)
-      .maybeSingle();
-    if (!data?.investor_id) throw new Error("Investor profile not found");
-    return { table: "investors", id: data.investor_id, col: "registration_no" };
+    const { findBuyerApprovalProfile } = await import("./buyer-approval-profile.server");
+    const profile = await findBuyerApprovalProfile(sb, id);
+    if (!profile?.investorId) throw new Error("Investor profile not found");
+    return { table: "investors", id: profile.investorId, col: "registration_no" };
   }
   return { table: "advisor_firms", id, col: "registration_no" };
 }

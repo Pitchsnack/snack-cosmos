@@ -67,11 +67,13 @@ async function saveSuggestions(data: Input, o: Owned, result: Record<string, unk
     }
     const buyer = o.buyer;
     if (short && !String(buyer.p.private_description ?? "").trim()) {
-      if (buyer.extra) {
+      if (buyer.p.id) {
+        await o.sb.from("buyer_profiles").update({ private_description: short }).eq("id", buyer.p.id);
+      } else {
         const { data: cur } = await o.sb.from("investors").select("wizard").eq("id", data.id).single();
         const w = cur?.wizard ?? {};
         await o.sb.from("investors").update({ wizard: { ...w, bp: { ...(w.bp ?? {}), private_description: short } } }).eq("id", data.id);
-      } else await o.sb.from("buyer_profiles").update({ private_description: short }).eq("user_id", buyer.bpUser ?? buyer.p.user_id);
+      }
       filled.push("desc");
     }
     return filled;

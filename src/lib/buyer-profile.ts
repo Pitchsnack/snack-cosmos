@@ -4,7 +4,7 @@ export type BuyerPerson = { name: string; role: string; email: string; phone: st
 export type BuyerHolding = { name: string; note: string };
 
 export type BuyerProfile = {
-  user_id: string; ref_no: string; code_name: string;
+  id?: string; user_id: string; investor_id?: string | null; is_primary?: boolean; ref_no: string; code_name: string;
   headline: string | null; description: string | null; description_th?: string | null;
   suggested_headline?: string | null; suggested_headline_th?: string | null; show_name: boolean;
   status: "draft" | "live" | "paused"; live_since: string | null;

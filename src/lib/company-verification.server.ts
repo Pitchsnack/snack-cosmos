@@ -100,6 +100,7 @@ export async function verificationState(
           .from("buyer_profiles")
           .select("investor_id,investors(investor_name)")
           .eq("user_id", userId)
+          .eq("is_primary", true)
           .maybeSingle()
       : Promise.resolve({ data: null }),
   ]);

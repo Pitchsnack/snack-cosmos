@@ -73,7 +73,7 @@ export async function emailCheck(sb: Sb, kind: HandoverKind, email: string): Pro
   if (u.account_role && u.account_role !== want) return { state: "other_role", role: u.account_role };
   let pid: string | null = null;
   if (kind === "startup") pid = ((await sb.from("startup_users").select("startup_id").eq("user_id", u.id).limit(1)).data ?? [])[0]?.startup_id ?? null;
-  else if (kind === "investor") pid = (await sb.from("buyer_profiles").select("investor_id").eq("user_id", u.id).maybeSingle()).data?.investor_id ?? null;
+  else if (kind === "investor") pid = (await sb.from("buyer_profiles").select("investor_id").eq("user_id", u.id).eq("is_primary", true).maybeSingle()).data?.investor_id ?? null;
   else pid = ((await sb.from("advisor_firms").select("id").eq("owner_user_id", u.id).limit(1)).data ?? [])[0]?.id ?? null;
   if (pid) { const h = (await profileHeads(sb, kind, [pid])).get(pid); return { state: "owns", name: h?.name ?? "a profile", ref: h?.ref ?? "" }; }
   return { state: "account", since: u.created_at };
@@ -212,8 +212,8 @@ async function finishClaim(sb: Sb, inv: any, user: { id: string; email: string }
   } else if (kind === "investor") {
     const admins = ((await sb.from("users").select("id").eq("account_role", "admin")).data ?? []).map((r: any) => r.id);
     if (admins.length) await sb.from("buyer_profiles").update({ investor_id: null }).eq("investor_id", inv.profile_id).in("user_id", admins);
-    const { data: bp } = await sb.from("buyer_profiles").select("user_id").eq("user_id", user.id).maybeSingle();
-    if (bp) await sb.from("buyer_profiles").update({ investor_id: inv.profile_id, buyer_relation: inv.owner_relation }).eq("user_id", user.id);
+    const { data: bp } = await sb.from("buyer_profiles").select("user_id").eq("user_id", user.id).eq("is_primary", true).maybeSingle();
+    if (bp) await sb.from("buyer_profiles").update({ investor_id: inv.profile_id, buyer_relation: inv.owner_relation }).eq("user_id", user.id).eq("is_primary", true);
     else await sb.from("buyer_profiles").insert({ user_id: user.id, code_name: "", investor_id: inv.profile_id, buyer_relation: inv.owner_relation });
   } else {
     await sb.from("advisor_firms").update({ owner_user_id: user.id }).eq("id", inv.profile_id);

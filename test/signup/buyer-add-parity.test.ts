@@ -41,10 +41,10 @@ describe("+ Add Investor Profile finishes with sign-up's wizard state", () => {
     expect(buyerSignupWizardState("individual", [], baseInput.web, null, null).from_signup).not.toContain("year");
   });
 
-  it("Control's extra profile keeps its reference and stores relation, sectors and logo per profile", () => {
+  it("Control's extra profile does not write buyer fields into the retired notes", () => {
     const wizard = addState("agent");
     expect(wizard.admin_profile).toBe(true);
-    expect(wizard.bp).toMatchObject({ ref_no: "INV-9999", status: "draft", buyer_relation: "agent", sectors: ["Automotive"], logo_url: baseInput.logoPath });
+    expect(wizard.bp).toEqual({ ref_no: "INV-9999", status: "draft" });
   });
 
   it("a linked buyer profile does not move account answers into the extra-profile store", () => {

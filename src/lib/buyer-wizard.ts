@@ -112,7 +112,6 @@ export function buyerAddWizardState(current: Record<string, any>, input: {
     typeVal: base.typeVal,
     answered: add(current.answered, ...base.answered, "sectors"),
     from_signup: add(current.from_signup, ...base.from_signup, "sectors", "reg", "year", "address", ...(input.logoPath ? ["logo"] : [])),
-    ...(input.extra ? { bp: { ...(current.bp ?? {}), buyer_relation: input.rel, sectors: input.sectors, ...(input.logoPath ? { logo_url: input.logoPath } : {}) } } : {}),
   };
 }
 

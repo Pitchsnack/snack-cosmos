@@ -11,7 +11,7 @@ export const myBrowseMatches = createServerFn({ method: "GET" })
     const out: Record<string, string[]> = {};
 
     // Buyer: listings that fit my mandate.
-    const { data: me } = await sb.from("buyer_profiles").select("sectors, deal_types").eq("user_id", uid).maybeSingle();
+    const { data: me } = await sb.from("buyer_profiles").select("sectors, deal_types").eq("user_id", uid).eq("is_primary", true).maybeSingle();
     if (me) {
       const m: Mandate = { sectors: me.sectors ?? [], dealTypes: me.deal_types ?? [] };
       if (!m.sectors.length) return { role: "buyer" as const, matches: out };

@@ -339,7 +339,7 @@ export const confirmRegCompany = createServerFn({ method: "POST" })
         ...(a.buyer_relation === "individual" ? {} : { year_founded: year ? Number(year) : null }), ...(logoPath ? { logo_url: logoPath } : {}),
         wizard: { ...w, from_signup: add(w.from_signup, "reg", "year", "address", ...(logoPath ? ["logo"] : [])) }, updated_at: now,
       }).eq("id", pid);
-      if (logoPath) await sb.from("buyer_profiles").update({ logo_url: logoPath }).eq("user_id", uid);
+      if (logoPath) await sb.from("buyer_profiles").update({ logo_url: logoPath }).eq("user_id", uid).eq("is_primary", true);
     } else {
       const { data: f } = await sb.from("advisor_firms").select("wizard_state, setup_answered").eq("id", pid).maybeSingle();
       const ws = f?.wizard_state ?? {};

@@ -93,12 +93,12 @@ export async function doFinish(uid: string, data: FinishInput) {
         updated_by: uid, updated_at: new Date().toISOString(),
       }).eq("id", investorId);
       if (error) throw new Error(error.message);
-      if (rel) await sb.from("buyer_profiles").update({ buyer_relation: rel }).eq("user_id", uid);
+      if (rel) await sb.from("buyer_profiles").update({ buyer_relation: rel }).eq("user_id", uid).eq("is_primary", true);
       if (acctEmail) await sb.from("investors").update({ email: acctEmail }).eq("id", investorId).is("email", null);
       // The person who signed up is the first investment contact for firms and individuals.
       if (acctName) {
-        const { data: bp } = await sb.from("buyer_profiles").select("people").eq("user_id", uid).maybeSingle();
-        if (bp && !(Array.isArray(bp.people) && bp.people.length)) await sb.from("buyer_profiles").update({ people: [{ name: acctName, role: individual ? "Individual investor" : "", role_th: individual ? "นักลงทุนรายบุคคล" : "", email: acctEmail ?? "", phone: "" }] }).eq("user_id", uid);
+        const { data: bp } = await sb.from("buyer_profiles").select("people").eq("user_id", uid).eq("is_primary", true).maybeSingle();
+        if (bp && !(Array.isArray(bp.people) && bp.people.length)) await sb.from("buyer_profiles").update({ people: [{ name: acctName, role: individual ? "Individual investor" : "", role_th: individual ? "นักลงทุนรายบุคคล" : "", email: acctEmail ?? "", phone: "" }] }).eq("user_id", uid).eq("is_primary", true);
       }
       profileId = investorId;
     } else if (a.role === "seller") {
@@ -160,7 +160,7 @@ export async function doSaveSector(uid: string, data: SectorInput) {
           wizard: { ...w, answered: add(w.answered, "sectors"), from_signup: add(w.from_signup, "sectors") }, updated_by: uid, updated_at: now,
         }).eq("id", a.profile_id);
         if (error) throw new Error(error.message);
-        await sb.from("buyer_profiles").update({ sectors: ind }).eq("user_id", uid);
+        await sb.from("buyer_profiles").update({ sectors: ind }).eq("user_id", uid).eq("is_primary", true);
       } else {
         const { data: f } = await sb.from("advisor_firms").select("wizard_state, setup_answered").eq("id", a.profile_id).eq("owner_user_id", uid).maybeSingle();
         if (!f) throw new Error("Draft not found.");

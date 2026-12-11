@@ -1,38 +1,30 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- dynamic query mock mirrors the service client */
 import { describe, expect, it } from "vitest";
 import {
-  adminExtraBuyerProfile,
   findBuyerApprovalProfile,
   updateBuyerApprovalProfile,
 } from "@/lib/buyer-approval-profile.server";
 
 const investorId = "2fbd6476-b91f-4e9e-af00-2a9d4b811ab3";
+const profileId = "24d6bf2c-abae-433c-92b3-5036151703a9";
 const controlUserId = "d4e90f3f-9630-4af7-833b-6c15a1670b27";
 
-describe("Control-added buyer approval profiles", () => {
-  it("uses the existing investor id and Control creator without inventing a buyer account", () => {
-    expect(adminExtraBuyerProfile({
-      id: investorId,
-      created_by: controlUserId,
-      wizard: { admin_profile: true, bp: { ref_no: "INV-1040", approval_status: "in_review" } },
-    })).toMatchObject({
-      user_id: controlUserId,
-      investor_id: investorId,
-      ref_no: "INV-1040",
-      approval_status: "in_review",
-    });
-  });
-
-  it("writes registration state to the existing wizard answers and preserves all other answers", async () => {
-    const writes: { table: string; patch: any; column: string; value: string }[] = [];
-    const sb = {
-      from: (table: string) => ({
-        select: () => ({
-          eq: () => ({
-            single: async () => ({
-              data: { wizard: { admin_profile: true, answered: ["role", "firm"], bp: { ref_no: "INV-1040", description: "Existing answer" } } },
-              error: null,
-            }),
-          }),
+function fakeSb(rows: any[]) {
+  const writes: { table: string; patch: any; column: string; value: string }[] = [];
+  const sb = {
+    from: (table: string) => {
+      const filters: [string, unknown][] = [];
+      const query: any = {
+        select: () => query,
+        eq: (column: string, value: unknown) => {
+          filters.push([column, value]);
+          return query;
+        },
+        in: () => query,
+        maybeSingle: async () => ({
+          data:
+            rows.find((row) => filters.every(([column, value]) => row[column] === value)) ?? null,
+          error: null,
         }),
         update: (patch: any) => ({
           eq: (column: string, value: string) => {
@@ -40,48 +32,28 @@ describe("Control-added buyer approval profiles", () => {
             return Promise.resolve({ error: null });
           },
         }),
-      }),
-    };
+      };
+      return query;
+    },
+  };
+  return { sb, writes };
+}
 
-    await updateBuyerApprovalProfile(sb, {
-      extra: true,
-      investorId,
-      p: { user_id: controlUserId },
-    }, { approval_status: "in_review", submitted_at: "2026-11-24T11:00:00.000Z" });
+const investor = { id: investorId, investor_name: "Added buyer" };
 
-    expect(writes).toHaveLength(1);
-    expect(writes[0]).toMatchObject({ table: "investors", column: "id", value: investorId });
-    expect(writes[0]?.patch.wizard).toMatchObject({
-      admin_profile: true,
-      answered: ["role", "firm"],
-      bp: {
+describe("Control-added buyer approval profiles", () => {
+  it("finds the real row by investor id without reading wizard notes", async () => {
+    const { sb } = fakeSb([
+      {
+        id: profileId,
+        user_id: controlUserId,
+        investor_id: investorId,
+        is_primary: false,
         ref_no: "INV-1040",
-        description: "Existing answer",
         approval_status: "in_review",
-        submitted_at: "2026-11-24T11:00:00.000Z",
+        investors: investor,
       },
-    });
-  });
-
-  it("uses the investor id as the extra profile's approval-queue key", async () => {
-    const sb = {
-      from: (table: string) => ({
-        select: () => ({
-          eq: () => ({
-            maybeSingle: async () => table === "buyer_profiles"
-              ? { data: null, error: null }
-              : {
-                  data: {
-                    id: investorId,
-                    created_by: controlUserId,
-                    wizard: { admin_profile: true, bp: { ref_no: "INV-1040", approval_status: "in_review" } },
-                  },
-                  error: null,
-                },
-          }),
-        }),
-      }),
-    };
+    ]);
 
     const record = await findBuyerApprovalProfile(sb, investorId);
     expect(record).toMatchObject({
@@ -89,34 +61,44 @@ describe("Control-added buyer approval profiles", () => {
       subjectUserId: controlUserId,
       investorId,
       extra: true,
-      p: { ref_no: "INV-1040", approval_status: "in_review" },
+      investor,
+      p: { id: profileId, ref_no: "INV-1040", approval_status: "in_review" },
     });
   });
 
-  it("keeps an ordinary buyer's registration state in buyer_profiles", async () => {
-    const writes: { table: string; patch: any; column: string; value: string }[] = [];
-    const sb = {
-      from: (table: string) => ({
-        update: (patch: any) => ({
-          eq: (column: string, value: string) => {
-            writes.push({ table, patch, column, value });
-            return Promise.resolve({ error: null });
-          },
-        }),
-      }),
-    };
+  it("keeps the primary buyer's user-id approval key", async () => {
+    const { sb } = fakeSb([
+      {
+        id: profileId,
+        user_id: controlUserId,
+        investor_id: investorId,
+        is_primary: true,
+        ref_no: "INV-1001",
+        investors: investor,
+      },
+    ]);
 
-    await updateBuyerApprovalProfile(sb, {
-      extra: false,
-      investorId,
-      p: { user_id: controlUserId },
-    }, { approval_status: "in_review" });
+    const record = await findBuyerApprovalProfile(sb, controlUserId);
+    expect(record).toMatchObject({ key: controlUserId, extra: false, investorId });
+  });
 
-    expect(writes).toEqual([{
-      table: "buyer_profiles",
-      patch: { approval_status: "in_review" },
-      column: "user_id",
-      value: controlUserId,
-    }]);
+  it("updates exactly one profile by its independent record id", async () => {
+    const { sb, writes } = fakeSb([]);
+    await updateBuyerApprovalProfile(
+      sb,
+      {
+        p: { id: profileId, user_id: controlUserId },
+      },
+      { approval_status: "in_review" },
+    );
+
+    expect(writes).toEqual([
+      {
+        table: "buyer_profiles",
+        patch: { approval_status: "in_review" },
+        column: "id",
+        value: profileId,
+      },
+    ]);
   });
 });

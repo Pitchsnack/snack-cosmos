@@ -453,3 +453,10 @@
 - [x] 186 Browse/card/filter tests and 23 Pipeline paging tests pass; automatic build passes, new lines are lint-clean, shared header findings decrease, and the existing 32-pass/9-fail architecture baseline remains. No records, sign-in or browser checks.
 
 - [x] Dec 7: My Company "Post your profile online" box, footer and pill for sellers, buyers and advisors
+
+# First-class Control-added buyer profiles (Dec 11)
+- [x] Add independent buyer profile IDs and migrate Control's five added profiles.
+- [x] Switch profile reads, writes, approvals and verification to the new rows.
+- [x] Add migration and handler regression tests.
+- [x] Run focused tests, TypeScript and build checks; verify the migrated rows.
+- [x] Commit the completed migration.

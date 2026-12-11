@@ -152,7 +152,7 @@ export const applyAddCheck = createServerFn({ method: "POST" })
       const w = iv?.wizard ?? {};
       const logoPath = individual ? null : await uploadHeldLogo(sb, ans.logo, (ext) => `${iv?.tenant_id}/${data.profileId}/logo-${Date.now()}.${ext}`);
       const ind = agn ? ["Sector Agnostic"] : sectors;
-      const { data: bp } = await sb.from("buyer_profiles").select("investor_id").eq("user_id", context.userId).maybeSingle();
+      const { data: bp } = await sb.from("buyer_profiles").select("investor_id").eq("user_id", context.userId).eq("is_primary", true).maybeSingle();
       const extra = bp?.investor_id !== data.profileId;
       const { buyerAddWizardState } = await import("./buyer-wizard");
       const wizardState = buyerAddWizardState(w, { rel, types: ans.types, web, year, size: ans.company.size, sectors: ind, logoPath, extra });
@@ -166,9 +166,8 @@ export const applyAddCheck = createServerFn({ method: "POST" })
         wizard, updated_by: context.userId, updated_at: now,
       }).eq("id", data.profileId);
       if (error) throw new Error(error.message);
-      // A real buyer account keeps these answers on its one linked buyer_profiles row. Control-only
-      // extra profiles have no account, so buyerAddWizardState stores them on that investor instead.
-      if (!extra) await sb.from("buyer_profiles").update({ buyer_relation: rel, sectors: ind, ...(logoPath ? { logo_url: logoPath } : {}) }).eq("user_id", context.userId);
+      // Every added profile has its own buyer row; the primary row belongs to the account itself.
+      await sb.from("buyer_profiles").update({ buyer_relation: rel, sectors: ind, ...(logoPath ? { logo_url: logoPath } : {}) }).eq("investor_id", data.profileId);
     } else {
       if (!agn && !p.types.length) throw new Error("Pick at least one type of business, or Sector agnostic.");
       const team = ans.company.size && /^\d{1,5}$/.test(ans.company.size) ? Number(ans.company.size) : null;

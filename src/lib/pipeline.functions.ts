@@ -278,18 +278,23 @@ export const listPipeline = createServerFn({ method: "GET" })
       stIds.length ? sb.from("startup_ownership").select("startup_id, owning_agent_user_id").in("startup_id", stIds) : empty,
       buyerIds.length ? (await import("./profile-verification.server")).verificationsByUsers(sb, buyerIds, "user_id, company_name, buyer_type, status").then((mp: Map<string, any>) => ({ data: [...mp.values()] })) : empty,
       pipeIds.length ? sb.from("report_shares").select("*").in("pipeline_id", pipeIds).order("shared_at", { ascending: false }) : empty,
-      buyerIds.length ? sb.from("buyer_profiles").select("user_id, investor_id, logo_url, ref_no, country").in("user_id", buyerIds) : empty,
+      buyerIds.length ? sb.from("buyer_profiles").select("user_id, investor_id, is_primary, logo_url, ref_no, country").in("user_id", buyerIds) : empty,
       Promise.all(stIds.map((id) => deliveredKinds(sb, id))),
     ]);
     const hpMap = Object.fromEntries((hps ?? []).map((h: any) => [h.id, h]));
     const stMap = Object.fromEntries((sts ?? []).map((s: any) => [s.id, s]));
     const ownerMap = Object.fromEntries((owners ?? []).map((o: any) => [o.startup_id, o.owning_agent_user_id]));
-    const bpMap: Record<string, any> = Object.fromEntries((buyerProfiles ?? []).map((b: any) => [b.user_id, b]));
+    const bpMap: Record<string, any> = Object.fromEntries((buyerProfiles ?? []).filter((b: any) => b.is_primary !== false).map((b: any) => [b.user_id, b]));
+    const bpByInvestor: Record<string, any> = Object.fromEntries((buyerProfiles ?? []).filter((b: any) => b.investor_id).map((b: any) => [b.investor_id, b]));
     const investorIds = [...new Set([...(buyerProfiles ?? []).map((b: any) => b.investor_id), ...rows.map((r) => r.investor_id)].filter(Boolean))] as string[];
     const { data: investorRows } = investorIds.length
       ? await sb.from("investors").select("id, investor_name, investor_type, logo_url, country").in("id", investorIds)
       : empty;
     const investorMap: Record<string, any> = Object.fromEntries((investorRows ?? []).map((i: any) => [i.id, i]));
+    const { data: investorVerifications } = investorIds.length
+      ? await sb.from("investor_profile_verifications").select("user_id, investor_id, company_name, buyer_type, status").in("investor_id", investorIds)
+      : empty;
+    const bvByInvestor: Record<string, any> = Object.fromEntries((investorVerifications ?? []).map((v: any) => [v.investor_id, v]));
     const bvMap: Record<string, any> = Object.fromEntries((bvs ?? []).map((b: any) => [b.user_id, { ...b }]));
     // The linked Investors Directory row owns identity and logo; only unlinked accounts use buyer_profiles.
     for (const bp of (buyerProfiles ?? []) as any[]) {
@@ -300,8 +305,8 @@ export const listPipeline = createServerFn({ method: "GET" })
       if (inv.investor_type) cur.buyer_type = inv.investor_type;
     }
     // A deal belongs to the buyer profile it was made for (Control can hold several).
-    const bpOf = (r: any): any => { const bp = bpMap[r.buyer_user_id]; return r.investor_id && bp?.investor_id !== r.investor_id ? { investor_id: r.investor_id, ref_no: null, logo_url: null, country: investorMap[r.investor_id]?.country ?? null } : bp; };
-    const bvOf = (r: any): any => { const bv = bvMap[r.buyer_user_id] ?? {}; const inv = r.investor_id ? investorMap[r.investor_id] : null; return inv && bpMap[r.buyer_user_id]?.investor_id !== r.investor_id ? { ...bv, company_name: inv.investor_name ?? bv.company_name, buyer_type: inv.investor_type ?? bv.buyer_type } : bv; };
+    const bpOf = (r: any): any => (r.investor_id && bpByInvestor[r.investor_id]) || bpMap[r.buyer_user_id] || (r.investor_id ? { investor_id: r.investor_id, ref_no: null, logo_url: null, country: investorMap[r.investor_id]?.country ?? null } : null);
+    const bvOf = (r: any): any => { const bv = (r.investor_id ? bvByInvestor[r.investor_id] : bvMap[r.buyer_user_id]) ?? {}; const inv = r.investor_id ? investorMap[r.investor_id] : null; return inv ? { ...bv, company_name: inv.investor_name ?? bv.company_name, buyer_type: inv.investor_type ?? bv.buyer_type } : bv; };
     const logoPath = (r: any): string | null => {
       if (!ndaActive(r)) return null;
       if (data.as === "buyer") return stMap[r.startup_id]?.logo_url ?? null;
@@ -500,7 +505,9 @@ export const loiParties = createServerFn({ method: "GET" })
       sb.from("company_info_th").select("legal_name_th, legal_name_en, registration_number").eq("startup_id", p.startup_id).order("updated_at", { ascending: false }).limit(1).maybeSingle(),
       sb.from("startups").select("startup_name, registered_name, registered_number").eq("id", p.startup_id).maybeSingle(),
       sb.from("hidden_profiles").select("ref_no").eq("id", p.hidden_profile_id).maybeSingle(),
-      sb.from("buyer_profiles").select("legal_name, investor_id").eq("user_id", buyerId).maybeSingle(),
+      p.investor_id
+        ? sb.from("buyer_profiles").select("legal_name, investor_id").eq("investor_id", p.investor_id).maybeSingle()
+        : sb.from("buyer_profiles").select("legal_name, investor_id").eq("user_id", buyerId).eq("is_primary", true).maybeSingle(),
       (await import("./profile-verification.server")).verificationByUser(sb, buyerId, "company_name, registration_no").then((data: any) => ({ data })),
       sb.from("user_profiles").select("organisation").eq("user_id", buyerId).maybeSingle(),
     ]);
@@ -850,8 +857,8 @@ export const myActingProfiles = createServerFn({ method: "GET" })
     const extras = await extraInvestorIds(context.userId);
     if (!extras.length) return [];
     const sb = await admin();
-    const { data: own } = await sb.from("buyer_profiles").select("investor_id").eq("user_id", context.userId).not("investor_id", "is", null).maybeSingle();
-    const ids = [...new Set([...(own?.investor_id ? [own.investor_id as string] : []), ...extras])];
+    const { data: own } = await sb.from("buyer_profiles").select("investor_id").eq("user_id", context.userId).not("investor_id", "is", null);
+    const ids = [...new Set([...(own ?? []).map((p: any) => p.investor_id as string), ...extras])];
     const [{ data: invs }, { data: ver }, { loadPublicInvestors }] = await Promise.all([
       sb.from("investors").select("id, investor_name").in("id", ids),
       sb.rpc("investor_is_verified", { _ids: ids }),

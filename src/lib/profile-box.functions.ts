@@ -77,12 +77,9 @@ export const getProfileBox = createServerFn({ method: "GET" })
 
     const bpCols = "investor_id, city, country, logo_url, sectors, deal_types, ticket_exact, ticket_min, ticket_max";
     // The deal's own buyer profile (Control can act for several); falls back to the buyer's single profile.
-    let { data: bp } = await sb.from("buyer_profiles").select(bpCols).eq("user_id", p.buyer_user_id).maybeSingle();
-    if (p.investor_id && bp?.investor_id !== p.investor_id) {
-      const { data: byInv } = await sb.from("buyer_profiles").select(bpCols).eq("investor_id", p.investor_id).maybeSingle();
-      const w = byInv ? null : ((await sb.from("investors").select("wizard").eq("id", p.investor_id).maybeSingle()).data?.wizard?.bp ?? {});
-      bp = byInv ?? { investor_id: p.investor_id, city: w?.city ?? null, country: w?.country ?? null, logo_url: null, sectors: w?.sectors ?? null, deal_types: w?.deal_types ?? null, ticket_exact: w?.ticket_exact ?? null, ticket_min: w?.ticket_min ?? null, ticket_max: w?.ticket_max ?? null };
-    }
+    let { data: bp } = p.investor_id
+      ? await sb.from("buyer_profiles").select(bpCols).eq("investor_id", p.investor_id).maybeSingle()
+      : await sb.from("buyer_profiles").select(bpCols).eq("user_id", p.buyer_user_id).eq("is_primary", true).maybeSingle();
 
     if (!valid) {
       // Only the seller has a box before an approved NDA; buyers get "View listing" instead.

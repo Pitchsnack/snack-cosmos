@@ -16,7 +16,7 @@ const bkkToday = () => new Date(Date.now() + 7 * 3600_000).toISOString().slice(0
 /** The caller's company on this side: the seller's business, or the buyer's investor profile. */
 export async function clientOrg(sb: any, userId: string, side: ClientSide): Promise<string | null> {
   if (side === "buyer") {
-    const { data } = await sb.from("buyer_profiles").select("investor_id").eq("user_id", userId).maybeSingle();
+    const { data } = await sb.from("buyer_profiles").select("investor_id").eq("user_id", userId).eq("is_primary", true).maybeSingle();
     return data?.investor_id ?? null;
   }
   const [{ data: su }, { data: own }] = await Promise.all([

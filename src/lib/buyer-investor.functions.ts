@@ -35,7 +35,7 @@ const num = (s: string | null | undefined) => {
 
 export async function ensureLinked(userId: string) {
   const sb = await admin();
-  let { data: p } = await sb.from("buyer_profiles").select("*").eq("user_id", userId).maybeSingle();
+  let { data: p } = await sb.from("buyer_profiles").select("*").eq("user_id", userId).eq("is_primary", true).maybeSingle();
   if (!p) {
     const { data: made, error } = await sb.from("buyer_profiles").insert({ user_id: userId, code_name: "" }).select("*").single();
     if (error) throw new Error(error.message);
@@ -61,7 +61,7 @@ export async function ensureLinked(userId: string) {
     created_by: userId, updated_by: userId,
   }).select("id").single();
   if (error) throw new Error(error.message);
-  await sb.from("buyer_profiles").update({ investor_id: inv.id }).eq("user_id", userId);
+  await sb.from("buyer_profiles").update({ investor_id: inv.id }).eq("id", p.id);
   return { sb, p: { ...p, investor_id: inv.id }, investorId: inv.id as string };
 }
 
@@ -78,7 +78,7 @@ type Resolved = { sb: any; p: any; investorId: string; extra: boolean; bpUser?: 
 export async function resolveBuyer(userId: string, investorId?: string | null): Promise<Resolved> {
   if (!investorId) return { ...(await ensureLinked(userId)), extra: false };
   const sb = await admin();
-  const { data: bp } = await sb.from("buyer_profiles").select("*").eq("user_id", userId).maybeSingle();
+  const { data: bp } = await sb.from("buyer_profiles").select("*").eq("user_id", userId).eq("is_primary", true).maybeSingle();
   if (bp?.investor_id === investorId) return { sb, p: bp, investorId, extra: false };
   const { roleOf } = await import("./plan-access.server");
   const [{ data: inv }, { data: linked }, role] = await Promise.all([
@@ -88,17 +88,17 @@ export async function resolveBuyer(userId: string, investorId?: string | null): 
   ]);
   if (!inv || role !== "admin") throw new Error("This profile isn't yours.");
   const w = ((inv.wizard as any)?.bp ?? {}) as Record<string, unknown>;
-  if (!linked && inv.created_by === userId && (inv.wizard as any)?.admin_profile) return { sb, p: { status: "draft", ...w }, investorId, extra: true };
+  if (linked?.user_id === userId) return { sb, p: linked, investorId, extra: linked.is_primary === false };
   const { data: canManage } = await sb.rpc("can_manage_investor", { _user_id: userId, _tenant_id: inv.tenant_id });
   const { canEditDirectoryInvestor } = await import("./profile-edit-access");
   if (!canEditDirectoryInvestor(role, !!canManage)) throw new Error("This profile isn't yours.");
-  if (linked) return { sb, p: linked, investorId, extra: false, bpUser: linked.user_id as string, directory: true };
+  if (linked) return { sb, p: linked, investorId, extra: linked.is_primary === false, bpUser: linked.user_id as string, directory: true };
   return { sb, p: { status: "draft", ...w }, investorId, extra: true, directory: true };
 }
 
-/** Buyer-side fields: the account's buyer profile, or (Admin's extra profiles) kept on the investor record. */
-async function writeBp(r: Resolved, userId: string, bp: Record<string, unknown>) {
-  if (!r.extra) return r.sb.from("buyer_profiles").update(bp).eq("user_id", r.bpUser ?? userId);
+/** Buyer-side fields live on the profile row. Directory-only investors have no buyer profile row. */
+async function writeBp(r: Resolved, bp: Record<string, unknown>) {
+  if (r.p.id) return r.sb.from("buyer_profiles").update(bp).eq("id", r.p.id);
   const { data: cur } = await r.sb.from("investors").select("wizard").eq("id", r.investorId).single();
   const w = (cur?.wizard ?? {}) as Record<string, any>;
   return r.sb.from("investors").update({ wizard: { ...w, bp: { ...(w.bp ?? {}), ...bp } } }).eq("id", r.investorId);
@@ -243,7 +243,7 @@ export const listMyInvestorProfileIds = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     const sb = await admin();
     const { roleOf } = await import("./plan-access.server");
-    const [{ data: bp }, role] = await Promise.all([sb.from("buyer_profiles").select("investor_id").eq("user_id", context.userId).maybeSingle(), roleOf(context.userId)]);
+    const [{ data: bp }, role] = await Promise.all([sb.from("buyer_profiles").select("investor_id").eq("user_id", context.userId).eq("is_primary", true).maybeSingle(), roleOf(context.userId)]);
     const ids: string[] = [];
     if (role === "admin") {
       const { data } = await sb.from("investors").select("id").eq("created_by", context.userId).eq("wizard->>admin_profile", "true").order("created_at", { ascending: false });
@@ -263,7 +263,7 @@ export const addInvestorProfile = createServerFn({ method: "POST" })
     const sb = await admin();
     const { roleOf, ONE_COMPANY_MSG } = await import("./plan-access.server");
     const role = await roleOf(context.userId);
-    const { data: bp } = await sb.from("buyer_profiles").select("investor_id").eq("user_id", context.userId).maybeSingle();
+    const { data: bp } = await sb.from("buyer_profiles").select("investor_id").eq("user_id", context.userId).eq("is_primary", true).maybeSingle();
     if (role !== "admin") {
       if (bp?.investor_id) throw new Error(ONE_COMPANY_MSG);
       const r = await ensureLinked(context.userId);
@@ -279,10 +279,14 @@ export const addInvestorProfile = createServerFn({ method: "POST" })
     if (!tenant) throw new Error("Control workspace not found.");
     const { data: inv, error } = await sb.from("investors").insert({
       tenant_id: tenant.id, investor_name: "", email: me?.email ?? null, logo_url: null, media: [],
-      wizard: { admin_profile: true, answered: [], bp: { ref_no: ref, status: "draft" } },
+      wizard: { admin_profile: true, answered: [] },
       created_by: context.userId, updated_by: context.userId,
     }).select("id").single();
     if (error) throw new Error(error.message);
+    const { error: profileError } = await sb.from("buyer_profiles").insert({
+      user_id: context.userId, investor_id: inv.id, is_primary: false, ref_no: ref, code_name: "", status: "draft",
+    });
+    if (profileError) throw new Error(profileError.message);
     // Owned like a seller business, so invitations, NDAs and deals reach Control for this profile.
     await sb.from("investor_ownership").insert({ tenant_id: tenant.id, investor_id: inv.id, owning_agent_user_id: context.userId });
     return { id: inv.id as string };
@@ -323,18 +327,13 @@ const Patch = z.object({
   complete_setup: z.boolean().optional(),
 });
 
-async function relationOf(sb: any, userId: string) {
-  const { data } = await sb.from("buyer_profiles").select("buyer_relation").eq("user_id", userId).maybeSingle();
-  return (data?.buyer_relation ?? null) as string | null;
-}
-
 export const saveMyBuyerInvestor = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => Patch.extend({ investor_id: z.string().uuid().optional() }).parse(d))
   .handler(async ({ data, context }) => {
     const r = await resolveBuyer(context.userId, data.investor_id);
     const { sb, investorId } = r;
-    const relation = r.extra ? ((r.p.buyer_relation ?? null) as string | null) : await relationOf(sb, r.bpUser ?? context.userId);
+    const relation = (r.p.buyer_relation ?? null) as string | null;
     // Same checks as Review & complete (section 5); the buyer can't save past them.
     const { data: stored } = await sb.from("investors").select("short_description, short_description_th").eq("id", investorId).single();
     const storedAboutEn=data.short_description ?? stored?.short_description;
@@ -420,11 +419,11 @@ export const saveMyBuyerInvestor = createServerFn({ method: "POST" })
     if (data.deal_types) bp.deal_types = data.deal_types;
     if (data.investment_focus) bp.geography = data.investment_focus.join(", ") || null;
     if (data.ticket_band !== undefined) { const b = bandOf(data.ticket_band); bp.ticket_min = b ? b.lo * 1e6 : null; bp.ticket_max = b?.hi != null ? b.hi * 1e6 : null; }
-    if (data.logo_path !== undefined && !r.extra) bp.logo_url = data.logo_path || null;
+    if (data.logo_path !== undefined && r.p.id) bp.logo_url = data.logo_path || null;
     for (const key of ["suggested_listing_name", "suggested_headline", "suggested_headline_th", "contact_number"] as const) {
       if (data[key] !== undefined) bp[key] = data[key] || null;
     }
-    const { error: e2 } = await writeBp(r, context.userId, bp);
+    const { error: e2 } = await writeBp(r, bp);
     if (e2) throw new Error(e2.message);
     await sb.from("investor_activity").insert({ investor_id: investorId, tenant_id: (await sb.from("investors").select("tenant_id").eq("id", investorId).single()).data.tenant_id, activity_type: "buyer_profile_updated", activity_details: {}, created_by: context.userId });
     await lock.finish();
@@ -613,7 +612,7 @@ export const saveBuyerWizard = createServerFn({ method: "POST" })
     const lock = await (await import("./identity-lock.server")).guardLockedIdentity(sb, "investors", investorId, inv, context.userId);
     const { error } = await sb.from("investors").update(inv).eq("id", investorId);
     if (error) throw new Error(error.message);
-    const { error: e2 } = await writeBp(r, context.userId, bp);
+    const { error: e2 } = await writeBp(r, bp);
     if (e2) throw new Error(e2.message);
     await lock.finish();
     return { ok: true, listing };
@@ -632,6 +631,6 @@ export const saveBuyerMedia = createServerFn({ method: "POST" })
     if (!own(data.logo_path) || data.media.some((m) => !own(m.image_path))) throw new Error("Invalid file.");
     const { error } = await r.sb.from("investors").update({ logo_url: data.logo_path, media: data.media, updated_by: context.userId, updated_at: new Date().toISOString() }).eq("id", r.investorId);
     if (error) throw new Error(error.message);
-    if (!r.extra) await r.sb.from("buyer_profiles").update({ logo_url: data.logo_path }).eq("user_id", r.bpUser ?? context.userId);
+    if (r.p.id) await r.sb.from("buyer_profiles").update({ logo_url: data.logo_path }).eq("id", r.p.id);
     return { ok: true };
   });

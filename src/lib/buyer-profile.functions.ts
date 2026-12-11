@@ -23,7 +23,7 @@ function codeFor(id: string) {
 
 async function ensure(userId: string): Promise<BuyerProfile> {
   const sb = await admin();
-  const { data } = await sb.from("buyer_profiles").select("*").eq("user_id", userId).maybeSingle();
+  const { data } = await sb.from("buyer_profiles").select("*").eq("user_id", userId).eq("is_primary", true).maybeSingle();
   if (data) return data;
   const { data: made, error } = await sb.from("buyer_profiles").insert({ user_id: userId, code_name: "" }).select("*").single();
   if (error) throw new Error(error.message);
@@ -74,7 +74,7 @@ export const saveMyBuyerProfile = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await ensure(context.userId);
     const sb = await admin();
-    const { error } = await sb.from("buyer_profiles").update({ ...data, updated_at: new Date().toISOString() }).eq("user_id", context.userId);
+    const { error } = await sb.from("buyer_profiles").update({ ...data, updated_at: new Date().toISOString() }).eq("user_id", context.userId).eq("is_primary", true);
     if (error) throw new Error(error.message);
     return { ok: true };
   });
@@ -127,9 +127,9 @@ export const withdrawBuyerProfile = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const sb = await admin();
-    const { data: p } = await sb.from("buyer_profiles").select("user_id, approval_status").eq("user_id", context.userId).maybeSingle();
+    const { data: p } = await sb.from("buyer_profiles").select("user_id, approval_status").eq("user_id", context.userId).eq("is_primary", true).maybeSingle();
     if (p?.approval_status !== "in_review") return { ok: true };
-    await sb.from("buyer_profiles").update({ approval_status: "draft", submitted_at: null }).eq("user_id", p.user_id);
+    await sb.from("buyer_profiles").update({ approval_status: "draft", submitted_at: null }).eq("user_id", p.user_id).eq("is_primary", true);
     await sb.from("approval_events").insert({ item_type: "buyer_profile", item_id: p.user_id, subject_user_id: context.userId, action: "withdraw", actor_id: context.userId });
     return { ok: true };
   });
@@ -137,7 +137,7 @@ export const withdrawBuyerProfile = createServerFn({ method: "POST" })
 /** Public record only — what sellers may see before approving the buyer's NDA. */
 export function toPublic(p: BuyerProfile, bv: { company_name?: string | null; buyer_type?: string | null; status?: string | null } | null): PublicBuyer {
   return {
-    id: p.user_id,
+    id: p.investor_id ?? p.user_id,
     refNo: p.ref_no,
     codeName: bv?.buyer_type || "Investor",
     name: null, // never before an approved NDA
@@ -159,18 +159,17 @@ export const listPublicBuyers = createServerFn({ method: "GET" })
     const sb = await admin();
     // One-step approval: only verified AND approved profiles are public.
     const { data: rows } = await sb.from("buyer_profiles").select("*").eq("status", "live").eq("approval_status", "approved").order("live_since", { ascending: false }).limit(200);
-    const ids = (rows ?? []).map((r: any) => r.user_id);
-    const { data: bvs } = ids.length
-      ? await (await import("./profile-verification.server")).verificationsByUsers(sb, ids, "user_id, company_name, buyer_type, status").then((mp: Map<string, any>) => ({ data: [...mp.values()] }))
-      : { data: [] };
-    const byId = new Map((bvs ?? []).map((b: any) => [b.user_id, b]));
     const invIds = (rows ?? []).map((r: any) => r.investor_id).filter(Boolean);
+    const { data: bvs } = invIds.length
+      ? await sb.from("investor_profile_verifications").select("user_id, investor_id, company_name, buyer_type, status").in("investor_id", invIds)
+      : { data: [] };
+    const byId = new Map((bvs ?? []).map((b: any) => [b.investor_id, b]));
     const { data: invs } = invIds.length
       ? await sb.from("investors").select("id, investor_type").in("id", invIds)
       : { data: [] };
     const typeById = new Map((invs ?? []).map((i: any) => [i.id, i.investor_type]));
     return (rows ?? []).map((r: any) => {
-      const bv = (byId.get(r.user_id) as any) ?? null;
+      const bv = (byId.get(r.investor_id) as any) ?? null;
       const t = r.investor_id ? typeById.get(r.investor_id) ?? null : bv?.buyer_type ?? null;
       return toPublic(r, { ...(bv ?? {}), buyer_type: t });
     }).filter((b: any) => b.verified);

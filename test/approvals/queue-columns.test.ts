@@ -42,7 +42,7 @@ vi.mock("../../src/integrations/supabase/client.server", () => ({ supabaseAdmin:
     };
     const query = {
       select: (value: string) => { columns = value; fixture.reads.push({ table, columns }); return query; },
-      in: () => query, order: () => query, limit: () => query,
+      in: () => query, eq: () => query, order: () => query, limit: () => query,
       then: (resolve: (value: ReturnType<typeof result>) => unknown) => Promise.resolve(result()).then(resolve),
     };
     return query;

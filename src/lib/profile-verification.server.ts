@@ -8,7 +8,7 @@ const T = "investor_profile_verifications";
 export async function linkedInvestorIds(sb: any, userIds: string[]) {
   const out = new Map<string, string>();
   if (!userIds.length) return out;
-  const { data } = await sb.from("buyer_profiles").select("user_id, investor_id").in("user_id", userIds);
+  const { data } = await sb.from("buyer_profiles").select("user_id, investor_id").in("user_id", userIds).eq("is_primary", true);
   for (const r of data ?? []) if (r.investor_id) out.set(r.user_id, r.investor_id);
   return out;
 }

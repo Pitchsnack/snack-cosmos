@@ -1474,8 +1474,10 @@ export type Database = {
           description_th: string | null
           geography: string | null
           headline: string | null
+          id: string
           identity_review_original: Json | null
           investor_id: string | null
+          is_primary: boolean
           legal_name: string | null
           live_since: string | null
           logo_url: string | null
@@ -1531,8 +1533,10 @@ export type Database = {
           description_th?: string | null
           geography?: string | null
           headline?: string | null
+          id?: string
           identity_review_original?: Json | null
           investor_id?: string | null
+          is_primary?: boolean
           legal_name?: string | null
           live_since?: string | null
           logo_url?: string | null
@@ -1587,8 +1591,10 @@ export type Database = {
           description_th?: string | null
           geography?: string | null
           headline?: string | null
+          id?: string
           identity_review_original?: Json | null
           investor_id?: string | null
+          is_primary?: boolean
           legal_name?: string | null
           live_since?: string | null
           logo_url?: string | null

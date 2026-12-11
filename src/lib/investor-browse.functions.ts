@@ -24,11 +24,7 @@ export async function loadPublicInvestors(sb: any, onlyIds?: string[]): Promise<
   let bq = sb.from("buyer_profiles").select("*").eq("status", "live").not("investor_id", "is", null);
   if (onlyIds) { if (!onlyIds.length) return []; bq = bq.in("investor_id", onlyIds); }
   const { data: ordinaryBuyers } = await bq.limit(500);
-  const { listAdminExtraBuyerApprovals } = await import("./buyer-approval-profile.server");
-  const extras = (await listAdminExtraBuyerApprovals(sb, ["approved"]))
-    .filter((r: { p: any; investorId: string }) => r.p.status === "live" && (!onlyIds || onlyIds.includes(r.investorId)))
-    .map((r: { p: any }) => r.p);
-  const buyers = [...(ordinaryBuyers ?? []), ...extras];
+  const buyers = ordinaryBuyers ?? [];
   const userIds = buyers.map((b: any) => b.user_id as string);
   if (!buyers.length) return [];
   // Admin approval (status "live") is what publishes; verification only adds the badge.
@@ -201,8 +197,8 @@ export async function loadSellerFavourites(userId:string) {
           min_ticket_size: r.min_ticket_size ?? null, max_ticket_size: r.max_ticket_size ?? null,
           revenue_min_m: r.revenue_min_m == null ? null : Number(r.revenue_min_m), revenue_max_m: r.revenue_max_m == null ? null : Number(r.revenue_max_m),
           short_description: r.short_description ?? null, short_description_th: r.short_description_th ?? null, long_description: r.long_description ?? null, long_description_th: r.long_description_th ?? null,
-          private_description: bp.private_description ?? r.wizard?.bp?.private_description ?? null,
-          private_description_th: bp.private_description_th ?? r.wizard?.bp?.private_description_th ?? null,
+          private_description: bp.private_description ?? null,
+          private_description_th: bp.private_description_th ?? null,
           keywords: r.keywords ?? [], investment_focus: r.investment_focus ?? [], preferred_stages: r.preferred_stages ?? [], preferred_industries: r.preferred_industries ?? [],
           logo_signed_url: !r.logo_url ? null : /^https?:/.test(r.logo_url) ? r.logo_url : signed[r.logo_url] ?? null,
           aum_band: r.aum_band ?? null, ticket_band: r.ticket_band ?? null, revenue_min_band: r.revenue_min_band ?? null,

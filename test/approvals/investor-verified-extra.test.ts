@@ -22,14 +22,12 @@ async function verifiedProfile(
       CREATE TABLE buyer_profiles(investor_id uuid, approval_status text);
       CREATE TABLE investor_profile_verifications(investor_id uuid, status text);
     `);
+    const migration = readFileSync(
+      new URL("../../drizzle/migrations/0173_buyer_profiles_first_class_rows.sql", import.meta.url),
+      "utf8",
+    );
     await db.exec(
-      readFileSync(
-        new URL(
-          "../../drizzle/migrations/0170_investor_verified_admin_extra_approval.sql",
-          import.meta.url,
-        ),
-        "utf8",
-      ),
+      `CREATE OR REPLACE FUNCTION public.investor_is_verified${migration.split("CREATE OR REPLACE FUNCTION public.investor_is_verified")[1]}`,
     );
     await db.query("INSERT INTO investors VALUES ($1,$2)", [
       investorId,
@@ -42,12 +40,10 @@ async function verifiedProfile(
       investorId,
       options.verification ?? "verified",
     ]);
-    if (options.ordinaryApproval !== undefined) {
-      await db.query("INSERT INTO buyer_profiles VALUES ($1,$2)", [
-        investorId,
-        options.ordinaryApproval,
-      ]);
-    }
+    await db.query("INSERT INTO buyer_profiles VALUES ($1,$2)", [
+      investorId,
+      options.ordinaryApproval ?? options.extraApproval ?? "approved",
+    ]);
     await db.exec("SET ROLE authenticated");
     const result = await db.query<{ investor_id: string; verified: boolean }>(
       "SELECT * FROM public.investor_is_verified($1::uuid[])",
@@ -60,7 +56,7 @@ async function verifiedProfile(
 }
 
 describe("Published investor verification for ordinary and Admin-created profiles", () => {
-  it("includes approved and verified INV-1050 without an ordinary buyer row", async () => {
+  it("includes approved and verified INV-1050 from its own buyer profile row", async () => {
     expect(await verifiedProfile()).toEqual([{ investor_id: investorId, verified: true }]);
   });
 
@@ -74,8 +70,10 @@ describe("Published investor verification for ordinary and Admin-created profile
     expect(await verifiedProfile({ extraApproval: "in_review" })).toEqual([]);
   });
 
-  it("does not trust embedded approval on a non-Admin extra profile", async () => {
-    expect(await verifiedProfile({ admin: false })).toEqual([]);
+  it("uses the real profile approval rather than the legacy Admin marker", async () => {
+    expect(await verifiedProfile({ admin: false })).toEqual([
+      { investor_id: investorId, verified: true },
+    ]);
   });
 
   it("preserves an approved ordinary buyer's verified flag", async () => {
@@ -101,14 +99,15 @@ describe("Published investor verification for ordinary and Admin-created profile
         CREATE TABLE buyer_profiles(investor_id uuid, approval_status text);
         CREATE TABLE investor_profile_verifications(investor_id uuid, status text);
       `);
-      await db.exec(
-        readFileSync(
-          new URL(
-            "../../drizzle/migrations/0170_investor_verified_admin_extra_approval.sql",
-            import.meta.url,
-          ),
-          "utf8",
+      const migration = readFileSync(
+        new URL(
+          "../../drizzle/migrations/0173_buyer_profiles_first_class_rows.sql",
+          import.meta.url,
         ),
+        "utf8",
+      );
+      await db.exec(
+        `CREATE OR REPLACE FUNCTION public.investor_is_verified${migration.split("CREATE OR REPLACE FUNCTION public.investor_is_verified")[1]}`,
       );
       const result = await db.query<{
         anonymous: boolean;

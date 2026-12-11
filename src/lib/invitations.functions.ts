@@ -419,7 +419,7 @@ export const sellerNdaReview = createServerFn({ method: "GET" })
     const [{ data: hp }, { data: st }, { data: bp }] = await Promise.all([
       sb.from("hidden_profiles").select("ref_no, code_name").eq("id", p.hidden_profile_id).maybeSingle(),
       sb.from("startups").select("startup_name").eq("id", p.startup_id).maybeSingle(),
-      p.investor_id ? Promise.resolve({ data: { investor_id: p.investor_id } }) : sb.from("buyer_profiles").select("investor_id").eq("user_id", p.buyer_user_id).maybeSingle(),
+      p.investor_id ? Promise.resolve({ data: { investor_id: p.investor_id } }) : sb.from("buyer_profiles").select("investor_id").eq("user_id", p.buyer_user_id).eq("is_primary", true).maybeSingle(),
     ]);
     let investor = null;
     let invitationId: string | null = null;
@@ -443,18 +443,18 @@ export const invitationPrivateProfile=createServerFn({method:"GET"}).middleware(
  await (await import("./plan-access.server")).requireRole(context.userId,[data.as]);
  const sb=await admin();const {data:p}=await sb.from("deal_pipelines").select("*").eq("id",data.pipelineId).maybeSingle();if(!p)throw new Error("NDA request unavailable");
  if(data.as==="buyer"){if(p.buyer_user_id!==context.userId)throw new Error("Private profile is only available to the NDA participant");}else{const ids=await sellerStartupIds(context.userId);if(!ids.includes(p.startup_id))throw new Error("Not your listing");}
- const [{data:hp},{data:buyerPublication}]=await Promise.all([sb.from("hidden_profiles").select("approval_status,live").eq("id",p.hidden_profile_id).maybeSingle(),sb.from("buyer_profiles").select("status").eq("user_id",p.buyer_user_id).maybeSingle()]);
+ const [{data:hp},{data:buyerPublication}]=await Promise.all([sb.from("hidden_profiles").select("approval_status,live").eq("id",p.hidden_profile_id).maybeSingle(),p.investor_id?sb.from("buyer_profiles").select("status").eq("investor_id",p.investor_id).maybeSingle():sb.from("buyer_profiles").select("status").eq("user_id",p.buyer_user_id).eq("is_primary",true).maybeSingle()]);
  // Same rule for both sides: only the profile being viewed (the counterparty's) must still be published.
  const {isBuyerVisible}=await import("./hidden-profile");if(data.as==="buyer"?!isBuyerVisible(hp):buyerPublication?.status!=="live")throw new Error("Profile is no longer published");
  const {hubNdaActive}=await import("./reports-hub");if(!hubNdaActive(p))throw new Error("An approved valid NDA is required");
  const nda={approvedAt:p.nda_approved_at as string,endAt:p.nda_expires_at as string|null};
  if(data.as==="buyer"){const {loadBuyerFavourites}=await import("./favourites.functions");const row=(await loadBuyerFavourites(context.userId)).find(r=>r.id===p.hidden_profile_id&&r.pipelineId===p.id);return {buyer:row??null,seller:null,nda};}
- const {data:bp}=p.investor_id?{data:{investor_id:p.investor_id}}:await sb.from("buyer_profiles").select("investor_id").eq("user_id",p.buyer_user_id).maybeSingle();const {loadSellerFavourites}=await import("./investor-browse.functions");const row=(await loadSellerFavourites(context.userId)).find(r=>r.id===bp?.investor_id);return {buyer:null,seller:row??null,nda};
+ const {data:bp}=p.investor_id?{data:{investor_id:p.investor_id}}:await sb.from("buyer_profiles").select("investor_id").eq("user_id",p.buyer_user_id).eq("is_primary",true).maybeSingle();const {loadSellerFavourites}=await import("./investor-browse.functions");const row=(await loadSellerFavourites(context.userId)).find(r=>r.id===bp?.investor_id);return {buyer:null,seller:row??null,nda};
 });
 
 async function myOrgName(userId: string, investorId?: string | null): Promise<string | null> {
   const sb = await admin();
-  const { data: bp } = investorId ? { data: { investor_id: investorId } } : await sb.from("buyer_profiles").select("investor_id").eq("user_id", userId).not("investor_id", "is", null).limit(1).maybeSingle();
+  const { data: bp } = investorId ? { data: { investor_id: investorId } } : await sb.from("buyer_profiles").select("investor_id").eq("user_id", userId).eq("is_primary", true).not("investor_id", "is", null).limit(1).maybeSingle();
   if (bp?.investor_id) { const { data: i } = await sb.from("investors").select("investor_name").eq("id", bp.investor_id).maybeSingle(); if (i?.investor_name) return i.investor_name; }
   const { data: up } = await sb.from("user_profiles").select("organisation").eq("user_id", userId).maybeSingle();
   return up?.organisation ?? null;
@@ -509,7 +509,7 @@ async function summaryFor(p: any): Promise<ApprovalSummary | null> {
   const [{ data: hp }, { data: st }, { data: bp }] = await Promise.all([
     sb.from("hidden_profiles").select("ref_no, code_name").eq("id", p.hidden_profile_id).maybeSingle(),
     sb.from("startups").select("startup_name").eq("id", p.startup_id).maybeSingle(),
-    p.investor_id ? Promise.resolve({ data: { investor_id: p.investor_id } }) : sb.from("buyer_profiles").select("investor_id").eq("user_id", p.buyer_user_id).maybeSingle(),
+    p.investor_id ? Promise.resolve({ data: { investor_id: p.investor_id } }) : sb.from("buyer_profiles").select("investor_id").eq("user_id", p.buyer_user_id).eq("is_primary", true).maybeSingle(),
   ]);
   let pub: any = null;
   if (bp?.investor_id) { const { loadPublicInvestors } = await import("./investor-browse.functions"); [pub] = await loadPublicInvestors(sb, [bp.investor_id]); }

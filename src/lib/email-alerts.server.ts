@@ -110,7 +110,9 @@ export async function pipelineAlert(pipelineId: string, event: string, eventId?:
     const { data: p } = await sb.from("deal_pipelines").select("*").eq("id", pipelineId).maybeSingle();
     if (!p) return;
     const { data: hp } = await sb.from("hidden_profiles").select("code_name, ref_no").eq("id", p.hidden_profile_id).maybeSingle();
-    const { data: bp } = await sb.from("buyer_profiles").select("investor_id").eq("user_id", p.buyer_user_id).maybeSingle();
+    const { data: bp } = p.investor_id
+      ? { data: { investor_id: p.investor_id } }
+      : await sb.from("buyer_profiles").select("investor_id").eq("user_id", p.buyer_user_id).eq("is_primary", true).maybeSingle();
     const { data: iv } = bp?.investor_id ? await sb.from("investors").select("investor_name, investor_type").eq("id", bp.investor_id).maybeSingle() : { data: null };
     const { data: st } = await sb.from("startups").select("startup_name").eq("id", p.startup_id).maybeSingle();
     const ndaOk = !!p.nda_approved_at;
