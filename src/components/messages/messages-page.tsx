@@ -11,7 +11,7 @@ import {
   threadSummaries, threadMessages, markThreadRead, sendMessage, messageUploadUrl, messageFileUrl,
   type MsgFile, type ThreadMessage, type DaMeta, type Member, type Role,
 } from "@/lib/messages.functions";
-import { STEPS, currentStep, stepDates, waitState } from "@/lib/pipeline-state";
+import { STEPS, currentStep, isCommercialDiscussion, stepDates, waitState } from "@/lib/pipeline-state";
 import { NdaDialog, LoiDialog, ReportViewer, InvestorProfile, SellerProfile } from "@/components/pipeline/pipeline-dialogs";
 import { AdvisorNdaDialog, AdvisorProfileDialog } from "@/components/pipeline/advisor-bits";
 import { cn } from "@/lib/utils";
@@ -254,13 +254,13 @@ export function MessagesPage({ adminView = false }: { adminView?: boolean }) {
 }
 
 /** The same Messages chat, with no conversation-navigation controls. */
-export function LockedDealChat({ p, as, onClose }: { p: PipelineRow; as: Side; onClose: () => void }) {
+export function LockedDealChat({ p, as, initialDraft, onClose }: { p: PipelineRow; as: Side; initialDraft?: string; onClose: () => void }) {
   const c: Conv = { key: `p:${p.id}`, kind: 'p', p, adv: null, meta: null,
     name: as === 'seller' ? p.parties.buyerOrg : p.parties.sellerCompany,
     person: as === 'seller' ? p.parties.buyerName : p.parties.sellerName,
     sub: p.counterparty.sub, codeName: p.parties.codeName, who: null,
     unread: 0, last: null, startAt: p.ndaApprovedAt };
-  return <Chat c={c} as={as} panel={false} setPanel={() => {}} onBack={() => {}} hiddenMobile={false} popupClose={onClose} />;
+  return <Chat c={c} as={as} panel={false} setPanel={() => {}} onBack={() => {}} hiddenMobile={false} popupClose={onClose} {...(initialDraft ? { initialDraft } : {})} />;
 }
 
 type Item =
@@ -269,7 +269,7 @@ type Item =
   | { kind: "group"; id: string; sender: string; mine: boolean; msgs: ThreadMessage[] }
   | { kind: "card"; id: string; card: { t: "q"; x: EnquiryThread["enquiries"][number] } | { t: "r"; x: EnquiryThread["proposals"][number] } };
 
-function Chat({ c, as, adminView = false, panel, setPanel, onBack, hiddenMobile, popupClose }: { c: Conv; as: Role; adminView?: boolean; panel: boolean; setPanel: (b: boolean) => void; onBack: () => void; hiddenMobile: boolean; popupClose?: () => void }) {
+function Chat({ c, as, adminView = false, panel, setPanel, onBack, hiddenMobile, popupClose, initialDraft }: { c: Conv; as: Role; adminView?: boolean; panel: boolean; setPanel: (b: boolean) => void; onBack: () => void; hiddenMobile: boolean; popupClose?: () => void; initialDraft?: string }) {
   const popup = !!popupClose;
   const drafts = useChatDrafts();
   const draftId = draftKey(as === "buyer" ? "buyer" : "seller", c.p?.id ?? c.key);
@@ -398,11 +398,13 @@ function Chat({ c, as, adminView = false, panel, setPanel, onBack, hiddenMobile,
     } : old);
     await sendFn({ data: { key: c.key, body, files: uploaded } });
     await qc.invalidateQueries({ queryKey: ["messages"] });
+    if (c.kind === 'p') await qc.invalidateQueries({ queryKey: ["pipeline"] });
   };
 
   const p = c.p, adv = c.adv, meta = c.meta;
   const dates = adv ? advDates(adv) : p ? stepDates(p) : null;
-  const step = dates ? (() => { const i = dates.findIndex((x) => !x); return i === -1 ? 7 : i; })() : p ? currentStep(p) : 0;
+  const discussionStage = c.kind === 'p' && !!p && isCommercialDiscussion(p);
+  const step = discussionStage ? 0 : dates ? (() => { const i = dates.findIndex((x) => !x); return i === -1 ? 6 : i; })() : p ? currentStep(p) : 0;
   const otherRole: Role | null = c.kind === "a" ? null : isE ? (c.enq?.isFirm ? c.enq.clientSide : "advisor") : isC ? (as === "advisor" ? meta?.withSide ?? "advisor" : "advisor") : seller ? "buyer" : "seller";
   const placeholder = adminView && profile ? tr("Reply to {first name}").replace("{first name}", profile.first) : c.kind === "a" ? `${tr("Message")} ${tr("Help desk")}` : others.length >= 2 ? `${tr("Message")} ${c.name}` : `${tr("Message")} ${others[0]?.name ?? c.person ?? c.name}`;
   const files = msgs.flatMap((m) => m.files.map((f) => ({ ...f, at: m.at }))).reverse();
@@ -423,7 +425,7 @@ function Chat({ c, as, adminView = false, panel, setPanel, onBack, hiddenMobile,
       {others.length > 3 && <span className="text-[#9CA3AF]"> +{others.length - 3}</span>}
       {!others.length && (c.person ?? "")}
       {isC && meta && <> · {relation(meta, as)}</>}
-      {isE && c.enq ? <> · {enqStatusLabel(c.enq.status, c.enq.isFirm, c.enq.isNew)} · {c.enq.isFirm ? c.enq.service : tr(c.enq.service)}{c.enq.isFirm && c.enq.toFirm ? <> · {tr("to {firm}").replace("{firm}", c.enq.toFirm)}</> : null}</> : step < 7 ? <> · {STEPS[step]}</> : <> · Completed</>}
+      {isE && c.enq ? <> · {enqStatusLabel(c.enq.status, c.enq.isFirm, c.enq.isNew)} · {c.enq.isFirm ? c.enq.service : tr(c.enq.service)}{c.enq.isFirm && c.enq.toFirm ? <> · {tr("to {firm}").replace("{firm}", c.enq.toFirm)}</> : null}</> : discussionStage ? <> · {tr('Negotiate & Commercial Discussion')}</> : step < 6 ? <> · {STEPS[step]}</> : <> · Completed</>}
     </>
   );
 
@@ -554,7 +556,7 @@ function Chat({ c, as, adminView = false, panel, setPanel, onBack, hiddenMobile,
         ) : (
           <>
             {adminView && profile && <div className="px-6 pt-2 text-[12px] text-muted-foreground">{profile.advisor ? tr("Replying as {advisor}, {first name}’s advisor").replace("{advisor}", profile.advisor).replace("{first name}", profile.first) : <span className="inline-flex flex-wrap items-center gap-1">{tr("Replying as")} <HatMark width={13} /><b>{tr("Help desk")}</b> · {tr("{first name} won’t see your name").replace("{first name}", profile.first)}</span>}</div>}
-            {data && <Composer placeholder={placeholder} as={as} onSend={send} autoFocus={popup} draft={popup ? drafts?.get(draftId) : undefined} onDraft={popup && drafts ? d => saveDraft(drafts, draftId, d) : undefined} />}
+            {data && <Composer placeholder={placeholder} as={as} onSend={send} autoFocus={popup} draft={popup ? (!drafts?.get(draftId)?.text && initialDraft ? { text: initialDraft, files: [] } : drafts?.get(draftId)) : undefined} onDraft={popup && drafts ? d => saveDraft(drafts, draftId, d) : undefined} />}
             {popup && c.kind === 'p' && <div className="chat-confidential"><Lock size={12} /><span>{tr("Messages are confidential under your NDA and stored by PitchSnack. Advisors on this deal can’t read them.")}</span></div>}
           </>
         )}
@@ -609,12 +611,12 @@ function Chat({ c, as, adminView = false, panel, setPanel, onBack, hiddenMobile,
             )}
             {dates && (
               <>
-                <div className={cn("text-[12px] text-[#6B7280]", isC ? "mt-2.5" : "mt-0.5")}>{step >= 7 ? "Completed" : `Step ${step + 1} of 7 · ${STEPS[step]}`}</div>
+                <div className={cn("text-[12px] text-[#6B7280]", isC ? "mt-2.5" : "mt-0.5")}>{step >= 6 ? "Completed" : discussionStage ? tr('Negotiate & Commercial Discussion') : `Step ${step + 1} of 6 · ${STEPS[step]}`}</div>
                 <div className="mt-3 flex items-center">
                   {dates.map((d, i) => (
                     <div key={i} className="flex flex-1 items-center last:flex-none">
                       <span className={cn("h-2.5 w-2.5 shrink-0 rounded-full", d ? "bg-[#16A34A]" : i === step ? "bg-[#F59E0B] shadow-[0_0_0_3px_rgba(245,158,11,.22)]" : "border border-[#D1D5DB] bg-white")} />
-                      {i < 6 && <span className={cn("h-0.5 flex-1", d ? "bg-[#16A34A]" : "bg-[#E5E7EB]")} />}
+                      {i < dates.length - 1 && <span className={cn("h-0.5 flex-1", d ? "bg-[#16A34A]" : "bg-[#E5E7EB]")} />}
                     </div>
                   ))}
                 </div>

@@ -2828,6 +2828,36 @@ export type Database = {
           },
         ]
       }
+      deal_discussion_actions: {
+        Row: {
+          action: string
+          created_at: string
+          deal_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          created_at?: string
+          deal_id: string
+          user_id: string
+        }
+        Update: {
+          action?: string
+          created_at?: string
+          deal_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "deal_discussion_actions_deal_id_fkey"
+            columns: ["deal_id"]
+            isOneToOne: false
+            referencedRelation: "deal_pipelines"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       deal_documents: {
         Row: {
           created_at: string

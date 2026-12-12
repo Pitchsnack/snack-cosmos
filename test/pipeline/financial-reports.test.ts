@@ -1,15 +1,16 @@
 import {describe,it,expect} from 'vitest';
-import {currentStep} from '../../src/lib/pipeline-state';
+import {currentStep,dealStageChip,isCommercialDiscussion} from '../../src/lib/pipeline-state';
 import {financialStageComplete,reportReadyToView} from '../../src/lib/pipeline-report-state';
 import type {PipelineRow} from '../../src/lib/pipeline.functions';
 import type {HubRow} from '../../src/lib/reports-hub';
-const deal=(values:Partial<PipelineRow>)=>({ndaApprovedAt:null,reportSharedAt:null,loiAcceptedAt:null,...values} as PipelineRow);
+const deal=(values:Partial<PipelineRow>)=>({ndaApprovedAt:null,loiSentAt:null,reportSharedAt:null,loiAcceptedAt:null,...values} as PipelineRow);
 const report=(values:Partial<HubRow>)=>({status:'ready',buyerState:'buy',...values} as HubRow);
-describe('Optional Financial & Valuation',()=>{
- it('approved NDA without any report advances to LOI, step 3',()=>expect(currentStep(deal({ndaApprovedAt:'2026-11-07'}))).toBe(2));
- it('reports never become the current stage even with sharing',()=>expect(currentStep(deal({ndaApprovedAt:'2026-11-07',reportSharedAt:'2026-11-07'}))).toBe(2));
+describe('Financial reports outside the six-step track',()=>{
+ it('approved NDA without a letter uses the unnumbered discussion stage',()=>{const p=deal({ndaApprovedAt:'2026-11-07'});expect(isCommercialDiscussion(p)).toBe(true);expect(dealStageChip(p,(s)=>s)).toBe('Negotiate & Commercial Discussion');});
+ it('reports never become the current stage even with sharing',()=>{const p=deal({ndaApprovedAt:'2026-11-07',reportSharedAt:'2026-11-07'});expect(isCommercialDiscussion(p)).toBe(true);});
+ it('a sent letter is Step 2 regardless of report sharing',()=>expect(currentStep(deal({ndaApprovedAt:'2026-11-07',loiSentAt:'2026-11-08',reportSharedAt:'2026-11-07'}))).toBe(1));
  it('NDA remains step 1 until approved',()=>expect(currentStep(deal({}))).toBe(0));
- it('accepted LOI keeps Deal Support current',()=>expect(currentStep(deal({ndaApprovedAt:'2026-11-07',loiAcceptedAt:'2026-11-07'}))).toBe(3));
+ it('accepted LOI keeps Deal Support current at Step 3',()=>expect(currentStep(deal({ndaApprovedAt:'2026-11-07',loiSentAt:'2026-11-07',loiAcceptedAt:'2026-11-07'}))).toBe(2));
  it('buyer can view a ready shared report',()=>expect(reportReadyToView(report({buyerState:'shared'}),false)).toBe(true));
  it('buyer can view a ready owned report',()=>expect(reportReadyToView(report({buyerState:'yours'}),false)).toBe(true));
  it('a free plan allowance does not grant ready-to-view access',()=>expect(reportReadyToView(report({buyerState:'plan'}),false)).toBe(false));

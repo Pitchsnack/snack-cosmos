@@ -205,6 +205,8 @@ export type HubData = {
   ndaAt: string | null;
   step: number;
   stepName: string;
+  /** Before any open LOI: the unnumbered commercial-discussion stage. */
+  discussionStage?: boolean;
   rows: HubRow[];
   count: number;
   waiting: number;

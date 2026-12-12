@@ -8,7 +8,7 @@ import { ManagedBadge } from '@/components/common/managed-badge';
 import { PipelineReportsButton } from '@/components/reports/reports-hub';
 import type { PipelineReportSummary } from '@/lib/pipeline-performance';
 import { financialStageComplete, optionalStageComplete, paymentConfirmationPending } from '@/lib/pipeline-report-state';
-import { currentStep, dealNextAction, STEPS, waitState } from '@/lib/pipeline-state';
+import { currentStep, dealNextAction, isCommercialDiscussion, STEPS, waitState } from '@/lib/pipeline-state';
 import { contactPlace } from '@/lib/marketplace-contacts';
 import { useTranslation } from '@/i18n/language';
 import { cn } from '@/lib/utils';
@@ -35,15 +35,16 @@ export function GridDealCard({ p, seller, t, starred, onStar, onOpen, onDetails,
   const th = language === 'th';
   const c = (en: string, thai: string) => th ? thai : en;
   const pending = !p.ndaApprovedAt;
-  const cur = Math.min(6, currentStep(p));
+  const cur = Math.min(5, currentStep(p));
+  const discussionStage = isCommercialDiscussion(p);
   const financialDone = financialStageComplete(p);
   const valuationDone = optionalStageComplete(p, seller, 'valuation');
   const legalDone = optionalStageComplete(p, seller, 'legal');
-  const next = dealNextAction(p, seller, t);
+  const next = dealNextAction(p, seller, t, th);
   const offer = p.loiAmount ? `${(p.loiFrom ?? 'buyer') === (seller ? 'seller' : 'buyer') ? t(seller ? 'your price' : 'your offer') : t((p.loiFrom ?? 'buyer') === 'seller' ? 'seller’s price' : 'offer')} ${money(p.loiAmount)}` : null;
   const subline = pending
     ? [p.counterparty.ref, p.counterparty.country].filter(Boolean).join(' · ')
-    : [p.counterparty.sub, offer].filter(Boolean).join(' · ');
+    : [p.counterparty.sub, discussionStage ? null : offer].filter(Boolean).join(' · ');
   const openCard = (e: React.MouseEvent<HTMLElement>) => {
     const target = e.target as HTMLElement;
     if (target.closest('button, a, input, select, textarea, [role="dialog"], [data-grid-no-open]') || window.getSelection()?.toString()) return;
@@ -74,10 +75,10 @@ export function GridDealCard({ p, seller, t, starred, onStar, onOpen, onDetails,
         {!pending && (!p.ndaExpiresAt || Date.parse(p.ndaExpiresAt) > Date.now()) && <PipelineReportsButton pipelineId={p.id} seller={seller} summaryOnly summary={reportSummary} />}
       </div>
       <section className="pipeline-grid-progress" aria-label={c('Deal progress', 'ความคืบหน้าของดีล')}>
-        <div className="pipeline-grid-now"><span className="pipeline-grid-now-name">{cur === 3 ? <span className="pipeline-grid-hat"><HatMark width={16} /></span> : <i aria-hidden="true" />}<span>{c('Now:', 'ตอนนี้:')} <b>{t(STEPS[cur])}</b></span></span><strong>{c(`Step ${cur + 1} of 7`, `ขั้นที่ ${cur + 1} จาก 7`)}</strong></div>
-        <PipelineTrack compact language={language} cur={cur} t={t} financialOptional financialDone={financialDone}
-          valuationDone={valuationDone} legalDone={legalDone} paymentPending={paymentConfirmationPending(p, seller)} />
-        <div title={next} className={cn('pipeline-grid-next', waitState(p, seller).onYou && 'is-waiting')}>{next}</div>
+        <div className="pipeline-grid-now"><span className="pipeline-grid-now-name">{cur === 2 ? <span className="pipeline-grid-hat"><HatMark width={16} /></span> : <i aria-hidden="true" />}<span>{c('Now:', 'ตอนนี้:')} <b>{discussionStage?t('Negotiate & Commercial Discussion'):t(STEPS[cur])}</b></span></span>{!discussionStage&&<strong>{c(`Step ${cur + 1} of 6`, `ขั้นที่ ${cur + 1} จาก 6`)}</strong>}</div>
+        {!pending&&<PipelineTrack compact language={language} cur={cur} t={t} discussionStage={discussionStage} financialOptional financialDone={financialDone}
+          valuationDone={valuationDone} legalDone={legalDone} paymentPending={paymentConfirmationPending(p, seller)} />}
+        <div title={next} className={cn('pipeline-grid-next', (waitState(p, seller).onYou||discussionStage) && 'is-waiting')}>{next}</div>
       </section>
       <div className="pipeline-grid-agreement-row"><DealAgreementStrip p={p} seller={seller} /></div>
     </div>

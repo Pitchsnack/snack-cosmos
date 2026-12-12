@@ -1,3 +1,9 @@
+# Six-step deal timeline and commercial discussion (Dec 12)
+- [x] Replace the seven-step track with six display steps without changing stored steps; show the unnumbered discussion stage before any open LOI.
+- [x] Add the bilingual Contact, Message, Financial report and Visit company band, private per-user done states, pop-overs and existing chat/report actions.
+- [x] Add only the private Call/Visit action table; keep advisors, request cards, Details and ended-deal behavior within the brief.
+- [x] 22 focused discussion/RLS tests, 6 scoped-read tests, 52 card/stage regressions and 22 report pop-up tests pass; TypeScript and diff checks pass. One unrelated inherited profile-logo test fails; no sign-ins, browser checks, screenshots or record edits.
+
 # Seller Browse/Watchlist profile-specific NDA privacy (Dec 12)
 - [x] Match statuses and private-data reads by investor_id; resolve historical account-only deals only to the primary profile.
 - [x] Fifteen code-only privacy/status regressions and automatic preview checks pass; no record changes, sign-in or browser checks.

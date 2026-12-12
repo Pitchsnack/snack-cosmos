@@ -1,5 +1,7 @@
 import {KeepMountedDetails} from './keep-mounted-details';
 import {PipelineTrack} from './pipeline-track';
+import {DealChatDialog} from './deal-chat-dialog';
+import {discussionCopy, discussionReportSubject, type DiscussionKey} from '@/lib/pipeline-discussion';
 import type {PipelineReportSummary} from '@/lib/pipeline-performance';
 import {FinancialReports} from './financial-reports';
 import {financialStageComplete, optionalStageComplete, paymentConfirmationPending} from '@/lib/pipeline-report-state';
@@ -29,12 +31,12 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogD
 import { usePersona } from "@/hooks/use-marketplace";
 import { useTranslation } from "@/i18n/language";
 import {
-  listPipeline, decideNda, shareReport, revokeReportShare, askForReport, sendLoi, withdrawLoiRequest, shareStep, pipelineEvents,
+  listPipeline, decideNda, shareReport, revokeReportShare, askForReport, sendLoi, withdrawLoiRequest, shareStep, pipelineEvents, recordDiscussionAction,
   type PipelineRow,
 } from "@/lib/pipeline.functions";
 import { ReviewInvestorDialog } from "@/components/marketplace/seller-invitations";
 import { withdrawNdaRequest } from "@/lib/favourites.functions";
-import { STEPS, currentStep, dealNextAction, isPending, waitState } from "@/lib/pipeline-state";
+import { STEPS, currentStep, dealNextAction, dealStageChip, displayStepFromLegacy, isCommercialDiscussion, isPending, waitState } from "@/lib/pipeline-state";
 import { WithdrawLink, WithdrawnPill, EndedBox, withdrewText, closedWhen } from "@/components/pipeline/withdraw-deal";
 import { ReportViewer, CompareReports, InvestorProfile, SellerProfile, NdaDialog, LoiDialog as LoiDocDialog } from "@/components/pipeline/pipeline-dialogs";
 import { Tooltip as TT, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -72,6 +74,7 @@ function useRefresh() {
 }
 
 export function TrackingCard({ p, seller, open, onToggle, onEnded, t, starred, onStar, chatPopup=false, reportSummary, financialOptional=false }: { reportSummary?:PipelineReportSummary; financialOptional?:boolean; starred?: boolean; onStar?: () => void; p: PipelineRow; seller: boolean; open: boolean; onToggle: () => void; onEnded: () => void; t: T; chatPopup?:boolean }) {
+  const {language}=useTranslation();
   const withdrawNda = useServerFn(withdrawNdaRequest);
   const [reviewNda,setReviewNda]=useState(false);
   const [withdrawConfirm,setWithdrawConfirm]=useState(false);
@@ -89,7 +92,11 @@ export function TrackingCard({ p, seller, open, onToggle, onEnded, t, starred, o
   const lr = p.loiRequest;
   const [histOpen, setHistOpen] = useState(false);
   const [dlg, setDlg] = useState<null | "report" | "investor" | "seller" | "nda" | "loi" | "share">(null);
-  const cur = wd ? wd.step : Math.min(6,currentStep(p));
+  const [chat,setChat]=useState<{draft?:string}|null>(null);
+  const [requestedReport,setRequestedReport]=useState<"seller"|"buyer"|null>(null);
+  const recordDiscussion=useServerFn(recordDiscussionAction);
+  const discussionStage=isCommercialDiscussion(p)&&!wd;
+  const cur = wd ? displayStepFromLegacy(wd.step) : Math.min(5,currentStep(p));
   const refresh = useRefresh();
   const fShare = useServerFn(shareReport);
   const fAsk = useServerFn(askForReport);
@@ -162,6 +169,17 @@ export function TrackingCard({ p, seller, open, onToggle, onEnded, t, starred, o
   }
   return rows;
   };
+  const nextAction=dealNextAction(p,seller,t,language==='th');
+  const discussionNames={other:p.counterparty.name,buyer:p.parties?.buyerOrg??p.counterparty.name,seller:p.parties?.sellerCompany??p.counterparty.name};
+  const discussionAction=async(key:DiscussionKey)=>{
+    if(key==='contact'||key==='visit'){
+      try{await recordDiscussion({data:{id:p.id,action:key==='contact'?'call':'visit'}});await refresh();}catch(e){toast.error((e as Error).message);return;}
+    }
+    if(key==='contact')return;
+    if(key==='report'){setRequestedReport(discussionReportSubject(seller));return;}
+    const draft=key==='visit'?discussionCopy(key,seller,discussionNames,p.discussion?.contact??null,(en,th)=>language==='th'?th:en).draft:undefined;
+    setChat(draft?{draft}:{});
+  };
 
   return (
     <div id={`deal-${p.id}`} className={cn("overflow-hidden rounded-[14px] border border-[#E5E7EB] bg-card transition-shadow hover:border-[#D9DCE2]", open && "shadow-[0_6px_20px_rgba(16,24,40,.06)]")}>
@@ -176,15 +194,15 @@ export function TrackingCard({ p, seller, open, onToggle, onEnded, t, starred, o
 
           </div>
           <div className="deal-header-chips">
-            <span className="hub-pill" data-tone="muted">{t('Step')} {cur+1} · {t(STEPS[cur])}</span>
+            <span className="hub-pill" data-tone="muted">{wd?`${t('Step')} ${cur+1} · ${t(STEPS[cur])}`:dealStageChip(p,t)}</span>
             <DealCompanyChip name={p.ownCompanyName} />
-            {!wd && p.ndaApprovedAt && (!p.ndaExpiresAt || Date.parse(p.ndaExpiresAt)>Date.now()) && <PipelineReportsButton pipelineId={p.id} seller={seller} summaryOnly summary={reportSummary}/>}
+            {!wd && p.ndaApprovedAt && (!p.ndaExpiresAt || Date.parse(p.ndaExpiresAt)>Date.now()) && <PipelineReportsButton pipelineId={p.id} seller={seller} summaryOnly summary={reportSummary} requestedOpen={requestedReport} onRequestClose={()=>setRequestedReport(null)}/>}
           </div>
           <div className="truncate text-[12.5px] text-[#6B7280]">
-            {[p.counterparty.sub, p.loiAmount ? `${(p.loiFrom??"buyer")===(seller?"seller":"buyer")?t(seller?"your price":"your offer"):t((p.loiFrom??"buyer")==="seller"?"seller’s price":"offer")} ${money(p.loiAmount)}` : null].filter(Boolean).join(" · ")}
+            {[p.counterparty.sub, !discussionStage&&p.loiAmount ? `${(p.loiFrom??"buyer")===(seller?"seller":"buyer")?t(seller?"your price":"your offer"):t((p.loiFrom??"buyer")==="seller"?"seller’s price":"offer")} ${money(p.loiAmount)}` : null].filter(Boolean).join(" · ")}
             {" · "}
-            {wd ? <span className="font-semibold text-[#4B5563]">{withdrewText(wd, t)}</span> : <span className={cn("font-semibold", w.onYou ? "text-[#B45309]" : "text-[#6B7280]")}>
-              {dealNextAction(p, seller, t)}
+            {wd ? <span className="font-semibold text-[#4B5563]">{withdrewText(wd, t)}</span> : <span className={cn("font-semibold", w.onYou||discussionStage ? "text-[#B45309]" : "text-[#6B7280]")}>
+              {nextAction}
             </span>}
           </div>
         </div>
@@ -202,7 +220,7 @@ export function TrackingCard({ p, seller, open, onToggle, onEnded, t, starred, o
           </span>
         </div>
       </div>
-      <div className="px-5 pb-[18px] [&>*]:!mt-4"><PipelineTrack cur={cur} t={t} financialDone={financialDone} financialOptional={financialOptional} valuationDone={optionalStageComplete(p,seller,"valuation")} legalDone={optionalStageComplete(p,seller,"legal")} paymentPending={paymentConfirmationPending(p,seller)} {...(wd ? { endedOn: `${t("withdrawn")} ${day(wd.at)}` } : {})} /></div>
+      {!pendingNda&&<div className="px-5 pb-[18px] [&>*]:!mt-4"><PipelineTrack cur={cur} t={t} seller={seller} language={language} discussion={p.discussion} discussionNames={discussionNames} onDiscussionAction={(key)=>void discussionAction(key)} discussionStage={discussionStage} financialDone={financialDone} financialOptional={financialOptional} valuationDone={optionalStageComplete(p,seller,"valuation")} legalDone={optionalStageComplete(p,seller,"legal")} paymentPending={paymentConfirmationPending(p,seller)} {...(wd ? { endedOn: `${t("withdrawn")} ${day(wd.at)}` } : {})} /></div>}
       {!wd && <DealAgreements p={p} seller={seller} onNda={() => setDlg('nda')} onLoi={() => setDlg('loi')} />}
       <div className={cn("grid transition-[grid-template-rows] duration-[250ms] ease-in-out motion-reduce:transition-none", open ? "grid-rows-[1fr]" : "grid-rows-[0fr]")}>
         <div className="min-h-0 overflow-hidden" inert={!open || undefined}>
@@ -236,6 +254,7 @@ export function TrackingCard({ p, seller, open, onToggle, onEnded, t, starred, o
       {withdrawConfirm&&<Dialog open onOpenChange={setWithdrawConfirm}><DialogContent><DialogTitle>{t("Withdraw request")}?</DialogTitle><DialogDescription>{t("The seller has not approved this NDA yet.")}</DialogDescription><DialogFooter><Button variant="outline" onClick={()=>setWithdrawConfirm(false)}>{t("Cancel")}</Button><Button onClick={()=>act(async()=>{await withdrawNda({data:{id:p.hiddenProfileId}});setWithdrawConfirm(false);},t("Request withdrawn"))}>{t("Withdraw request")}</Button></DialogFooter></DialogContent></Dialog>}
 
       {loiOpen && <SendLoiDialog id={p.id} p={p} seller={seller} request={lr} onClose={() => setLoiOpen(false)} onSent={refresh} />}
+      {chat&&<DealChatDialog p={p} seller={seller} {...(chat.draft?{initialDraft:chat.draft}:{})} onClose={()=>{setChat(null);void refresh();}}/>}
 
       {histOpen && <HistoryDialog id={p.id} other={other} onClose={() => setHistOpen(false)} t={t} />}
       {dlg === "report" && <ReportViewer p={p} seller={seller} onClose={() => setDlg(null)} />}

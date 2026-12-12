@@ -368,6 +368,7 @@ const TH_BASE: Record<string, string> = {
   // Pending approval
   "Click a buyer to review. Nothing is shared with a buyer until you approve.": "คลิกที่ผู้ซื้อเพื่อตรวจสอบ ไม่มีข้อมูลใดถูกเปิดเผยจนกว่าคุณจะอนุมัติ",
   "Letter of intent": "หนังสือแสดงเจตจำนง",
+  "Negotiate & Commercial Discussion": "เจรจาและการหารือเชิงพาณิชย์",
   "Verified buyer": "ผู้ซื้อที่ยืนยันแล้ว",
   Decline: "ปฏิเสธ",
   "Approve NDA": "อนุมัติ NDA",

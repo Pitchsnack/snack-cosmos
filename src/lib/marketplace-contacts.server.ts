@@ -1,11 +1,16 @@
 import type { ContactPerson, MyCard } from './contacts.functions';
 import { activeContactNda } from './admin-contacts';
 import { activeAdvisorContact, investorClassification, type ContactView } from './marketplace-contacts';
-const STEPS = ["NDA", "Financial & Valuation", "Letter of intent", "Contact M&A", "Legal", "Offer & SPA", "Payment"];
-function step(r: any) {
+import { currentStep, isCommercialDiscussion, STEPS } from './pipeline-state';
+const ADVISOR_STEPS = ["NDA", "Financial & Valuation", "Letter of intent", "Contact M&A", "Legal", "Offer & SPA", "Payment"];
+function step(r: any, advisor = false) {
+  if (!advisor) {
+    const p = { ndaApprovedAt: r.nda_approved_at ?? null, loiSentAt: r.loi_sent_at ?? null, loiAcceptedAt: r.loi_accepted_at ?? null, paymentAt: r.payment_at ?? null } as any;
+    return isCommercialDiscussion(p) ? 'Negotiate & Commercial Discussion' : STEPS[currentStep(p)];
+  }
   const marks = [r.nda_approved_at, r.report_shared_at, r.loi_accepted_at, r.contact_at, r.legal_at, r.spa_at, r.payment_at];
   const i = marks.findIndex((m) => !m);
-  return i === -1 ? "Completed" : STEPS[i];
+  return i === -1 ? "Completed" : ADVISOR_STEPS[i];
 }
 
 async function people(sb: any, ids: string[]) {
@@ -86,7 +91,7 @@ export async function loadMarketplaceContacts(data: {as: ContactView}, context: 
         const u=users[pid], p=profs[pid]||{}, st=stMap[r.startup_id]||{}, bp0=buyerOf[pid], bp=side==='buyer'&&r.investor_id&&bp0?.investor_id!==r.investor_id?{investor_id:r.investor_id,ref_no:null,investor:(invs||[]).find((i:any)=>i.id===r.investor_id)}:bp0, inv=bp?.investor;
         const a=advisorLinks.find(a=>a.deal_id===r.id), n=advisorNdas.find(n=>n.id===a?.advisor_nda_id);
         const client=a?.side==='seller'?st.startup_name:buyerOf[r.buyer_user_id]?.investor?.investor_name||'Buyer';
-        const c:ContactPerson={id:`${r.id}:${side}:${pid}`,group:'counterparty',contactRole:side,name:fullName(u)||'Contact',role:side==='buyer'?'Buyer':'Seller',title:p.title||null,company:p.organisation||(side==='buyer'?inv?.investor_name:st.startup_name)||null,email:u?.email||null,phone:p.phone||null,linkedin:p.linkedin||null,bestTime:null,companyType:side==='buyer'?investorClassification(inv?.investor_type||null,inv?.acts_for_types):(owners||[]).find((o:any)=>o.startup_id===r.startup_id && o.owning_agent_user_id===pid)?.seller_relation||null,location:null,city:p.city||null,country:p.country||null,bio:p.bio||null,memberSince:u?.created_at||null,lastActive:null,website:null,connectedAt:data.as==='advisor'?n?.signed_at||null:r.nda_approved_at,pipelineStep:step(r),personId:pid,organisationId:side==='buyer'?bp?.investor_id||null:r.startup_id,dealId:r.id,how:data.as==='advisor'?a?.side===side?'advisor-client':'advisor-other':'nda',client:data.as==='advisor'?client:null};
+        const c:ContactPerson={id:`${r.id}:${side}:${pid}`,group:'counterparty',contactRole:side,name:fullName(u)||'Contact',role:side==='buyer'?'Buyer':'Seller',title:p.title||null,company:p.organisation||(side==='buyer'?inv?.investor_name:st.startup_name)||null,email:u?.email||null,phone:p.phone||null,linkedin:p.linkedin||null,bestTime:null,companyType:side==='buyer'?investorClassification(inv?.investor_type||null,inv?.acts_for_types):(owners||[]).find((o:any)=>o.startup_id===r.startup_id && o.owning_agent_user_id===pid)?.seller_relation||null,location:null,city:p.city||null,country:p.country||null,bio:p.bio||null,memberSince:u?.created_at||null,lastActive:null,website:null,connectedAt:data.as==='advisor'?n?.signed_at||null:r.nda_approved_at,pipelineStep:step(r,data.as==='advisor'),personId:pid,organisationId:side==='buyer'?bp?.investor_id||null:r.startup_id,dealId:r.id,how:data.as==='advisor'?a?.side===side?'advisor-client':'advisor-other':'nda',client:data.as==='advisor'?client:null};
         contacts.push(c);pidOf.set(c,pid);
       }
     }

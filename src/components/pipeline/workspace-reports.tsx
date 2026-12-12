@@ -3,7 +3,7 @@ import { Check, ChevronDown } from "lucide-react";
 import { useTranslation } from "@/i18n/language";
 import { usePipelineWorkspace } from "@/hooks/use-pipeline-workspace";
 import { pipelineOpen, pipelineStep } from "@/lib/pipeline-pages";
-import { STEPS } from "@/lib/pipeline-state";
+import { dealStageChip } from "@/lib/pipeline-state";
 import { ReportsHub } from "@/components/reports/reports-hub";
 import { useHubCopy } from "@/components/reports/hub-copy";
 import type { PipelineRow } from "@/lib/pipeline.functions";
@@ -90,8 +90,7 @@ function DealSelector({
       </span>
     );
   };
-  const stepLine = (p: PipelineRow) =>
-    `${t("Step")} ${pipelineStep(p) + 1} · ${t(STEPS[pipelineStep(p)])}`;
+  const stepLine = (p: PipelineRow) => dealStageChip(p, t);
   const label = seller ? c("Buyer", "ผู้ซื้อ") : c("Deal", "ดีล");
   return (
     <div className="hub-deal-selector">

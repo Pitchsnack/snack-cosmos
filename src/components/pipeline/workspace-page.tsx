@@ -173,6 +173,7 @@ export function PipelineWorkspacePage({
     Optional: "ไม่บังคับ",
     "Show the Financial & Valuation reports": "แสดงรายงานของการเงินและการประเมินมูลค่า",
     "Hide the Financial & Valuation reports": "ซ่อนรายงานของการเงินและการประเมินมูลค่า",
+    "Negotiate & Commercial Discussion": "เจรจาและการหารือเชิงพาณิชย์",
     "Deal Support": "ผู้ดูแลดีล",
     "Independent valuation": "การประเมินมูลค่าอิสระ",
     "next: a letter of intent, from either side": "ขั้นต่อไป: หนังสือแสดงเจตจำนงจากฝ่ายใดฝ่ายหนึ่ง",

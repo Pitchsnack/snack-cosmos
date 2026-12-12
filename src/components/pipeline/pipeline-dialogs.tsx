@@ -10,7 +10,7 @@ import { Tooltip as TT, TooltipContent, TooltipProvider, TooltipTrigger } from "
 const Tooltip = ({ children }: { children: React.ReactNode }) => <TooltipProvider delayDuration={200}><TT>{children}</TT></TooltipProvider>;
 import { cn } from "@/lib/utils";
 import { ProfileBox } from "./profile-box";
-import { STEPS, currentStep } from "@/lib/pipeline-state";
+import { STEPS, currentStep, isCommercialDiscussion } from "@/lib/pipeline-state";
 import type { SampleReportData } from "@/lib/sample-report";
 import { FinancialReportHeader } from "@/components/financials/financial-report-view";
 import { ReportsHubWindow } from "@/components/reports/reports-hub";
@@ -420,7 +420,7 @@ export function CompareReports({ rows, onOpen, onClose }: { rows: PipelineRow[];
     ["Net debt / (cash)", () => "—"],
     ["Estimated valuation", (p) => ((data as Record<string, ReportData>)[p.id]?.valuationShared ? "Shared" : <span className="text-[#9CA3AF]">Not shared</span>)],
     ["Midpoint ÷ EBITDA", (p) => ((data as Record<string, ReportData>)[p.id]?.valuationShared ? "—" : <span className="text-[#9CA3AF]">Not shared</span>)],
-    ["Pipeline step", (p) => STEPS[Math.min(currentStep(p), 6)]],
+    ["Pipeline step", (p) => isCommercialDiscussion(p) ? "Negotiate & Commercial Discussion" : STEPS[Math.min(currentStep(p), 5)]],
     ["Report received", (p) => fmtDate(p.reportSharedAt)],
   ];
   return (

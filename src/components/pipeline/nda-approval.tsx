@@ -9,8 +9,7 @@ import { Reader } from "./pipeline-dialogs";
 import { STANDARD_NDA_TEXT } from "@/config/standard-nda";
 import { decideNda, listPipeline } from "@/lib/pipeline.functions";
 import { nextBuyerApproval, sellerApprovalSummary, type ApprovalSummary } from "@/lib/invitations.functions";
-import { pipelineStep } from "@/lib/pipeline-pages";
-import { STEPS } from "@/lib/pipeline-state";
+import { currentStep, isCommercialDiscussion, STEPS } from "@/lib/pipeline-state";
 import { useTranslation } from "@/i18n/language";
 import { usePersona } from "@/hooks/use-marketplace";
 import { cn } from "@/lib/utils";
@@ -121,7 +120,7 @@ function useStep(seller: boolean, pipelineId: string | undefined) {
   useEffect(() => {
     if (!pipelineId) return;
     void qc.fetchQuery({ queryKey: ["pipeline", seller ? "seller" : "buyer"], queryFn: () => list({ data: { as: seller ? "seller" : "buyer" } }), staleTime: 0 })
-      .then((rows) => { const p = rows.find((r) => r.id === pipelineId); if (p) setStep(pipelineStep(p)); }).catch(() => {});
+      .then((rows) => { const p = rows.find((r) => r.id === pipelineId); if (p) setStep(isCommercialDiscussion(p) ? -1 : currentStep(p)); }).catch(() => {});
   }, [pipelineId]); // eslint-disable-line react-hooks/exhaustive-deps
   return step;
 }
@@ -132,7 +131,7 @@ export function ApprovedBox({ s, seller, onClose }: { s: ApprovalSummary; seller
   const go = useRef<HTMLButtonElement>(null);
   const step = useStep(seller, s.pipelineId);
   const name = seller ? s.other : s.name;
-  const stepText = step == null ? "" : `${c("Step", "ขั้นที่")} ${step + 1} · ${t(STEPS[step])}`;
+  const stepText = step == null ? "" : step === -1 ? c("Negotiate & Commercial Discussion", "เจรจาและการหารือเชิงพาณิชย์") : `${c("Step", "ขั้นที่")} ${step + 1} · ${t(STEPS[step])}`;
   const rows: Array<[typeof Eye, string, React.ReactNode]> = [
     [Eye, c("Name revealed", "เปิดเผยชื่อแล้ว"), seller
       ? <>{c("The buyer is ", "ผู้ซื้อคือ ")}<b className="nda-name">{s.other}</b>{c(` (${s.typeName} · ${s.investorRef ?? ""}), and they now see ${s.name}.`, ` (${s.typeName} · ${s.investorRef ?? ""}) และผู้ซื้อเห็นชื่อ ${s.name} แล้ว`)}</>

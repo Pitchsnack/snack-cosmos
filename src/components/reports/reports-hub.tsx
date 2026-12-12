@@ -584,9 +584,9 @@ export function ReportsHub({
             {hub.ndaAt && (
               <>
                 <span className="hub-pill">
-                  {c(
-                    `Step ${hub.step + 1} of 7 · ${hub.stepName}`,
-                    `ขั้นตอน ${hub.step + 1} จาก 7 · ${hub.stepName}`,
+                  {hub.discussionStage ? c("Negotiate & Commercial Discussion", "เจรจาและการหารือเชิงพาณิชย์") : c(
+                    `Step ${hub.step + 1} of 6 · ${hub.stepName}`,
+                    `ขั้นตอน ${hub.step + 1} จาก 6 · ${hub.stepName}`,
                   )}
                 </span>
                 <span className="hub-pill" data-tone="success">
@@ -1669,17 +1669,22 @@ export function PipelineReportsButton({
   seller,
   summary,
   summaryOnly = false,
+  requestedOpen,
+  onRequestClose,
 }: {
   pipelineId: string;
   seller: boolean;
   summary?: PipelineReportSummary;
   summaryOnly?: boolean;
+  requestedOpen?: "seller" | "buyer" | null;
+  onRequestClose?: () => void;
 }) {
   const { c } = useHubCopy();
   const fn = useServerFn(getReportsHub);
   const [open, setOpen] = useState<false | "seller" | "buyer">(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const buyerTrigger = useRef<HTMLButtonElement>(null);
+  useEffect(() => { if (requestedOpen) setOpen(requestedOpen); }, [requestedOpen]);
   const q = useQuery({
     queryKey: ["reports-hub", seller ? "seller" : "buyer", undefined, pipelineId],
     queryFn: () => fn({ data: { mode: seller ? "seller" : "buyer", pipelineId } }),
@@ -1744,7 +1749,7 @@ export function PipelineReportsButton({
           {...(open === "buyer" ? { subject: "buyer" as const } : {})}
           pipelineId={pipelineId}
           returnFocus={open === "buyer" ? buyerTrigger.current : trigger.current}
-          onClose={() => setOpen(false)}
+          onClose={() => { setOpen(false); onRequestClose?.(); }}
         />
       )}
     </span>

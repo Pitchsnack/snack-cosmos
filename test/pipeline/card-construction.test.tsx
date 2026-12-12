@@ -44,6 +44,7 @@ vi.mock("@/lib/pipeline.functions", () => ({
   shareStep: vi.fn(),
   withdrawLoiRequest: vi.fn(),
   pipelineEvents: vi.fn(),
+  recordDiscussionAction: vi.fn(),
 }));
 vi.mock("@/lib/reports-hub.functions", () => ({
   getPipelineReportSummaries: vi.fn(),
@@ -231,6 +232,17 @@ it("the real workspace renders its first card open immediately, without another 
   expect(tree.root.findAllByType(TrackingCard)).toHaveLength(2);
 });
 
+it("an NDA request card has no track or commercial-discussion dots", async () => {
+  let tree: ReactTestRenderer | undefined;
+  await act(async () => {
+    tree = create(<TrackingCard p={{ ...p, ndaApprovedAt: null }} seller={false} open={false} onToggle={() => {}} onEnded={() => {}} t={(s) => s} />);
+  });
+  if (!tree) throw new Error("Missing test render");
+  trees.push(tree);
+  expect(tree.root.findAllByType(PipelineTrack)).toHaveLength(0);
+  expect(tree.root.findAll((node) => node.props["data-discussion"])).toHaveLength(0);
+});
+
 it("the original avatar falls back to initials, and a pending NDA never renders its logo", async () => {
   let tree: ReactTestRenderer | undefined;
   await act(async () => {
@@ -251,7 +263,7 @@ it("the original avatar falls back to initials, and a pending NDA never renders 
   expect(tree.root.findByProps({ "data-tone": "pending" }).children.join("")).toBe("CB");
 });
 
-it("the Grid card has seven shared progress steps and routes independent actions without opening the card", async () => {
+it("the Grid card has six shared progress steps and routes independent actions without opening the card", async () => {
   const onOpen = vi.fn(),
     onStar = vi.fn(),
     onDetails = vi.fn();
@@ -279,7 +291,7 @@ it("the Grid card has seven shared progress steps and routes independent actions
   });
   if (!tree) throw new Error("Missing test render");
   trees.push(tree);
-  expect(tree.root.findByType(PipelineTrack).props.cur).toBe(3);
+  expect(tree.root.findByType(PipelineTrack).props.cur).toBe(2);
   await act(async () => {
     tree?.root
       .findByProps({ className: "deal-star pipeline-grid-star" })
@@ -445,8 +457,8 @@ it.each([true, false])(
         .map((node) => node.props["data-step-state"]),
     );
     const expected = seller
-      ? ["done", "done", "done", "current", "done", "upcoming", "upcoming"]
-      : ["done", "done", "done", "current", "upcoming", "done", "upcoming"];
+      ? ["done", "done", "current", "done", "upcoming", "upcoming"]
+      : ["done", "done", "current", "upcoming", "done", "upcoming"];
     expect(states).toEqual([expected, expected]);
   },
 );

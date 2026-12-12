@@ -7,6 +7,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { isBuyerVisible } from "@/lib/hidden-profile";
 import type { StatementItem, RatioItem } from "@/lib/financials.functions";
+import { discussionDoneFrom, ndaDiscussionContact, type DealDiscussion } from "@/lib/pipeline-discussion";
 
 /**
  * Deal pipeline: one row per buyer × listing. Buyer requests the NDA, seller
@@ -104,6 +105,8 @@ export type PipelineRow = {
   updatedAt: string;
   parties: { sellerCompany: string; codeName: string | null; buyerOrg: string; buyerName: string | null; sellerName: string | null };
   counterparty: { name: string; sub: string; person: string | null; verified: boolean; logoUrl: string | null; ref?: string | null; country?: string | null };
+  /** This viewer's private commercial-discussion progress and active-NDA contact. */
+  discussion?: DealDiscussion;
   askingPrice: number | null;
   /** Active seller share (null when none / revoked). */
   share: { financials: boolean; valuation: boolean; allowDownload: boolean; sharedAt: string } | null;
@@ -395,6 +398,37 @@ export const listPipeline = createServerFn({ method: "GET" })
       it.reports = data.as === "seller" ? { financials: d.financials, valuation: d.valuation } : { financials: !!it.share?.financials, valuation: !!it.share?.valuation };
       if (data.as === "buyer" && !it.share) it.reportSharedAt = null;
     });
+    // Each viewer gets only their own discussion ticks. Phone/title are attached
+    // only for an approved, unexpired NDA on an open deal, matching Contacts.
+    if (pipeIds.length) {
+      const contactIdOf = (r: any) => data.as === "seller" ? r.buyer_user_id : ownerMap[r.startup_id];
+      const contactIds = [...new Set(rows.filter((r) => ndaActive(r) && r.status !== "ended").map(contactIdOf).filter(Boolean))] as string[];
+      const [{ data: actionRows }, { data: sentMessages }, { data: reportOpens }, { data: contactProfiles }, teamIds] = await Promise.all([
+        sb.from("deal_discussion_actions").select("deal_id,action").in("deal_id", pipeIds).eq("user_id", context.userId),
+        sb.from("marketplace_messages").select("thread_key").in("thread_key", pipeIds.map((id) => `p:${id}`)).eq("sender_id", context.userId),
+        sb.from("report_open_events").select("pipeline_id").in("pipeline_id", pipeIds).eq("buyer_id", context.userId),
+        contactIds.length ? sb.from("user_profiles").select("user_id,title,phone").in("user_id", contactIds) : empty,
+        contactIds.length ? (await import("./managed.server")).adminUserIds(sb, contactIds) : Promise.resolve(new Set<string>()),
+      ]);
+      const actions = new Set<string>((actionRows ?? []).map((a: any) => `${a.deal_id}:${a.action}`));
+      const messages = new Set<string>((sentMessages ?? []).map((m: any) => m.thread_key));
+      const reports = new Set<string>((reportOpens ?? []).map((r: any) => r.pipeline_id));
+      const profiles = Object.fromEntries((contactProfiles ?? []).map((p: any) => [p.user_id, p]));
+      items.forEach((it, i) => {
+        const r = rows[i];
+        const done = discussionDoneFrom(actions, messages, reports, r.id, data.as === "buyer" && !!r.report_viewed_at);
+        const personId = contactIdOf(r);
+        const team = !!personId && teamIds.has(personId);
+        const profile = personId ? profiles[personId] : null;
+        const contact: DealDiscussion["contact"] = ndaDiscussionContact(!!personId && ndaActive(r) && r.status !== "ended", personId ? {
+          name: team ? "PitchSnack team" : names[personId] ?? null,
+          title: team ? null : profile?.title ?? null,
+          phone: team ? null : profile?.phone ?? null,
+        } : null);
+        it.discussion = { done, contact };
+      });
+    }
+
     const endedIds = rows.filter((r) => r.status === "ended").map((r) => r.id);
     if (endedIds.length) {
       const { data: ws } = await sb.from("deal_withdrawals").select("*").in("deal_id", endedIds);
@@ -429,6 +463,23 @@ export const pipelineBadgeCount = createServerFn({ method: "GET" }).middleware([
  });
 
 const Id = z.object({ id: z.string().uuid() });
+
+/** Private per-user tick for Call / Invite or Ask to visit; no event, alert or message is sent. */
+export const recordDiscussionAction = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => Id.extend({ action: z.enum(["call", "visit"]) }).parse(d))
+  .handler(async ({ data, context }) => {
+    const p = await load(data.id);
+    await assertParty(context, p);
+    const active = p.nda_approved_at && !["ended", "declined", "withdrawn", "revoked"].includes(p.status)
+      && (!p.nda_expires_at || Date.parse(p.nda_expires_at) > Date.now());
+    if (!active) throw new Error("An approved active NDA is required");
+    const { error } = await context.supabase.from("deal_discussion_actions").upsert({
+      deal_id: p.id, user_id: context.userId, action: data.action,
+    }, { onConflict: "deal_id,user_id,action", ignoreDuplicates: true });
+    if (error) throw new Error("This action could not be saved");
+    return { ok: true };
+  });
 
 export const decideNda = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

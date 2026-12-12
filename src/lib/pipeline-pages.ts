@@ -4,7 +4,7 @@ export const PIPELINE_PAGES=[['invitations','NDA Invitations','คำเชิ�
 export type PipelinePageKey=typeof PIPELINE_PAGES[number][0];
 export const pipelineOpen=(p:PipelineRow)=>!['ended','declined','withdrawn','revoked'].includes(p.status);
 export const signedPipelineOpen=(p:PipelineRow)=>pipelineOpen(p)&&!!p.ndaApprovedAt&&(!p.ndaExpiresAt||Date.parse(p.ndaExpiresAt)>Date.now());
-export const pipelineStep=(p:PipelineRow)=>Math.min(6,currentStep(p));
-export function waitingSince(p:PipelineRow){return [p.updatedAt,...stepDates(p),p.ndaRequestedAt].filter((x):x is string=>!!x).sort().at(-1)??p.ndaRequestedAt;}
+export const pipelineStep=(p:PipelineRow)=>Math.min(5,currentStep(p));
+export function waitingSince(p:PipelineRow){return [p.updatedAt,p.reportSharedAt,...stepDates(p),p.ndaRequestedAt].filter((x):x is string=>!!x).sort().at(-1)??p.ndaRequestedAt;}
 export function waitingDays(p:PipelineRow,now=Date.now()){return Math.max(0,Math.floor((now-Date.parse(waitingSince(p)))/86400000));}
 export function pipelineCounts(rows:PipelineRow[],stars:string[],seller:boolean){const open=rows.filter(pipelineOpen);const signed=open.filter(signedPipelineOpen);return {all:signed.length,watch:signed.filter(p=>stars.includes(p.id)).length,you:open.filter(p=>waitState(p,seller).onYou).length,history:rows.filter(p=>p.status==='ended').length};}

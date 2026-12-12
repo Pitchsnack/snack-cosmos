@@ -54,6 +54,12 @@ it('invalid single-deal ids are rejected before reading', async () => {
   expect(() => listPipeline({ data: { as: 'buyer', id: 'invalid' } })).toThrow();
   expect(fake.calls).toEqual([]);
 });
+it('never returns a counterpart phone before NDA approval', async () => {
+  fake.tables.user_profiles = [{ user_id: 'me', name: 'Private Person', title: 'Director', phone: '+66812345678' }];
+  const row = (await listPipeline({ data: { as: 'buyer', id } }))[0];
+  expect(row?.discussion?.contact).toBeNull();
+  expect(JSON.stringify(row)).not.toContain('+66812345678');
+});
 it('a failed single-deal read is not mistaken for a removed deal', async () => {
   fake.error = new Error('read failed');
   await expect(listPipeline({ data: { as: 'buyer', id } })).rejects.toThrow('Could not reload this deal');

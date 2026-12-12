@@ -13,6 +13,6 @@ describe('Pipeline workspace rules',()=>{
  it('a star survives approval using the same request ID',()=>{expect(pipelineCounts([row({ndaApprovedAt:'2026-10-02'})],['request-1'],false).watch).toBe(1);});
  it('another user without the star has no watched deal',()=>expect(pipelineCounts([row()],[],false).watch).toBe(0));
  it('the 14-day wait is measured in whole days',()=>expect(waitingDays(row(),Date.parse('2026-10-15T00:00:00Z'))).toBe(14));
- it('completed steps stay within the seven step boxes',()=>expect(pipelineStep(row({ndaApprovedAt:'x',reportSharedAt:'x',loiAcceptedAt:'x',contactAt:'x',legalAt:'x',spaAt:'x',paymentAt:'x'}))).toBe(6));
+ it('completed steps stay within the six step boxes',()=>expect(pipelineStep(row({ndaApprovedAt:'x',reportSharedAt:'x',loiSentAt:'x',loiAcceptedAt:'x',contactAt:'x',legalAt:'x',spaAt:'x',paymentAt:'x'}))).toBe(5));
  it('declined and withdrawn requests leave All deals',()=>{expect(pipelineOpen(row({status:'declined'}))).toBe(false);expect(pipelineOpen(row({status:'withdrawn'}))).toBe(false);});
 });
