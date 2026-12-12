@@ -132,95 +132,190 @@ export type SellerFavourite = PublicInvestor & { status: SellerFavStatus; saved:
 
 /** Seller Favourites: starred investors plus buyers with an NDA requested/approved on the seller's listings. */
 export const listSellerFavourites = createServerFn({method:"GET"}).middleware([requireSupabaseAuth]).handler(async({context})=>loadSellerFavourites(context.userId));
-export async function loadSellerFavourites(userId:string) {
-    const { requireRole } = await import("./plan-access.server");
-    await requireRole(userId, ["seller"]);
-    const sb = await admin();
-    const { ndaState } = await import("@/lib/favourites.functions");
-    const [{ data: saves }, { data: own }, { data: su }] = await Promise.all([
-      sb.from("saved_investors").select("investor_id, created_at").eq("user_id", userId),
-      sb.from("startup_ownership").select("startup_id").eq("owning_agent_user_id", userId),
-      sb.from("startup_users").select("startup_id").eq("user_id", userId),
+export async function loadSellerFavourites(userId: string) {
+  const { requireRole } = await import("./plan-access.server");
+  await requireRole(userId, ["seller"]);
+  const sb = await admin();
+  const { ndaState } = await import("@/lib/favourites.functions");
+  const [{ data: saves }, { data: own }, { data: su }] = await Promise.all([
+    sb.from("saved_investors").select("investor_id, created_at").eq("user_id", userId),
+    sb.from("startup_ownership").select("startup_id").eq("owning_agent_user_id", userId),
+    sb.from("startup_users").select("startup_id").eq("user_id", userId),
+  ]);
+  const stIds = await (
+    await import("@/lib/workspace-scope.server")
+  ).scopeStartupIds(userId, [
+    ...new Set([...(own ?? []), ...(su ?? [])].map((x: any) => x.startup_id as string)),
+  ]);
+  const { data: pipes } = stIds.length
+    ? await sb
+        .from("deal_pipelines")
+        .select(
+          "buyer_user_id, investor_id, hidden_profile_id, status, nda_requested_at, nda_approved_at, nda_expires_at, ended_at",
+        )
+        .in("startup_id", stIds)
+    : { data: [] };
+  const savedAt = new Map<string, string>(
+    (saves ?? []).map((s: any) => [s.investor_id, s.created_at]),
+  );
+  // Historical account-only deals belong only to the account's primary profile.
+  const legacyUsers = [
+    ...new Set<string>(
+      (pipes ?? []).flatMap((p: { investor_id: string | null; buyer_user_id: string }) =>
+        p.investor_id ? [] : [p.buyer_user_id],
+      ),
+    ),
+  ];
+  const primaryByUser = new Map<string, string>();
+  if (legacyUsers.length) {
+    const { data: primaries, error } = await sb
+      .from("buyer_profiles")
+      .select("user_id, investor_id")
+      .in("user_id", legacyUsers)
+      .eq("is_primary", true)
+      .not("investor_id", "is", null);
+    if (error) throw new Error(error.message);
+    for (const b of primaries ?? []) primaryByUser.set(b.user_id, b.investor_id);
+  }
+  // Best NDA state per investor profile (approved beats requested).
+  const pipeByInvestor = new Map<string, any>();
+  for (const p of pipes ?? []) {
+    const investorId = p.investor_id ?? primaryByUser.get(p.buyer_user_id);
+    if (!investorId || p.ended_at) continue;
+    const st = ndaState(p);
+    if (!st) continue;
+    const prev = pipeByInvestor.get(investorId);
+    if (!prev || (st === "approved" && prev._st !== "approved"))
+      pipeByInvestor.set(investorId, { ...p, _st: st });
+  }
+  const ids = [...new Set([...savedAt.keys(), ...pipeByInvestor.keys()])];
+  const list = await loadPublicInvestors(sb, ids);
+  const hpIds = [...new Set([...pipeByInvestor.values()].map((p) => p.hidden_profile_id))];
+  const { data: hps } = hpIds.length
+    ? await sb.from("hidden_profiles").select("id, ref_no").in("id", hpIds)
+    : { data: [] };
+  const refBy = new Map<string, string>((hps ?? []).map((h: any) => [h.id, h.ref_no]));
+  // Private fields only for approved, still-valid NDAs (ndaState already drops expired/closed ones).
+  const approvedInv = list.filter((i) => pipeByInvestor.get(i.id)?._st === "approved");
+  const privBy = new Map<string, SellerFavPrivate>();
+  if (approvedInv.length) {
+    const invIds = approvedInv.map((i) => i.id);
+    const [{ data: invs }, { data: bps }, { data: links }] = await Promise.all([
+      sb.from("investors").select("*").in("id", invIds),
+      sb
+        .from("buyer_profiles")
+        .select(
+          "investor_id, city, description, description_th, private_description, private_description_th, people",
+        )
+        .in("investor_id", invIds),
+      sb
+        .from("startup_investors")
+        .select("investor_id, startups:startup_id(id, startup_name)")
+        .in("investor_id", invIds),
     ]);
-    const stIds = await (await import("@/lib/workspace-scope.server")).scopeStartupIds(userId, [...new Set([...(own ?? []), ...(su ?? [])].map((x: any) => x.startup_id as string))]);
-    const { data: pipes } = stIds.length
-      ? await sb.from("deal_pipelines").select("buyer_user_id, hidden_profile_id, status, nda_requested_at, nda_approved_at, nda_expires_at").in("startup_id", stIds)
-      : { data: [] };
-    const savedAt = new Map<string, string>((saves ?? []).map((s: any) => [s.investor_id, s.created_at]));
-    // Best NDA state per buyer (approved beats requested).
-    const pipeByUser = new Map<string, any>();
-    for (const p of pipes ?? []) {
-      const st = ndaState(p);
-      if (!st) continue;
-      const prev = pipeByUser.get(p.buyer_user_id);
-      if (!prev || (st === "approved" && prev._st !== "approved")) pipeByUser.set(p.buyer_user_id, { ...p, _st: st });
+    const linksBy = new Map<
+      string,
+      { id: string; startup_name: string; logo_signed_url: null }[]
+    >();
+    for (const l of (links ?? []) as any[])
+      if (l.startups)
+        linksBy.set(l.investor_id, [
+          ...(linksBy.get(l.investor_id) ?? []),
+          { id: l.startups.id, startup_name: l.startups.startup_name, logo_signed_url: null },
+        ]);
+    const mediaOf = (r: any) =>
+      (Array.isArray(r.media) ? r.media : []).filter(
+        (m: any) =>
+          m && [1, 2, 3].includes(m.slot) && typeof m.image_path === "string" && m.image_path,
+      ) as { slot: number; image_path: string }[];
+    const bpBy = new Map<string, any>((bps ?? []).map((b: any) => [b.investor_id, b]));
+    const paths = (invs ?? [])
+      .flatMap((r: any) => [r.logo_url, ...mediaOf(r).map((m) => m.image_path)])
+      .filter((x: any): x is string => !!x && !/^https?:/.test(x));
+    const signed: Record<string, string> = {};
+    if (paths.length) {
+      const { data: su } = await sb.storage.from("startup-media").createSignedUrls(paths, 3600);
+      for (const d of su ?? []) if (d.path && d.signedUrl) signed[d.path] = d.signedUrl;
     }
-    let invIdsFromPipes: string[] = [];
-    if (pipeByUser.size) {
-      const { data: bps } = await sb.from("buyer_profiles").select("investor_id").in("user_id", [...pipeByUser.keys()]).not("investor_id", "is", null);
-      invIdsFromPipes = (bps ?? []).map((b: any) => b.investor_id);
+    const TWO_YEARS = 730 * 86_400_000;
+    for (const r of invs ?? []) {
+      const inv = approvedInv.find((x) => x.id === r.id);
+      const p = pipeByInvestor.get(r.id);
+      if (!inv || p?._st !== "approved") continue;
+      const bp = bpBy.get(r.id) ?? {};
+      privBy.set(r.id, {
+        investor_name: r.investor_name ?? inv.codeName,
+        investor_type: r.investor_type ?? null,
+        acts_for_types: r.acts_for_types ?? [],
+        country: r.country ?? null,
+        city: bp.city ?? null,
+        website_url: r.website_url ?? null,
+        linkedin_url: r.linkedin_url ?? null,
+        email: r.email ?? null,
+        year_founded: r.year_founded ?? null,
+        aum: r.aum ?? null,
+        min_ticket_size: r.min_ticket_size ?? null,
+        max_ticket_size: r.max_ticket_size ?? null,
+        revenue_min_m: r.revenue_min_m == null ? null : Number(r.revenue_min_m),
+        revenue_max_m: r.revenue_max_m == null ? null : Number(r.revenue_max_m),
+        short_description: r.short_description ?? null,
+        short_description_th: r.short_description_th ?? null,
+        long_description: r.long_description ?? null,
+        long_description_th: r.long_description_th ?? null,
+        private_description: bp.private_description ?? null,
+        private_description_th: bp.private_description_th ?? null,
+        keywords: r.keywords ?? [],
+        investment_focus: r.investment_focus ?? [],
+        preferred_stages: r.preferred_stages ?? [],
+        preferred_industries: r.preferred_industries ?? [],
+        logo_signed_url: !r.logo_url
+          ? null
+          : /^https?:/.test(r.logo_url)
+            ? r.logo_url
+            : (signed[r.logo_url] ?? null),
+        aum_band: r.aum_band ?? null,
+        ticket_band: r.ticket_band ?? null,
+        revenue_min_band: r.revenue_min_band ?? null,
+        people: Array.isArray(bp.people) ? bp.people : [],
+        media: mediaOf(r).map((m) => ({
+          slot: m.slot,
+          image_signed_url: /^https?:/.test(m.image_path)
+            ? m.image_path
+            : (signed[m.image_path] ?? null),
+        })),
+        linked_startups: linksBy.get(r.id) ?? [],
+        ndaApprovedAt: p.nda_approved_at,
+        ndaValidUntil:
+          p.nda_expires_at ??
+          new Date(new Date(p.nda_approved_at).getTime() + TWO_YEARS).toISOString(),
+      });
     }
-    const ids = [...new Set([...savedAt.keys(), ...invIdsFromPipes])];
-    const list = await loadPublicInvestors(sb, ids);
-    const hpIds = [...new Set([...pipeByUser.values()].map((p) => p.hidden_profile_id))];
-    const { data: hps } = hpIds.length ? await sb.from("hidden_profiles").select("id, ref_no").in("id", hpIds) : { data: [] };
-    const refBy = new Map<string, string>((hps ?? []).map((h: any) => [h.id, h.ref_no]));
-    // Private fields only for approved, still-valid NDAs (ndaState already drops expired/closed ones).
-    const approvedInv = list.filter((i) => pipeByUser.get(i.userId)?._st === "approved");
-    const privBy = new Map<string, SellerFavPrivate>();
-    if (approvedInv.length) {
-      const invIds = approvedInv.map((i) => i.id);
-      const [{ data: invs }, { data: bps }, { data: links }] = await Promise.all([
-        sb.from("investors").select("*").in("id", invIds),
-        sb.from("buyer_profiles").select("investor_id, city, description, description_th, private_description, private_description_th, people").in("investor_id", invIds),
-        sb.from("startup_investors").select("investor_id, startups:startup_id(id, startup_name)").in("investor_id", invIds),
-      ]);
-      const linksBy = new Map<string, { id: string; startup_name: string; logo_signed_url: null }[]>();
-      for (const l of (links ?? []) as any[]) if (l.startups) linksBy.set(l.investor_id, [...(linksBy.get(l.investor_id) ?? []), { id: l.startups.id, startup_name: l.startups.startup_name, logo_signed_url: null }]);
-      const mediaOf = (r: any) => (Array.isArray(r.media) ? r.media : []).filter((m: any) => m && [1, 2, 3].includes(m.slot) && typeof m.image_path === "string" && m.image_path) as { slot: number; image_path: string }[];
-      const bpBy = new Map<string, any>((bps ?? []).map((b: any) => [b.investor_id, b]));
-      const paths = (invs ?? []).flatMap((r: any) => [r.logo_url, ...mediaOf(r).map((m) => m.image_path)]).filter((x: any): x is string => !!x && !/^https?:/.test(x));
-      const signed: Record<string, string> = {};
-      if (paths.length) {
-        const { data: su } = await sb.storage.from("startup-media").createSignedUrls(paths, 3600);
-        for (const d of su ?? []) if (d.path && d.signedUrl) signed[d.path] = d.signedUrl;
-      }
-      const TWO_YEARS = 730 * 86_400_000;
-      for (const r of invs ?? []) {
-        const inv = approvedInv.find((x) => x.id === r.id)!;
-        const p = pipeByUser.get(inv.userId);
-        const bp = bpBy.get(r.id) ?? {};
-        privBy.set(r.id, {
-          investor_name: r.investor_name ?? inv.codeName, investor_type: r.investor_type ?? null, acts_for_types: r.acts_for_types ?? [],
-          country: r.country ?? null, city: bp.city ?? null, website_url: r.website_url ?? null, linkedin_url: r.linkedin_url ?? null,
-          email: r.email ?? null, year_founded: r.year_founded ?? null, aum: r.aum ?? null,
-          min_ticket_size: r.min_ticket_size ?? null, max_ticket_size: r.max_ticket_size ?? null,
-          revenue_min_m: r.revenue_min_m == null ? null : Number(r.revenue_min_m), revenue_max_m: r.revenue_max_m == null ? null : Number(r.revenue_max_m),
-          short_description: r.short_description ?? null, short_description_th: r.short_description_th ?? null, long_description: r.long_description ?? null, long_description_th: r.long_description_th ?? null,
-          private_description: bp.private_description ?? null,
-          private_description_th: bp.private_description_th ?? null,
-          keywords: r.keywords ?? [], investment_focus: r.investment_focus ?? [], preferred_stages: r.preferred_stages ?? [], preferred_industries: r.preferred_industries ?? [],
-          logo_signed_url: !r.logo_url ? null : /^https?:/.test(r.logo_url) ? r.logo_url : signed[r.logo_url] ?? null,
-          aum_band: r.aum_band ?? null, ticket_band: r.ticket_band ?? null, revenue_min_band: r.revenue_min_band ?? null,
-          people: Array.isArray(bp.people) ? bp.people : [],
-          media: mediaOf(r).map((m) => ({ slot: m.slot, image_signed_url: /^https?:/.test(m.image_path) ? m.image_path : signed[m.image_path] ?? null })),
-          linked_startups: linksBy.get(r.id) ?? [],
-          ndaApprovedAt: p.nda_approved_at,
-          ndaValidUntil: p.nda_expires_at ?? new Date(new Date(p.nda_approved_at).getTime() + TWO_YEARS).toISOString(),
-        });
-      }
-    }
-    const out: SellerFavourite[] = list.flatMap(({ userId, ...i }) => {
-      const p = pipeByUser.get(userId);
-      const status: SellerFavStatus = p?._st ?? "saved";
-      if (status === "saved" && !savedAt.has(i.id)) return [];
-      const at = status === "approved" ? p.nda_approved_at : status === "requested" ? p.nda_requested_at : savedAt.get(i.id)!;
-      return [{ ...(i as PublicInvestor), status, saved: savedAt.has(i.id), at, listingCode: p ? refBy.get(p.hidden_profile_id) ?? null : null,
-        ndaRequestedAt: p?.nda_requested_at ?? null, priv: status === "approved" ? privBy.get(i.id) ?? null : null }];
-    });
-    const rank = { approved: 0, requested: 1, saved: 2 } as const;
-    out.sort((a, b) => rank[a.status] - rank[b.status] || (b.at ?? "").localeCompare(a.at ?? ""));
-    return out;
+  }
+  const out: SellerFavourite[] = list.flatMap(({ userId: _userId, ...i }) => {
+    const p = pipeByInvestor.get(i.id);
+    const status: SellerFavStatus = p?._st ?? "saved";
+    if (status === "saved" && !savedAt.has(i.id)) return [];
+    const at =
+      status === "approved"
+        ? p.nda_approved_at
+        : status === "requested"
+          ? p.nda_requested_at
+          : (savedAt.get(i.id) ?? "");
+    return [
+      {
+        ...(i as PublicInvestor),
+        status,
+        saved: savedAt.has(i.id),
+        at,
+        listingCode: p ? (refBy.get(p.hidden_profile_id) ?? null) : null,
+        ndaRequestedAt: p?.nda_requested_at ?? null,
+        priv: status === "approved" ? (privBy.get(i.id) ?? null) : null,
+      },
+    ];
+  });
+  const rank = { approved: 0, requested: 1, saved: 2 } as const;
+  out.sort((a, b) => rank[a.status] - rank[b.status] || (b.at ?? "").localeCompare(a.at ?? ""));
+  return out;
 }
 
 

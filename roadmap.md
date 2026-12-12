@@ -1,3 +1,7 @@
+# Seller Browse/Watchlist profile-specific NDA privacy (Dec 12)
+- [x] Match statuses and private-data reads by investor_id; resolve historical account-only deals only to the primary profile.
+- [x] Fifteen code-only privacy/status regressions and automatic preview checks pass; no record changes, sign-in or browser checks.
+
 # Seller one-buyer Reports pop-up and route (Dec 9)
 - [x] Open the seller deal-card Reports button in the existing report window without navigation, scoped to that deal's company and buyer on All deals and Deal watchlist in List/Grid and Grid details.
 - [x] Show the deal listing/ref company line in all four seller one-buyer hosts and select a pending request, otherwise the first ready report, otherwise the first row; named reports still win.
