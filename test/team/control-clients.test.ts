@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- a tiny in-memory stand-in for the service client */
 import { describe, expect, it } from "vitest";
 import * as C from "../../src/lib/control-clients.server";
 import {
