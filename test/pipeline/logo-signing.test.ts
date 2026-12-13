@@ -18,6 +18,7 @@ function query(table: string) {
     in: (key: string, values: unknown[]) => { rows = rows.filter(row => values.includes(row[key])); return q; },
     not: () => { rows = rows.filter(row => !['declined', 'withdrawn'].includes(row.status)); return q; },
     order: () => q,
+    limit: () => q,
     maybeSingle: async () => ({ data: rows[0] ?? null, error: null }),
     single: async () => ({ data: rows[0] ?? null, error: null }),
     then: (resolve: any) => resolve({ data: rows, error: null }),
@@ -61,7 +62,7 @@ function setup(patch: Record<string, unknown> = {}) {
   fake.tables = {
     deal_pipelines: [{ id: dealId, buyer_user_id: 'me', startup_id: 'st-1', hidden_profile_id: 'hp-1', status: 'active', updated_at: '2026-01-01', ...active, ...patch }],
     startup_ownership: [{ startup_id: 'st-1', owning_agent_user_id: 'me' }], startup_users: [],
-    startups: [{ id: 'st-1', startup_name: 'Seller Co', sector: 'Food', logo_url: 'seller/logo.png', city: 'Bangkok', headquarters: null, created_by: 'me' }],
+    startups: [{ id: 'st-1', startup_name: 'Seller Co', sector: 'Food', logo_url: 'seller/logo.png', city: 'Bangkok', headquarters: null, created_by: 'me', run_by: 'pitchsnack' }],
     hidden_profiles: [{ id: 'hp-1', startup_id: 'st-1', ref_no: 'PS-1', approval_status: 'live', public_image_id: 'image-1', cover_art: 'Food', live: { cover_art: 'Food' }, startups: { startup_name: 'Seller Co', sector: 'Food' } }],
     sector_images: [{ id: 'image-oldest', sector_key: 'Food', storage_path: 'food/oldest.jpg' }, { id: 'image-1', sector_key: 'Food', storage_path: 'food/picked.jpg' }],
     buyer_profiles: [{ user_id: 'me', investor_id: 'inv-1', logo_url: 'buyer/account.png', ref_no: 'INV-1', country: 'Thailand' }],
@@ -149,6 +150,9 @@ describe('Pipeline and Browse cover parity', () => {
   it('shows neither a picture nor Managed by when Browse has neither', async () => {
     fake.tables['sector_images'] = [];
     fake.tables['users'] = [{ id: 'me', account_role: 'seller' }];
+    // Not Managed by PitchSnack: the seller is the business's own member.
+    fake.tables['startups']![0]!.run_by = 'owner';
+    fake.tables['startup_users'] = [{ startup_id: 'st-1', user_id: 'me', role: 'Founder' }];
     const [browse] = await loadMarketplaceTeasers({ excludeNda: false }, 'me');
     const [grid] = await listPipeline({ data: { as: 'seller', media: true } });
     expect(browse?.listing.coverUrl).toBeNull();

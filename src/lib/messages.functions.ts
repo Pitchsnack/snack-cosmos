@@ -30,9 +30,7 @@ async function myPipelineIds(sb: any, userId: string, as: "seller" | "buyer" | "
     const { data } = await sb.from("deal_pipelines").select("id").eq("buyer_user_id", userId).not("nda_approved_at", "is", null).neq("status", "declined");
     return (data ?? []).map((r: any) => r.id as string);
   }
-  const { data: own } = await sb.from("startup_ownership").select("startup_id").eq("owning_agent_user_id", userId);
-  const { data: su } = await sb.from("startup_users").select("startup_id").eq("user_id", userId);
-  const ids = await (await import("@/lib/workspace-scope.server")).scopeStartupIds(userId, [...new Set([...(own ?? []), ...(su ?? [])].map((x: any) => x.startup_id as string))]);
+  const ids = await (await import("@/lib/workspace-scope.server")).scopeStartupIds(userId, await (await import("./control-clients.server")).sellerStartupIdsFor(sb, userId));
   if (!ids.length) return [];
   const { data } = await sb.from("deal_pipelines").select("id").in("startup_id", ids).not("nda_approved_at", "is", null).neq("status", "declined");
   return (data ?? []).map((r: any) => r.id as string);
@@ -72,7 +70,12 @@ async function assertMember(ctx: { supabase: any; userId: string }, key: string)
   if (!data) throw new Error("You are not part of this conversation");
   if (key.startsWith("p:")) {
     const sb = await admin();
-    const { data: p } = await sb.from("deal_pipelines").select("status, nda_approved_at, nda_expires_at").eq("id", key.slice(2)).single();
+    const { data: p } = await sb.from("deal_pipelines").select("status, nda_approved_at, nda_expires_at, buyer_user_id, startup_id").eq("id", key.slice(2)).single();
+    // Ownership agents read only Control clients' deal threads; founders' threads stay with their members.
+    if (p && p.buyer_user_id !== ctx.userId) {
+      const { data: ctl } = await ctx.supabase.rpc("is_control", { _user_id: ctx.userId });
+      if (!ctl && !(await (await import("./control-clients.server")).sellerStartupIdsFor(sb, ctx.userId)).includes(p.startup_id)) throw new Error("You are not part of this conversation");
+    }
     if (p?.status === "ended") return { closed: true, endedNote: await endedNote(sb, key.slice(2)) };
     const exp = p?.nda_expires_at ?? (p?.nda_approved_at ? new Date(new Date(p.nda_approved_at).getTime() + 730 * 86_400_000).toISOString() : null);
     const closed = ["revoked", "expired", "declined"].includes(p?.status) || (!!exp && new Date(exp) < new Date());

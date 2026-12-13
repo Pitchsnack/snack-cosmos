@@ -74,15 +74,10 @@ export async function sendAlert(input: SendAlertInput) {
   }
 }
 
-/** Seller team = the company's own users plus its owning agents. */
+/** Seller team = the company's own users; owning agents only for Control clients. */
 export async function sellerTeam(startupId: string | null | undefined) {
   if (!startupId) return [];
-  const sb = await admin();
-  const [{ data: su }, { data: own }] = await Promise.all([
-    sb.from("startup_users").select("user_id").eq("startup_id", startupId),
-    sb.from("startup_ownership").select("owning_agent_user_id").eq("startup_id", startupId),
-  ]);
-  return [...new Set([...((su ?? []) as any[]).map((x) => x.user_id), ...((own ?? []) as any[]).map((o) => o.owning_agent_user_id)].filter(Boolean))] as string[];
+  return (await import("./control-clients.server")).sellerRecipientIds(await admin(), startupId);
 }
 
 const fmtDate = (d = new Date()) => d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Bangkok" });

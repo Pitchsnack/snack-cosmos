@@ -39,7 +39,7 @@ export async function controlTeamContact(sb: any): Promise<TeamContact> {
 
 /** Batch reads only Team-page work details; account profiles are never consulted. */
 export async function controlClientContacts(sb: any, refs: ManagedClientRef[]) {
-  const wanted = [
+  let wanted = [
     ...new Map(
       refs
         .filter((ref) => ref.id)
@@ -47,6 +47,14 @@ export async function controlClientContacts(sb: any, refs: ManagedClientRef[]) {
     ).values(),
   ];
   const contact = await controlTeamContact(sb);
+  if (!wanted.length) return new Map<string, ManagedContactProjection>();
+  // A saved lead counts only while the profile is a Control client.
+  const C = await import("./control-clients.server");
+  const [ctlS, ctlI] = await Promise.all([
+    C.controlClientStartupIds(sb, wanted.filter((r) => r.kind === "seller").map((r) => r.id)),
+    C.controlClientInvestorIds(sb, wanted.filter((r) => r.kind === "buyer").map((r) => r.id)),
+  ]);
+  wanted = wanted.filter((r) => (r.kind === "seller" ? ctlS : ctlI).has(r.id));
   if (!wanted.length) return new Map<string, ManagedContactProjection>();
   const ids = [...new Set(wanted.map((ref) => ref.id))];
   const { data: leads } = await sb

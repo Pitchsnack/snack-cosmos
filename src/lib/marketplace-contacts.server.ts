@@ -50,9 +50,7 @@ export async function loadMarketplaceContacts(data: {as: ContactView}, context: 
       const r = await sb.from("deal_pipelines").select("*").eq("buyer_user_id", context.userId).not("nda_approved_at", "is", null).neq("status", "declined");
       rows = r.data ?? [];
     } else {
-      const { data: own } = await sb.from("startup_ownership").select("startup_id").eq("owning_agent_user_id", context.userId);
-      const { data: su } = await sb.from("startup_users").select("startup_id").eq("user_id", context.userId);
-      const ids = await (await import("@/lib/workspace-scope.server")).scopeStartupIds(context.userId, [...new Set([...(own ?? []), ...(su ?? [])].map((x: any) => x.startup_id as string))]);
+      const ids = await (await import("@/lib/workspace-scope.server")).scopeStartupIds(context.userId, await (await import("./control-clients.server")).sellerStartupIdsFor(sb, context.userId));
       if (ids.length) {
         const r = await sb.from("deal_pipelines").select("*").in("startup_id", ids).not("nda_approved_at", "is", null).neq("status", "declined");
         rows = r.data ?? [];
@@ -70,7 +68,7 @@ export async function loadMarketplaceContacts(data: {as: ContactView}, context: 
     const { data: owners } = stIds.length
       ? await sb.from("startup_ownership").select("startup_id, owning_agent_user_id, seller_relation").in("startup_id", stIds)
       : { data: [] };
-    const ownerOf = Object.fromEntries((owners ?? []).map((o: any) => [o.startup_id, o.owning_agent_user_id]));
+    const ownerOf = await (await import("./control-clients.server")).sellerContactPeople(sb, stIds);
 
     const personIds = rows.flatMap(r=>data.as==='advisor'?[r.buyer_user_id,ownerOf[r.startup_id]]:[data.as==='seller'?r.buyer_user_id:ownerOf[r.startup_id]]).filter(Boolean);
     const {data:bps} = personIds.length ? await sb.from('buyer_profiles').select('user_id,investor_id,ref_no').in('user_id',[...new Set(personIds)]) : {data:[]};
@@ -165,7 +163,7 @@ export async function loadMarketplaceContacts(data: {as: ContactView}, context: 
     }
     await Promise.all(contacts.map(async c=>{if(!c.personId)return;const {data:auth,error}=await sb.auth.admin.getUserById(c.personId);if(!error)c.lastActive=auth?.user?.last_sign_in_at||null;}));
     // Admins of a managed company: only the Team page's lead/contact work details.
-    const team = await (await import("@/lib/managed.server")).adminUserIds(sb, [...pidOf.values()]);
+    const team = await (await import("@/lib/managed.server")).maskedContactIds(sb, [...pidOf.values()]);
     const teamRows = contacts.filter((c) => team.has(pidOf.get(c) ?? "") && c.contactRole !== 'advisor');
     const { controlClientContacts, controlTeamContact } = await import('./team-contact.server');
     const projections = teamRows.length ? await controlClientContacts(sb, teamRows.map((c) => ({ kind: c.contactRole as 'seller'|'buyer', id: c.organisationId }))) : new Map();

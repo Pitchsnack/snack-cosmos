@@ -64,11 +64,7 @@ export const getProfileBox = createServerFn({ method: "GET" })
       if (p.buyer_user_id !== ctx.userId) throw new Error("Not your deal");
     } else {
       // Same rule as the seller's Pipeline list: own or member of the business, in the active workspace.
-      const [{ data: own }, { data: su }] = await Promise.all([
-        sb.from("startup_ownership").select("startup_id").eq("owning_agent_user_id", ctx.userId).eq("startup_id", p.startup_id),
-        sb.from("startup_users").select("startup_id").eq("user_id", ctx.userId).eq("startup_id", p.startup_id),
-      ]);
-      const ids = [...new Set([...(own ?? []), ...(su ?? [])].map((x: any) => x.startup_id as string))];
+      const ids = (await (await import("./control-clients.server")).sellerStartupIdsFor(sb, ctx.userId)).filter((id) => id === p.startup_id);
       const scoped = await (await import("@/lib/workspace-scope.server")).scopeStartupIds(ctx.userId, ids);
       if (!scoped.includes(p.startup_id)) throw new Error("Not your deal");
     }

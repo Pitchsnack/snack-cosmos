@@ -151,18 +151,7 @@ export async function notifySellers(
   link = "/marketplace/pipeline/invitations?view=sent",
 ) {
   const sb = await admin();
-  const [{ data: su }, { data: own }] = await Promise.all([
-    sb.from("startup_users").select("user_id").eq("startup_id", startupId),
-    sb.from("startup_ownership").select("owning_agent_user_id").eq("startup_id", startupId),
-  ]);
-  const ids = [
-    ...new Set(
-      [
-        ...(su ?? []).map((x: any) => x.user_id),
-        ...(own ?? []).map((x: any) => x.owning_agent_user_id),
-      ].filter(Boolean),
-    ),
-  ];
+  const ids = await (await import("./control-clients.server")).sellerRecipientIds(sb, startupId);
   if (ids.length)
     await sb.from("notifications").insert(
       ids.map((user_id) => ({

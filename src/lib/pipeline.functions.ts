@@ -257,9 +257,7 @@ export const listPipeline = createServerFn({ method: "GET" })
       rows = r.data ?? [];
     } else {
       // Only businesses the caller owns (not every business an Admin can see).
-      const { data: own } = await sb.from("startup_ownership").select("startup_id").eq("owning_agent_user_id", context.userId);
-      const { data: su } = await sb.from("startup_users").select("startup_id").eq("user_id", context.userId);
-      const ids = await (await import("@/lib/workspace-scope.server")).scopeStartupIds(context.userId, [...new Set([...(own ?? []), ...(su ?? [])].map((x: any) => x.startup_id as string))]);
+      const ids = await (await import("@/lib/workspace-scope.server")).scopeStartupIds(context.userId, await (await import("./control-clients.server")).sellerStartupIdsFor(sb, context.userId));
       if (ids.length) {
         let query = sb.from("deal_pipelines").select("*").in("startup_id", ids).not("status", "in", "(declined,withdrawn)");
         if (data.id) query = query.eq("id", data.id);
@@ -286,7 +284,8 @@ export const listPipeline = createServerFn({ method: "GET" })
     ]);
     const hpMap = Object.fromEntries((hps ?? []).map((h: any) => [h.id, h]));
     const stMap = Object.fromEntries((sts ?? []).map((s: any) => [s.id, s]));
-    const ownerMap = Object.fromEntries((owners ?? []).map((o: any) => [o.startup_id, o.owning_agent_user_id]));
+    void owners;
+    const ownerMap = await (await import("./control-clients.server")).sellerContactPeople(sb, stIds);
     const bpMap: Record<string, any> = Object.fromEntries((buyerProfiles ?? []).filter((b: any) => b.is_primary !== false).map((b: any) => [b.user_id, b]));
     const bpByInvestor: Record<string, any> = Object.fromEntries((buyerProfiles ?? []).filter((b: any) => b.investor_id).map((b: any) => [b.investor_id, b]));
     const investorIds = [...new Set([...(buyerProfiles ?? []).map((b: any) => b.investor_id), ...rows.map((r) => r.investor_id)].filter(Boolean))] as string[];
@@ -346,7 +345,7 @@ export const listPipeline = createServerFn({ method: "GET" })
         codeName: hp.code_name ?? null,
         buyerOrg: revealed0 ? bv0.company_name || names[r.buyer_user_id] || "Buyer" : bv0.buyer_type || "Buyer",
         buyerName: revealed0 ? names[r.buyer_user_id] ?? null : null,
-        sellerName: revealed0 ? names[ownerMap[r.startup_id]] ?? null : null,
+        sellerName: revealed0 ? names[ownerMap[r.startup_id] ?? ""] ?? null : null,
       };
       // Sellers see their own amount; a buyer sees it only with an approved NDA.
       const asking = data.as === "seller" || revealed0 ? thbOf(hp) : null;
@@ -410,7 +409,7 @@ export const listPipeline = createServerFn({ method: "GET" })
         sb.from("marketplace_messages").select("thread_key").in("thread_key", pipeIds.map((id) => `p:${id}`)).eq("sender_id", context.userId),
         sb.from("report_open_events").select("pipeline_id").in("pipeline_id", pipeIds).eq("buyer_id", context.userId),
         contactIds.length ? sb.from("user_profiles").select("user_id,title,phone").in("user_id", contactIds) : empty,
-        contactIds.length ? (await import("./managed.server")).adminUserIds(sb, contactIds) : Promise.resolve(new Set<string>()),
+        contactIds.length ? (await import("./managed.server")).maskedContactIds(sb, contactIds) : Promise.resolve(new Set<string>()),
       ]);
       const actions = new Set<string>((actionRows ?? []).map((a: any) => `${a.deal_id}:${a.action}`));
       const messages = new Set<string>((sentMessages ?? []).map((m: any) => m.thread_key));
@@ -514,6 +513,9 @@ export const decideNda = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const p = await loadOpen(data.id);
     await assertSeller(context, p.startup_id);
+    // Ownership agents decide only for Control clients; founders' NDAs are theirs.
+    const { data: ctl } = await context.supabase.rpc("is_control", { _user_id: context.userId });
+    if (!ctl && !(await (await import("./control-clients.server")).sellerStartupIdsFor(await admin(), context.userId)).includes(p.startup_id)) throw new Error("Only the seller can do this");
     const {error}=await (await admin()).rpc("nda_decision_commit",{_id:p.id,_actor:context.userId,_approve:data.approve});
     if(error)throw new Error(error.message);
     if (!data.approve) {

@@ -18,49 +18,23 @@ type Ctx = { supabase: any; userId: string };
 const sb = supabaseAdmin as any;
 
 async function inventory(): Promise<TeamClient[]> {
-  const { data: admins } = await sb
-    .from("users")
-    .select("id")
-    .eq("account_role", "admin")
-    .limit(1000);
-  const adminIds = (admins ?? []).map((row: any) => row.id as string);
-  if (!adminIds.length) return [];
-  const [{ data: owned }, { data: buyerProfiles }] = await Promise.all([
-    sb
-      .from("startup_ownership")
-      .select("startup_id")
-      .in("owning_agent_user_id", adminIds)
-      .limit(5000),
-    sb
-      .from("buyer_profiles")
-      .select("investor_id,ref_no,created_at")
-      .in("user_id", adminIds)
-      .not("investor_id", "is", null)
-      .limit(5000),
+  // Control clients only: Managed by PitchSnack, never hidden buyer-report companies.
+  const [{ data: startupRows }, { data: investors }] = await Promise.all([
+    sb.from("startups").select("id,startup_name,created_at,run_by,buyer_company_reg,buyer_company_ref").eq("run_by", "pitchsnack").limit(5000),
+    sb.from("investors").select("id,investor_name,created_at,run_by").eq("run_by", "pitchsnack").limit(5000),
   ]);
-  const startupIds = [...new Set((owned ?? []).map((row: any) => row.startup_id as string))];
-  const investorIds = [
-    ...new Set((buyerProfiles ?? []).map((row: any) => row.investor_id as string)),
-  ];
-  const [{ data: startups }, { data: hidden }, { data: investors }] = await Promise.all([
-    startupIds.length
-      ? sb.from("startups").select("id,startup_name,created_at").in("id", startupIds).limit(5000)
-      : { data: [] },
-    startupIds.length
-      ? sb
-          .from("hidden_profiles")
-          .select("startup_id,ref_no")
-          .in("startup_id", startupIds)
-          .limit(5000)
-      : { data: [] },
-    investorIds.length
-      ? sb.from("investors").select("id,investor_name,created_at").in("id", investorIds).limit(5000)
-      : { data: [] },
+  const { isControlClientStartup } = await import("./control-clients.server");
+  const startups = (startupRows ?? []).filter(isControlClientStartup);
+  const startupIds = startups.map((row: any) => row.id as string);
+  const investorIds = (investors ?? []).map((row: any) => row.id as string);
+  const [{ data: hidden }, { data: buyerProfiles }] = await Promise.all([
+    startupIds.length ? sb.from("hidden_profiles").select("startup_id,ref_no").in("startup_id", startupIds).limit(5000) : { data: [] },
+    investorIds.length ? sb.from("buyer_profiles").select("investor_id,ref_no,created_at").in("investor_id", investorIds).limit(5000) : { data: [] },
   ]);
   const refs = new Map<string, string>(
     (hidden ?? []).map((row: any) => [row.startup_id, row.ref_no]),
   );
-  const sellers: TeamClient[] = (startups ?? []).map((row: any) => ({
+  const sellers: TeamClient[] = startups.map((row: any) => ({
     id: row.id,
     kind: "seller",
     name: row.startup_name || refs.get(row.id) || "New business",

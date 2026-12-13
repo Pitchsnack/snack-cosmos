@@ -307,11 +307,7 @@ export type SellerInvitation = NdaHistoryFields & {
 
 async function sellerStartupIds(userId: string) {
   const sb = await admin();
-  const [{ data: su }, { data: own }] = await Promise.all([
-    sb.from("startup_users").select("startup_id").eq("user_id", userId),
-    sb.from("startup_ownership").select("startup_id").eq("owning_agent_user_id", userId),
-  ]);
-  return (await import("@/lib/workspace-scope.server")).scopeStartupIds(userId, [...new Set([...(su ?? []), ...(own ?? [])].map((x: any) => x.startup_id as string))]);
+  return (await import("@/lib/workspace-scope.server")).scopeStartupIds(userId, await (await import("./control-clients.server")).sellerStartupIdsFor(sb, userId));
 }
 
 async function sellerRows(userId: string): Promise<SellerInvitation[]> {

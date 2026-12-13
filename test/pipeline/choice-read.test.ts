@@ -31,6 +31,8 @@ beforeEach(() => {
   fake.tables = {
     deal_pipelines: [{ id, buyer_user_id: 'me', startup_id: 'mine', hidden_profile_id: 'h', status: 'active' }, { id: otherId, buyer_user_id: 'me', startup_id: 'mine', hidden_profile_id: 'h', status: 'active' }],
     startup_ownership: [{ startup_id: 'mine', owning_agent_user_id: 'me' }, { startup_id: 'outside-workspace', owning_agent_user_id: 'me' }],
+    // Ownership-agent scope applies to Control clients (Managed by PitchSnack).
+    startups: [{ id: 'mine', run_by: 'pitchsnack' }, { id: 'outside-workspace', run_by: 'pitchsnack' }],
   };
 });
 it('buyer single-deal read keeps the caller scope and filters id before profile lookups', async () => {

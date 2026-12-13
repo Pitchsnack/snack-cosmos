@@ -37,6 +37,7 @@ type QueryChain = {
   is: () => QueryChain;
   maybeSingle: () => Promise<{ data: unknown }>;
   limit: () => Promise<{ data: unknown[] }>;
+  then: (res: (v: unknown) => unknown) => unknown;
 };
 function fakeSb(leads: LeadRow[]) {
   const tables: string[] = [];
@@ -53,6 +54,8 @@ function fakeSb(leads: LeadRow[]) {
         limit: async () => ({
           data: table === "team_client_leads" ? leads : table === "team_members" ? members : [],
         }),
+        // Every profile in these cases is Managed by PitchSnack.
+        then: (res) => res({ data: ["inv1", "ps1", "ps2"].map((id) => ({ id, run_by: "pitchsnack" })), error: null }),
       };
       return chain;
     },
