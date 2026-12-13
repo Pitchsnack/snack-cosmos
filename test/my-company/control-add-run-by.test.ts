@@ -7,7 +7,11 @@ const now = new Date("2026-12-14T00:00:00Z");
 
 describe("+ Add run_by rule", () => {
   it("Control Admin gets Managed by PitchSnack with prepared_by", () => {
-    expect(runByForCreator("admin", true, "u1", now)).toEqual({ run_by: "pitchsnack", prepared_by: "u1", prepared_at: now.toISOString() });
+    expect(runByForCreator("admin", true, "u1", now)).toEqual({
+      run_by: "pitchsnack",
+      prepared_by: "u1",
+      prepared_at: now.toISOString(),
+    });
   });
   it("Admin not in Control gets Prepared by PitchSnack", () => {
     expect(runByForCreator("admin", false, "u2", now)?.run_by).toBe("none");
@@ -26,8 +30,12 @@ describe("+ Add run_by rule", () => {
 
 describe("each + Add writes the rule into its insert", () => {
   it("seller, buyer and advisor + Add use createdRunBy", () => {
-    expect(src("seller-setup.functions.ts")).toMatch(/createdRunBy[\s\S]*from\("startups"\)\.insert\(\{\s*\.\.\.\(runBy \?\? \{\}\)/);
-    expect(src("buyer-investor.functions.ts")).toMatch(/createdRunBy[\s\S]*from\("investors"\)\.insert\(\{\s*\.\.\.\(runBy \?\? \{\}\)/);
+    expect(src("seller-setup.functions.ts")).toMatch(
+      /createdRunBy[\s\S]*from\("startups"\)\.insert\(\{\s*\.\.\.\(runBy \?\? \{\}\)/,
+    );
+    expect(src("buyer-investor.functions.ts")).toMatch(
+      /createdRunBy[\s\S]*from\("investors"\)\.insert\(\{\s*\.\.\.\(runBy \?\? \{\}\)/,
+    );
     expect(src("advisor-firm.functions.ts")).toMatch(/runBy\?\.run_by === "pitchsnack" \? runBy/);
   });
   it("Directory adds never write pitchsnack", () => {
