@@ -1,3 +1,7 @@
+# Deal timeline label alignment (Dec 13)
+- [x] Centre all four EN/TH labels on their existing dots with 12px slots and two-line wrapping; contain them inside the green box with 16px edge clearance.
+- [x] Verify the real seller List, opened Grid and direct-deal rendering in English and Thai at 1440, 1024 and 390px: 0.008px maximum dot offset, 12px label gaps, 16px band edges, no clipping/page overflow or browser errors; 24 focused tests pass and no deal data changed.
+
 # Smaller deal-step pop-ups (Dec 13)
 - [x] Reduce only the brief's shared pop-up dimensions to 300px with smaller titles, rows and buttons; keep wording, colours and actions unchanged.
 - [x] Verify all four pop-ups in English and Thai at 1440px and 390px on the seller Lakeshore Capital card, including 16px phone clearance, exact dimensions and no clipping or page overflow.

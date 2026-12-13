@@ -253,17 +253,17 @@ body:has(.connect-sent-dialog[data-state=closed]) [data-radix-dialog-overlay]{an
 .pipeline-track-full{box-sizing:border-box;min-width:900px;height:170px;padding:0 48px}
 .pipeline-track-canvas{position:relative;height:166px}
 .pipeline-track-absolute-line{right:auto;top:81px;height:2px;transform:none;z-index:1}
-.pipeline-discussion-band{position:absolute;z-index:0;top:5px;left:calc(10% - 34px);width:calc(30% + 68px);height:127px;border:1px solid var(--discussion-band-line);border-radius:14px;background:var(--discussion-band);pointer-events:none}
-.pipeline-discussion-band-label{position:absolute;z-index:2;top:100px;left:25%;transform:translateX(-50%);width:max-content;max-width:30%;color:var(--discussion-ink);font-size:14.5px;font-weight:600;line-height:1.3;text-align:center;white-space:nowrap;pointer-events:none}
+.pipeline-discussion-band{position:absolute;z-index:0;top:5px;left:calc(5% - 10px);width:calc(40% + 20px);height:127px;border:1px solid var(--discussion-band-line);border-radius:14px;background:var(--discussion-band);pointer-events:none}
+.pipeline-discussion-band-label{position:absolute;z-index:2;top:100px;left:25%;transform:translateX(-50%);width:calc(40% - 32px);color:var(--discussion-ink);font-size:14.5px;font-weight:600;line-height:1.3;text-align:center;white-space:normal;pointer-events:none}
 .pipeline-track-main-node{position:absolute;top:0;z-index:2;width:0;height:0}
 .pipeline-track-main-step{position:absolute;top:75px;left:0;display:flex;transform:translateX(-50%);flex-direction:column;align-items:center}
 .pipeline-track-main-step .pipeline-track-dot-row{height:14px}
 .pipeline-track-main-label{position:absolute;top:25px;left:50%;width:max-content;max-width:150px;transform:translateX(-50%);font-size:12px;line-height:1.3;text-align:center}
 .pipeline-track-ended-date{position:absolute;top:64px;left:50%;width:max-content;max-width:130px;transform:translateX(-50%);color:var(--muted-foreground);font-size:11.5px;text-align:center}
 .pipeline-track-optional{position:absolute;top:143px;left:calc(75% - 64px);width:calc(12.5% + 128px);margin:0;grid-column:auto}
-.pipeline-discussion-dot{position:absolute;z-index:3;top:17px;display:flex;height:72px;width:112px;transform:translateX(-50%);flex-direction:column;align-items:center;padding:0 2px;border:0;border-radius:8px;background:transparent;color:var(--discussion-ink);font-size:12px;font-weight:600;line-height:1.2;cursor:pointer}
+.pipeline-discussion-dot{position:absolute;z-index:3;top:17px;display:flex;height:72px;width:calc(10% - 12px);min-width:0;transform:translateX(-50%);flex-direction:column;align-items:center;padding:0;border:0;border-radius:8px;background:transparent;color:var(--discussion-ink);font-size:12px;font-weight:600;line-height:1.2;cursor:pointer}
 .pipeline-discussion-dot>svg{flex:none;color:var(--discussion-green)}
-.pipeline-discussion-dot>span{display:-webkit-box;max-width:108px;margin-top:3px;overflow:hidden;text-align:center;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+.pipeline-discussion-dot>span{display:block;width:100%;max-width:100%;margin-top:3px;text-align:center;white-space:normal;overflow-wrap:break-word}
 .pipeline-discussion-dot>i{position:absolute;bottom:0;left:50%;display:grid;width:14px;height:14px;transform:translateX(-50%);place-items:center;border-radius:50%;background:var(--card);box-shadow:inset 0 0 0 2px var(--discussion-green),0 0 0 2.5px var(--discussion-band);color:var(--success-foreground);transition:transform .12s}
 .pipeline-discussion-dot.is-done>i{background:var(--discussion-green);box-shadow:0 0 0 2.5px var(--discussion-band)}
 .pipeline-discussion-dot.is-next>i:after{content:'';position:absolute;inset:0;border-radius:50%;animation:discussion-next 1.6s ease-out infinite}
@@ -296,5 +296,5 @@ body:has(.connect-sent-dialog[data-state=closed]) [data-radix-dialog-overlay]{an
 .pipeline-discussion-email{background:var(--card);color:var(--discussion-ink)}
 .pipeline-discussion-team-link{align-self:center;margin:0;color:var(--link);font-size:13px;font-weight:600;line-height:1.5;text-align:center}
 .pipeline-discussion-team-link:hover{text-decoration:underline}
-@container(max-width:900px){.pipeline-discussion-band-label{max-width:29%;white-space:normal}.pipeline-track-main-label{max-width:120px}}
+@container(max-width:900px){.pipeline-track-main-label{max-width:120px}}
 @media(prefers-reduced-motion:reduce){.pipeline-discussion-dot>i{transition:none}.pipeline-discussion-dot.is-next>i:after{animation:none;box-shadow:0 0 0 4px color-mix(in srgb,var(--discussion-green) 30%,transparent)}}
