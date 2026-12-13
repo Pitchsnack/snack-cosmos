@@ -238,7 +238,7 @@ describe("discussion pop-over wording", () => {
   it("covers every seller and buyer action", () => {
     expect(discussionCopy("contact", true, names, contact, (en) => en)).toMatchObject({
       title: "Contact Buyer Co",
-      text: "Arthit Chaiyo · Investment Director",
+      text: "Contact list",
       button: "Call",
     });
     expect(discussionCopy("message", false, names, contact, (en) => en)).toMatchObject({
@@ -264,7 +264,7 @@ describe("discussion pop-over wording", () => {
   it("omits Call when no phone is shared", () => {
     const copy = discussionCopy("contact", true, names, { ...contact, phone: null }, (en) => en);
     expect(copy.button).toBeNull();
-    expect(copy.text).toContain("No phone number shared yet.");
+    expect(copy.contactNote).toBe("No phone number shared yet.");
   });
 
   it("uses the supplied Thai text and visit drafts", () => {
@@ -460,12 +460,12 @@ describe("shared track rendering", () => {
       tree.root.findByProps({ "data-discussion": "contact" }).props.onClick();
     });
     const text = JSON.stringify(tree.toJSON());
-    expect(text).toContain("Through the PitchSnack team");
+    expect(text).toContain("Contact list");
     expect(text).toContain("Siriporn Chaiyo · Deal Lead");
     expect(text).toContain("siriporn@pitchsnack.com");
-    const contactLink=tree.root.findByProps({className:"pipeline-discussion-team-link"});
+    const contactLink = tree.root.findByProps({ className: "pipeline-discussion-team-link" });
     expect(contactLink.props.to).toBe("/marketplace/my-contact");
-    expect(contactLink.props.search).toEqual({contact:"buyer:buyer-company",tab:"buyer"});
+    expect(contactLink.props.search).toEqual({ contact: "buyer:buyer-company", tab: "buyer" });
     const email = tree.root.findByProps({
       className: "pipeline-discussion-action pipeline-discussion-email",
     });

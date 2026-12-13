@@ -93,6 +93,7 @@ export type DiscussionCopy = {
   title: string;
   text: string;
   button: string | null;
+  contactNote?: string;
   draft?: string;
 };
 
@@ -104,17 +105,13 @@ export function discussionCopy(
   c: (en: string, th: string) => string,
 ): DiscussionCopy {
   if (key === "contact") {
-    const person = [contact?.name, contact?.title].filter(Boolean).join(" · ");
     return {
       title: c(`Contact ${names.other}`, `ติดต่อ ${names.other}`),
-      text: contact?.managed
-        ? c("Through the PitchSnack team", "ผ่านทีมงาน PitchSnack")
-        : contact?.phone
-          ? person
-          : [person, c("No phone number shared yet.", "ยังไม่มีการแชร์หมายเลขโทรศัพท์")]
-              .filter(Boolean)
-              .join(" · "),
+      text: c("Contact list", "รายชื่อผู้ติดต่อ"),
       button: contact?.phone ? c("Call", "โทร") : null,
+      ...(!contact?.phone
+        ? { contactNote: c("No phone number shared yet.", "ยังไม่มีการแชร์หมายเลขโทรศัพท์") }
+        : {}),
     };
   }
   if (key === "message")

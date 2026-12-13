@@ -169,9 +169,11 @@ export function PipelineTrack({
                 </PopoverTrigger>
                 <PopoverContent
                   className="pipeline-discussion-popover"
+                  aria-label={copy.title}
                   side="bottom"
                   align="center"
                   sideOffset={12}
+                  collisionPadding={16}
                   onOpenAutoFocus={(event) => {
                     event.preventDefault();
                     const target = (
@@ -190,44 +192,44 @@ export function PipelineTrack({
                   >
                     <X size={16} />
                   </button>
-                  <h3>
-                    <span>
-                      <Icon size={16} />
+                  <div className="pipeline-discussion-heading">
+                    <span className="pipeline-discussion-icon">
+                      <Icon size={18} aria-hidden="true" />
                     </span>
-                    {copy.title}
-                  </h3>
-                  {key === "contact" && discussion?.contact?.managed ? (
-                    <>
-                      <p>{copy.text}</p>
-                      {[discussion.contact.name, discussion.contact.title].filter(Boolean).length > 0 && (
-                        <p className="pipeline-discussion-person">
-                          <User size={16} />
-                          {[discussion.contact.name, discussion.contact.title].filter(Boolean).join(" · ")}
-                        </p>
+                    <h3>{copy.title}</h3>
+                  </div>
+                  <p className="pipeline-discussion-subtitle">{copy.text}</p>
+                  {key === "contact" && (
+                    <div className="pipeline-discussion-details">
+                      {[discussion?.contact?.name, discussion?.contact?.title].filter(Boolean)
+                        .length > 0 && (
+                        <div className="pipeline-discussion-detail pipeline-discussion-person">
+                          <User size={16} aria-hidden="true" />
+                          <span>
+                            {[discussion?.contact?.name, discussion?.contact?.title]
+                              .filter(Boolean)
+                              .join(" · ")}
+                          </span>
+                        </div>
                       )}
-                      {discussion.contact.phone && (
-                        <p className="pipeline-discussion-phone">
-                          <Phone size={18} />
-                          {discussion.contact.phone}
-                        </p>
+                      {discussion?.contact?.phone ? (
+                        <div className="pipeline-discussion-detail pipeline-discussion-phone">
+                          <Phone size={16} aria-hidden="true" />
+                          <span>{discussion.contact.phone}</span>
+                        </div>
+                      ) : copy.contactNote ? (
+                        <div className="pipeline-discussion-detail">
+                          <Phone size={16} aria-hidden="true" />
+                          <span>{copy.contactNote}</span>
+                        </div>
+                      ) : null}
+                      {discussion?.contact?.email && (
+                        <div className="pipeline-discussion-detail pipeline-discussion-email-line">
+                          <Mail size={16} aria-hidden="true" />
+                          <span>{discussion.contact.email}</span>
+                        </div>
                       )}
-                      {discussion.contact.email && (
-                        <p className="pipeline-discussion-email-line">
-                          <Mail size={16} />
-                          {discussion.contact.email}
-                        </p>
-                      )}
-                    </>
-                  ) : key === "contact" && discussion?.contact?.phone ? (
-                    <>
-                      <p>{copy.text || "—"}</p>
-                      <p className="pipeline-discussion-phone">
-                        <Phone size={18} />
-                        {discussion.contact.phone}
-                      </p>
-                    </>
-                  ) : (
-                    <p>{copy.text}</p>
+                    </div>
                   )}
                   <div className="pipeline-discussion-actions">
                     {copy.button &&
@@ -271,8 +273,15 @@ export function PipelineTrack({
                     )}
                   </div>
                   {key === "contact" && discussion?.contact && contactKey && (
-                    <Link className="pipeline-discussion-team-link" to="/marketplace/my-contact" search={{ contact: contactKey, tab: seller ? "buyer" : "seller" }} onClick={() => setOpenDot(null)}>
-                      {seller ? c("Buyer contact ›", "ข้อมูลติดต่อผู้ซื้อ ›") : c("Seller contact ›", "ข้อมูลติดต่อผู้ขาย ›")}
+                    <Link
+                      className="pipeline-discussion-team-link"
+                      to="/marketplace/my-contact"
+                      search={{ contact: contactKey, tab: seller ? "buyer" : "seller" }}
+                      onClick={() => setOpenDot(null)}
+                    >
+                      {seller
+                        ? c("Buyer contact ›", "ข้อมูลติดต่อผู้ซื้อ ›")
+                        : c("Seller contact ›", "ข้อมูลติดต่อผู้ขาย ›")}
                     </Link>
                   )}
                 </PopoverContent>

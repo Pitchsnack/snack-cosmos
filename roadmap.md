@@ -1,3 +1,8 @@
+# Standard deal-step pop-ups (Dec 13)
+- [x] Apply one 360px bilingual pop-up style to Contact, Message, Financial report and Visit company without changing their existing actions.
+- [x] Show Contact list, consistent detail rows and a centred authorised Contacts link; preserve active-NDA privacy.
+- [x] Twenty-four Pipeline and 42 Contacts/team tests pass; lint and automatic builds pass. Buyer/seller links, legacy redirect, all four EN/TH pop-ups and 390px 16px clearance verified live with no deal-data changes.
+
 # Contact links and PitchSnack Contacts tab
 - [x] Link deal contacts to authorized company rows with typed Contacts search.
 - [x] Move the stored team contact into Marketplace/advisor/Admin Contacts and redirect the old page.
