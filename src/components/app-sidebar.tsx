@@ -538,9 +538,11 @@ function SidebarBody({
       {isMarket && showLabels && <SidebarShare />}
 
 
-      <div className="border-t border-sidebar-border p-2">
-        <UserMenu collapsed={!showLabels} />
-      </div>
+      {!isMarket && (
+        <div className="border-t border-sidebar-border p-2">
+          <UserMenu collapsed={!showLabels} />
+        </div>
+      )}
     </div>
   );
 }

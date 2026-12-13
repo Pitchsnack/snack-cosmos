@@ -1,6 +1,7 @@
 
 @import "tailwindcss" source(none);
 @import "./styles/public-home.css";
+@import "./styles/account-card-menu.css";
 @import "./styles/public-buyers.css";
 @import "./styles/public-buyers-hero.css";
 @import "./styles/public-sellers-hero.css";

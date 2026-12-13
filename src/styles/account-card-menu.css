@@ -1,0 +1,8 @@
+/* Persona card opens the account drop-down. */
+.acct-card:hover, .acct-card[data-state="open"] { border-color: #CBD2DC; background: #FAFBFC; }
+.acct-card:hover .acct-card-icon, .acct-card[data-state="open"] .acct-card-icon { background: #F2F4F7; border-color: #E6E8ED; }
+.acct-menu .acct-menu-row { display: flex; align-items: center; border-radius: 10px; padding: 10px 12px; font-size: 15px; line-height: 1.25; color: #151A28; cursor: pointer; }
+.acct-menu .acct-menu-row:hover, .acct-menu .acct-menu-row[data-highlighted] { background: #EEA843; color: #151A28; }
+.acct-menu .acct-menu-out, .acct-menu .acct-menu-out:hover, .acct-menu .acct-menu-out[data-highlighted] { color: #DC2626; }
+.acct-menu .acct-menu-out:hover, .acct-menu .acct-menu-out[data-highlighted] { background: #FEF2F2; }
+#app-sidebar-nav, [data-mkt-view] nav { overflow-x: hidden; }

@@ -22,26 +22,13 @@ import { ROLE_LABELS } from "@/lib/permissions";
 import { useIsMarketplace, usePersona } from "@/hooks/use-marketplace";
 import { RailTip, useRailCopy } from "@/components/marketplace/rail-tip";
 
-export function UserMenu({ collapsed = false }: { collapsed?: boolean }) {
+/** Shared sign-out for every account menu. */
+export function useMenuSignOut() {
   const navigate = useNavigate();
   const qc = useQueryClient();
-  const { data } = useSessionContext();
   const onLogout = useServerFn(recordLogout);
   const [busy, setBusy] = useState(false);
   const { t } = useTranslation();
-
-  const u = data?.user;
-  const initials =
-    (u?.firstName?.[0] ?? "") + (u?.lastName?.[0] ?? "") ||
-    (u?.email?.[0]?.toUpperCase() ?? "?");
-  const name = [u?.firstName, u?.lastName].filter(Boolean).join(" ") || u?.email || "Signed in";
-  const isMarket = useIsMarketplace();
-  const { persona } = usePersona();
-  const baseRole = data?.roles[0] ? ROLE_LABELS[data.roles[0]] : "—";
-  const roleLabel = isMarket ? (persona === "buyer" ? "Buyer" : persona === "advisor" ? "Advisor" : "Seller") : baseRole;
-  const { c } = useRailCopy();
-  const railTip = `${name} · ${isMarket ? c(roleLabel) : roleLabel}`;
-
   async function signOut() {
     const wasOnline = onlineManager.isOnline();
     await signOutFromMenu({
@@ -58,6 +45,25 @@ export function UserMenu({ collapsed = false }: { collapsed?: boolean }) {
       logAuditError: () => console.warn("Could not record the logout security event; continuing sign-out."),
     });
   }
+  return { busy, signOut };
+}
+
+export function UserMenu({ collapsed = false }: { collapsed?: boolean }) {
+  const { data } = useSessionContext();
+  const { busy, signOut } = useMenuSignOut();
+  const { t } = useTranslation();
+
+  const u = data?.user;
+  const initials =
+    (u?.firstName?.[0] ?? "") + (u?.lastName?.[0] ?? "") ||
+    (u?.email?.[0]?.toUpperCase() ?? "?");
+  const name = [u?.firstName, u?.lastName].filter(Boolean).join(" ") || u?.email || "Signed in";
+  const isMarket = useIsMarketplace();
+  const { persona } = usePersona();
+  const baseRole = data?.roles[0] ? ROLE_LABELS[data.roles[0]] : "—";
+  const roleLabel = isMarket ? (persona === "buyer" ? "Buyer" : persona === "advisor" ? "Advisor" : "Seller") : baseRole;
+  const { c } = useRailCopy();
+  const railTip = `${name} · ${isMarket ? c(roleLabel) : roleLabel}`;
 
   return (
     <DropdownMenu>

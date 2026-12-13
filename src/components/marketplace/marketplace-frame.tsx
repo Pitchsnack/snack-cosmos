@@ -1,13 +1,15 @@
 import { PipelineSubmenu } from "@/components/pipeline/submenu";
-import { CompanySubmenu } from "@/components/marketplace/company-submenu";
-import { BellRing, BadgeCheck, Megaphone } from "lucide-react";
+import { ApprovalSidebarBadge } from "@/components/approval/approval-banners";
+import { AccountCardMenu } from "@/components/marketplace/account-card-menu";
+import { usePermissions } from "@/hooks/use-session-context";
+import { BadgeCheck, Megaphone } from "lucide-react";
 import {hubIsNew} from '@/lib/reports-hub';
 import { VerificationSidebarChip, VerificationMenuStatus, useVerificationSidebar } from '@/components/company-verification/sidebar';
 import { useVerificationCopy } from '@/components/company-verification/copy';
 import { useEffect, useState } from "react";
 import { BusinessesWantedRow } from "@/components/businesses-wanted/bw-menu";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Building2, LayoutGrid, Shield, Menu, Sun, Moon, UserCircle, Check, MapPin, Briefcase, Crown, FileBarChart, Calculator, Lock, GitBranch, Contact, MessageSquare, Star, ShieldAlert, Handshake, Send } from "lucide-react";
+import { Building2, LayoutGrid, Shield, Menu, Sun, Moon, UserCircle, Check, MapPin, Briefcase, Crown, FileBarChart, Calculator, Lock, GitBranch, Contact, MessageSquare, Star, ShieldAlert, Handshake, Send, Users } from "lucide-react";
 import { isReportOrdered, PadlockTile, PitchsnackTag } from "@/components/my-business/locked-report-page";
 import { PipelineCountBadge, MessagesCountBadge, AdvisorPipelineCountBadge, InvitationsCountBadge } from "@/components/menu-count-badge";
 import { useMyAdvisorFirms } from "@/components/advisor/advisor-my-company";
@@ -236,10 +238,9 @@ export function PersonaCard({ collapsed = false }: { collapsed?: boolean }) {
     const tip = [name, org ?? workspace].filter(Boolean).join(" · ");
     return (
       <div className="flex flex-col items-center px-2 pt-3">
-        <RailTip label={tip}>
-        <div
-          tabIndex={0}
-          aria-label={tip}
+        <AccountCardMenu rail tip={tip}>
+        <button
+          type="button"
           className={cn("relative grid h-9 w-9 place-items-center rounded-[10px] text-[13px]", avatar, " font-bold text-white outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring")}
         >
           {initials}
@@ -248,8 +249,8 @@ export function PersonaCard({ collapsed = false }: { collapsed?: boolean }) {
               <Check className="h-[7px] w-[7px]" strokeWidth={4} />
             </span>
           )}
-        </div>
-        </RailTip>
+        </button>
+        </AccountCardMenu>
         <div role="tablist" aria-label="Persona" className="mt-3 flex flex-col gap-1 rounded-[10px] bg-[var(--mkt-tray)] p-1">
           {parts.map((p) => {
             const Icon = p === "seller" ? Building2 : p === "advisor" ? Handshake : Briefcase;
@@ -283,13 +284,16 @@ export function PersonaCard({ collapsed = false }: { collapsed?: boolean }) {
   }
   return (
     <div data-tour="account" className="space-y-3 border-b border-sidebar-border p-3" style={{ fontFamily: "'DM Sans', system-ui, sans-serif" }}>
-      <div
+      <AccountCardMenu>
+      <button
+        type="button"
         className={cn(
-          "rounded-[14px] border p-4",
+          "acct-card group relative block w-full cursor-pointer rounded-[14px] border p-4 text-left outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring",
           "border-sidebar-border bg-sidebar text-sidebar-foreground shadow-[var(--mkt-card-shadow)]",
         )}
       >
-        <div className="flex items-center gap-3">
+        <span aria-hidden className="acct-card-icon absolute right-2 top-2 grid h-9 w-9 place-items-center rounded-[9px] border border-transparent text-[#374151]"><Menu className="h-5 w-5" /></span>
+        <div className="flex items-center gap-3 pr-9">
           <div
             className={cn(
               "relative grid h-[52px] w-[52px] shrink-0 place-items-center rounded-[14px] text-[18px] font-bold text-white",
@@ -346,7 +350,8 @@ export function PersonaCard({ collapsed = false }: { collapsed?: boolean }) {
             {location}
           </div>
         )}
-      </div>
+      </button>
+      </AccountCardMenu>
       <div
         role="tablist"
         aria-label="Persona"
@@ -410,7 +415,7 @@ function RailDivider() {
 }
 
 /** The role's menu, section by section. The tour reads the same list, so it follows menu changes. */
-export function marketplaceMenu(persona: Persona) {
+export function marketplaceMenu(persona: Persona, opts: { team?: boolean } = {}) {
   const advisor = persona === "advisor";
   const discover: MenuItem[] =
     advisor
@@ -426,15 +431,13 @@ export function marketplaceMenu(persona: Persona) {
         ]
       : [{ to: "/marketplace/browse", label: "Browse investors", icon: LayoutGrid }, { to: "/marketplace/advisors", label: "Browse advisors", icon: Briefcase }, { to: "/marketplace/favourites", label: "My watchlist", icon: Star }];
   const workspace: MenuItem[] =
-    advisor ? [{ to: "/marketplace/my-company", label: "My Company", icon: Building2, exact: false }, { to: "/advisor/pipeline", label: "My Pipeline", icon: GitBranch }, { to: "/advisor/contacts", label: "Contacts", icon: Contact }, { to: "/advisor/messages", label: "Messages", icon: MessageSquare }] : persona === "seller"
+    advisor ? [{ to: "/advisor/pipeline", label: "My Pipeline", icon: GitBranch }, { to: "/advisor/contacts", label: "Contacts", icon: Contact }, { to: "/advisor/messages", label: "Messages", icon: MessageSquare }] : persona === "seller"
       ? [
-          { to: "/my-startups", label: "My Company", icon: Building2, exact: false },
           { to: "/marketplace/pipeline", label: "Pipeline", icon: GitBranch },
           { to: "/marketplace/my-contact", label: "Contacts", icon: Contact },
           { to: "/marketplace/messages", label: "Messages", icon: MessageSquare },
         ]
       : [
-          { to: "/marketplace/my-company", label: "My Company", icon: Building2 },
           { to: "/marketplace/advertisement", label: "Advertisement", icon: Megaphone },
           { to: "/marketplace/pipeline", label: "Pipeline", icon: GitBranch },
           { to: "/marketplace/my-contact", label: "Contacts", icon: Contact },
@@ -443,24 +446,32 @@ export function marketplaceMenu(persona: Persona) {
   // Sellers reach their reports from Pipeline › Reports, in-app notifications and email
   // links; the /my-reports route itself stays live.
   const tools: MenuItem[] = [];
-  const account: MenuItem[] = advisor
-    ? []
-    : [{ to: "/marketplace/notifications", label: "Notifications", icon: BellRing }];
+  // My Company is its own heading; Team stays Control-only (callers pass the same check as before).
+  const company: MenuItem[] = [
+    { to: persona === "seller" ? "/my-startups" : "/marketplace/my-company", label: "My Company page", icon: Building2, exact: false },
+    ...(opts.team && !advisor ? [{ to: "/marketplace/my-company/team", label: "Team", icon: Users }] : []),
+  ];
+  // Account rows (My public profile, Notifications) live in the card's drop-down.
+  const account: MenuItem[] = [];
 
-  return { discover, workspace, tools, account };
+  return { discover, company, workspace, tools, account };
 }
 
 export function MarketplaceEmptyMenu({ collapsed = false }: { collapsed?: boolean }) {
   const { persona } = usePersona();
   const { t } = useTranslation();
-  const { discover, workspace, tools, account } = marketplaceMenu(persona);
+  const { role } = usePersona();
+  const { isControl } = usePermissions();
+  const { discover, company, workspace, tools, account } = marketplaceMenu(persona, { team: isControl && role === "admin" });
+  const companyPath = persona === "seller" ? "/my-startups" : "/marketplace/my-company";
+  const path = useRouterState({ select: (st) => st.location.pathname });
+
   const rc = useRailCopy();
   const vc = useVerificationCopy();
   const verification = useVerificationSidebar(persona === 'seller');
 
   if (collapsed) {
     const railItem = (it: MenuItem) => {
-      if(it.label==="My Company")return <CompanySubmenu key={it.to} collapsed/>;
       if(it.to==="/marketplace/pipeline")return <PipelineSubmenu key={it.to} collapsed/>;
       const locked = it.lock ? !isReportOrdered(it.lock) : false;
       const tip = locked ? `${t(it.label)} · ${rc.c("locked")}` : t(it.label);
@@ -468,7 +479,7 @@ export function MarketplaceEmptyMenu({ collapsed = false }: { collapsed?: boolea
         <RailTip key={it.to} label={tip}>
         <Link
           to={it.to}
-          activeOptions={it.exact === false ? { exact: false } : undefined}
+          activeOptions={it.to === companyPath && path === "/marketplace/my-company/team" ? { exact: true } : it.exact === false ? { exact: false } : undefined}
           aria-label={tip}
           data-flight-target={it.to === "/marketplace/favourites" ? "watchlist" : undefined}
           data-flight-rail={it.to === "/marketplace/favourites" ? "" : undefined}
@@ -477,6 +488,7 @@ export function MarketplaceEmptyMenu({ collapsed = false }: { collapsed?: boolea
           className="relative flex items-center justify-center rounded-lg px-2 py-2.5 transition-colors"
         >
           <it.icon className="h-4 w-4 shrink-0" />
+          {it.to === companyPath && <span className="absolute right-0.5 top-0">{<ApprovalSidebarBadge />}</span>}
           {it.to === '/my-verification' && <VerificationMenuStatus state={verification.data} collapsed />}
           {it.to === "/marketplace/pipeline" && <PipelineCountBadge collapsed />}
           {it.to === "/marketplace/invitations" && <InvitationsCountBadge collapsed />}
@@ -495,6 +507,8 @@ export function MarketplaceEmptyMenu({ collapsed = false }: { collapsed?: boolea
       <div>
         <BusinessesWantedRow collapsed />
         <div className="space-y-1">{discover.map(railItem)}</div>
+        <RailDivider />
+        <div className="space-y-1">{company.map(railItem)}</div>
         {workspace.length > 0 && (
           <>
             <RailDivider />
@@ -513,11 +527,11 @@ export function MarketplaceEmptyMenu({ collapsed = false }: { collapsed?: boolea
     );
   }
 
-  const fullItem = (it: MenuItem) => it.label==="My Company" ? <CompanySubmenu key={it.to}/> : it.to==="/marketplace/pipeline" ? <PipelineSubmenu key={it.to}/> : (
+  const fullItem = (it: MenuItem) => it.to==="/marketplace/pipeline" ? <PipelineSubmenu key={it.to}/> : (
     <Link
       key={it.to}
       to={it.to}
-      activeOptions={it.exact === false ? { exact: false } : undefined}
+      activeOptions={it.to === companyPath && path === "/marketplace/my-company/team" ? { exact: true } : it.exact === false ? { exact: false } : undefined}
       activeProps={MENU_LINK_ACTIVE}
       inactiveProps={MENU_LINK_INACTIVE}
       data-flight-target={it.to === "/marketplace/favourites" ? "watchlist" : undefined}
@@ -526,6 +540,7 @@ export function MarketplaceEmptyMenu({ collapsed = false }: { collapsed?: boolea
       <span className="min-w-0">{it.to === '/my-reports' ? vc('My reports','รายงานของฉัน') : it.to === '/my-verification' ? vc(it.label) : t(it.label)}</span>
       {it.to === '/my-reports' && hubIsNew() && <span className="hub-new">{t("NEW")}</span>}
       {it.to === '/marketplace/advertisement' && <span className="hub-new ml-auto">{vc('NEW','ใหม่')}</span>}
+      {it.to === companyPath && <span className="ml-auto"><ApprovalSidebarBadge /></span>}
       {it.to === '/my-verification' && <VerificationMenuStatus state={verification.data} />}
       {it.to === "/marketplace/pipeline" && <PipelineCountBadge />}
       {it.to === "/marketplace/invitations" && <InvitationsCountBadge />}
@@ -541,6 +556,8 @@ export function MarketplaceEmptyMenu({ collapsed = false }: { collapsed?: boolea
     <div className="space-y-4">
       <BusinessesWantedRow />
       <div data-tour-sec="discover" className="space-y-1">{title("Discover")}{discover.map(fullItem)}</div>
+      <div aria-hidden className="h-px w-full bg-sidebar-border" />
+      <div data-tour-sec="company" className="space-y-1">{title("My Company")}{company.map(fullItem)}</div>
       {workspace.length > 0 && <div data-tour-sec="workspace" className="space-y-1">{title("My Workspace")}{workspace.map(fullItem)}</div>}
       {tools.length > 0 && <div data-tour-sec="tools" className="space-y-1">{title("Tools")}{tools.map(fullItem)}</div>}
       {account.length > 0 && <div data-tour-sec="account" className="space-y-1">{title("Account")}{account.map(fullItem)}</div>}
