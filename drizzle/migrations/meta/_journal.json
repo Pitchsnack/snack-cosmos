@@ -1233,6 +1233,27 @@
       "when": 1797111399159,
       "tag": "0175_deal_discussion_action_policy_initplan",
       "breakpoints": true
+    },
+    {
+      "idx": 176,
+      "version": "7",
+      "when": 1797148267849,
+      "tag": "0176_team_contacts_members_client_leads",
+      "breakpoints": true
+    },
+    {
+      "idx": 177,
+      "version": "7",
+      "when": 1797148299390,
+      "tag": "0177_index_team_workspace_firm",
+      "breakpoints": true
+    },
+    {
+      "idx": 178,
+      "version": "7",
+      "when": 1797148397875,
+      "tag": "0178_atomic_team_member_reassignment",
+      "breakpoints": true
     }
   ]
 }

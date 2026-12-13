@@ -95,6 +95,7 @@ import { Route as AuthenticatedMarketplaceMyCompanyRouteImport } from './routes/
 import { Route as AuthenticatedMarketplaceMyContactRouteImport } from './routes/_authenticated/marketplace.my-contact'
 import { Route as AuthenticatedMarketplaceNotificationsRouteImport } from './routes/_authenticated/marketplace.notifications'
 import { Route as AuthenticatedMarketplacePipelineRouteImport } from './routes/_authenticated/marketplace.pipeline'
+import { Route as AuthenticatedMarketplaceTeamContactRouteImport } from './routes/_authenticated/marketplace.team-contact'
 import { Route as AuthenticatedMyReportsIndexRouteImport } from './routes/_authenticated/my-reports.index'
 import { Route as AuthenticatedMyStartupsIndexRouteImport } from './routes/_authenticated/my-startups.index'
 import { Route as AuthenticatedMyStartupsIdRouteImport } from './routes/_authenticated/my-startups.$id'
@@ -117,6 +118,7 @@ import { Route as AuthenticatedInvestorsIdEditRouteImport } from './routes/_auth
 import { Route as AuthenticatedInvestorsIdPortfolioRouteImport } from './routes/_authenticated/investors.$id.portfolio'
 import { Route as AuthenticatedMarketplaceMyCompanyIndexRouteImport } from './routes/_authenticated/marketplace.my-company.index'
 import { Route as AuthenticatedMarketplaceMyCompanyEditRouteImport } from './routes/_authenticated/marketplace.my-company.edit'
+import { Route as AuthenticatedMarketplaceMyCompanyTeamRouteImport } from './routes/_authenticated/marketplace.my-company.team'
 import { Route as AuthenticatedMarketplacePipelineIndexRouteImport } from './routes/_authenticated/marketplace.pipeline.index'
 import { Route as AuthenticatedMarketplacePipelineAllDealsRouteImport } from './routes/_authenticated/marketplace.pipeline.all-deals'
 import { Route as AuthenticatedMarketplacePipelineHistoryRouteImport } from './routes/_authenticated/marketplace.pipeline.history'
@@ -620,6 +622,12 @@ const AuthenticatedMarketplacePipelineRoute =
     path: '/pipeline',
     getParentRoute: () => AuthenticatedMarketplaceRoute,
   } as any)
+const AuthenticatedMarketplaceTeamContactRoute =
+  AuthenticatedMarketplaceTeamContactRouteImport.update({
+    id: '/team-contact',
+    path: '/team-contact',
+    getParentRoute: () => AuthenticatedMarketplaceRoute,
+  } as any)
 const AuthenticatedMyReportsIndexRoute =
   AuthenticatedMyReportsIndexRouteImport.update({
     id: '/',
@@ -747,6 +755,12 @@ const AuthenticatedMarketplaceMyCompanyEditRoute =
   AuthenticatedMarketplaceMyCompanyEditRouteImport.update({
     id: '/edit',
     path: '/edit',
+    getParentRoute: () => AuthenticatedMarketplaceMyCompanyRoute,
+  } as any)
+const AuthenticatedMarketplaceMyCompanyTeamRoute =
+  AuthenticatedMarketplaceMyCompanyTeamRouteImport.update({
+    id: '/team',
+    path: '/team',
     getParentRoute: () => AuthenticatedMarketplaceMyCompanyRoute,
   } as any)
 const AuthenticatedMarketplacePipelineIndexRoute =
@@ -963,6 +977,7 @@ export interface FileRoutesByFullPath {
   '/marketplace/my-contact': typeof AuthenticatedMarketplaceMyContactRoute
   '/marketplace/notifications': typeof AuthenticatedMarketplaceNotificationsRoute
   '/marketplace/pipeline': typeof AuthenticatedMarketplacePipelineRouteWithChildren
+  '/marketplace/team-contact': typeof AuthenticatedMarketplaceTeamContactRoute
   '/my-startups/$id': typeof AuthenticatedMyStartupsIdRouteWithChildren
   '/my-startups/new': typeof AuthenticatedMyStartupsNewRoute
   '/settings/default-intake': typeof AuthenticatedSettingsDefaultIntakeRoute
@@ -989,6 +1004,7 @@ export interface FileRoutesByFullPath {
   '/investors/$id/edit': typeof AuthenticatedInvestorsIdEditRoute
   '/investors/$id/portfolio': typeof AuthenticatedInvestorsIdPortfolioRoute
   '/marketplace/my-company/edit': typeof AuthenticatedMarketplaceMyCompanyEditRoute
+  '/marketplace/my-company/team': typeof AuthenticatedMarketplaceMyCompanyTeamRoute
   '/marketplace/pipeline/all-deals': typeof AuthenticatedMarketplacePipelineAllDealsRoute
   '/marketplace/pipeline/history': typeof AuthenticatedMarketplacePipelineHistoryRoute
   '/marketplace/pipeline/invitations': typeof AuthenticatedMarketplacePipelineInvitationsRoute
@@ -1084,6 +1100,7 @@ export interface FileRoutesByTo {
   '/marketplace/messages': typeof AuthenticatedMarketplaceMessagesRoute
   '/marketplace/my-contact': typeof AuthenticatedMarketplaceMyContactRoute
   '/marketplace/notifications': typeof AuthenticatedMarketplaceNotificationsRoute
+  '/marketplace/team-contact': typeof AuthenticatedMarketplaceTeamContactRoute
   '/my-startups/new': typeof AuthenticatedMyStartupsNewRoute
   '/settings/default-intake': typeof AuthenticatedSettingsDefaultIntakeRoute
   '/shared-deals/$id': typeof AuthenticatedSharedDealsIdRoute
@@ -1108,6 +1125,7 @@ export interface FileRoutesByTo {
   '/investors/$id/edit': typeof AuthenticatedInvestorsIdEditRoute
   '/investors/$id/portfolio': typeof AuthenticatedInvestorsIdPortfolioRoute
   '/marketplace/my-company/edit': typeof AuthenticatedMarketplaceMyCompanyEditRoute
+  '/marketplace/my-company/team': typeof AuthenticatedMarketplaceMyCompanyTeamRoute
   '/marketplace/pipeline/all-deals': typeof AuthenticatedMarketplacePipelineAllDealsRoute
   '/marketplace/pipeline/history': typeof AuthenticatedMarketplacePipelineHistoryRoute
   '/marketplace/pipeline/invitations': typeof AuthenticatedMarketplacePipelineInvitationsRoute
@@ -1216,6 +1234,7 @@ export interface FileRoutesById {
   '/_authenticated/marketplace/my-contact': typeof AuthenticatedMarketplaceMyContactRoute
   '/_authenticated/marketplace/notifications': typeof AuthenticatedMarketplaceNotificationsRoute
   '/_authenticated/marketplace/pipeline': typeof AuthenticatedMarketplacePipelineRouteWithChildren
+  '/_authenticated/marketplace/team-contact': typeof AuthenticatedMarketplaceTeamContactRoute
   '/_authenticated/my-startups/$id': typeof AuthenticatedMyStartupsIdRouteWithChildren
   '/_authenticated/my-startups/new': typeof AuthenticatedMyStartupsNewRoute
   '/_authenticated/settings/default-intake': typeof AuthenticatedSettingsDefaultIntakeRoute
@@ -1242,6 +1261,7 @@ export interface FileRoutesById {
   '/_authenticated/investors/$id/edit': typeof AuthenticatedInvestorsIdEditRoute
   '/_authenticated/investors/$id/portfolio': typeof AuthenticatedInvestorsIdPortfolioRoute
   '/_authenticated/marketplace/my-company/edit': typeof AuthenticatedMarketplaceMyCompanyEditRoute
+  '/_authenticated/marketplace/my-company/team': typeof AuthenticatedMarketplaceMyCompanyTeamRoute
   '/_authenticated/marketplace/pipeline/all-deals': typeof AuthenticatedMarketplacePipelineAllDealsRoute
   '/_authenticated/marketplace/pipeline/history': typeof AuthenticatedMarketplacePipelineHistoryRoute
   '/_authenticated/marketplace/pipeline/invitations': typeof AuthenticatedMarketplacePipelineInvitationsRoute
@@ -1350,6 +1370,7 @@ export interface FileRouteTypes {
     | '/marketplace/my-contact'
     | '/marketplace/notifications'
     | '/marketplace/pipeline'
+    | '/marketplace/team-contact'
     | '/my-startups/$id'
     | '/my-startups/new'
     | '/settings/default-intake'
@@ -1376,6 +1397,7 @@ export interface FileRouteTypes {
     | '/investors/$id/edit'
     | '/investors/$id/portfolio'
     | '/marketplace/my-company/edit'
+    | '/marketplace/my-company/team'
     | '/marketplace/pipeline/all-deals'
     | '/marketplace/pipeline/history'
     | '/marketplace/pipeline/invitations'
@@ -1471,6 +1493,7 @@ export interface FileRouteTypes {
     | '/marketplace/messages'
     | '/marketplace/my-contact'
     | '/marketplace/notifications'
+    | '/marketplace/team-contact'
     | '/my-startups/new'
     | '/settings/default-intake'
     | '/shared-deals/$id'
@@ -1495,6 +1518,7 @@ export interface FileRouteTypes {
     | '/investors/$id/edit'
     | '/investors/$id/portfolio'
     | '/marketplace/my-company/edit'
+    | '/marketplace/my-company/team'
     | '/marketplace/pipeline/all-deals'
     | '/marketplace/pipeline/history'
     | '/marketplace/pipeline/invitations'
@@ -1602,6 +1626,7 @@ export interface FileRouteTypes {
     | '/_authenticated/marketplace/my-contact'
     | '/_authenticated/marketplace/notifications'
     | '/_authenticated/marketplace/pipeline'
+    | '/_authenticated/marketplace/team-contact'
     | '/_authenticated/my-startups/$id'
     | '/_authenticated/my-startups/new'
     | '/_authenticated/settings/default-intake'
@@ -1628,6 +1653,7 @@ export interface FileRouteTypes {
     | '/_authenticated/investors/$id/edit'
     | '/_authenticated/investors/$id/portfolio'
     | '/_authenticated/marketplace/my-company/edit'
+    | '/_authenticated/marketplace/my-company/team'
     | '/_authenticated/marketplace/pipeline/all-deals'
     | '/_authenticated/marketplace/pipeline/history'
     | '/_authenticated/marketplace/pipeline/invitations'
@@ -2288,6 +2314,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedMarketplacePipelineRouteImport
       parentRoute: typeof AuthenticatedMarketplaceRoute
     }
+    '/_authenticated/marketplace/team-contact': {
+      id: '/_authenticated/marketplace/team-contact'
+      path: '/team-contact'
+      fullPath: '/marketplace/team-contact'
+      preLoaderRoute: typeof AuthenticatedMarketplaceTeamContactRouteImport
+      parentRoute: typeof AuthenticatedMarketplaceRoute
+    }
     '/_authenticated/my-reports/': {
       id: '/_authenticated/my-reports/'
       path: '/'
@@ -2440,6 +2473,13 @@ declare module '@tanstack/react-router' {
       path: '/edit'
       fullPath: '/marketplace/my-company/edit'
       preLoaderRoute: typeof AuthenticatedMarketplaceMyCompanyEditRouteImport
+      parentRoute: typeof AuthenticatedMarketplaceMyCompanyRoute
+    }
+    '/_authenticated/marketplace/my-company/team': {
+      id: '/_authenticated/marketplace/my-company/team'
+      path: '/team'
+      fullPath: '/marketplace/my-company/team'
+      preLoaderRoute: typeof AuthenticatedMarketplaceMyCompanyTeamRouteImport
       parentRoute: typeof AuthenticatedMarketplaceMyCompanyRoute
     }
     '/_authenticated/marketplace/pipeline/': {
@@ -2689,6 +2729,7 @@ const AuthenticatedInvestorsRouteWithChildren =
 
 interface AuthenticatedMarketplaceMyCompanyRouteChildren {
   AuthenticatedMarketplaceMyCompanyEditRoute: typeof AuthenticatedMarketplaceMyCompanyEditRoute
+  AuthenticatedMarketplaceMyCompanyTeamRoute: typeof AuthenticatedMarketplaceMyCompanyTeamRoute
   AuthenticatedMarketplaceMyCompanyIndexRoute: typeof AuthenticatedMarketplaceMyCompanyIndexRoute
 }
 
@@ -2696,6 +2737,8 @@ const AuthenticatedMarketplaceMyCompanyRouteChildren: AuthenticatedMarketplaceMy
   {
     AuthenticatedMarketplaceMyCompanyEditRoute:
       AuthenticatedMarketplaceMyCompanyEditRoute,
+    AuthenticatedMarketplaceMyCompanyTeamRoute:
+      AuthenticatedMarketplaceMyCompanyTeamRoute,
     AuthenticatedMarketplaceMyCompanyIndexRoute:
       AuthenticatedMarketplaceMyCompanyIndexRoute,
   }
@@ -2750,6 +2793,7 @@ interface AuthenticatedMarketplaceRouteChildren {
   AuthenticatedMarketplaceMyContactRoute: typeof AuthenticatedMarketplaceMyContactRoute
   AuthenticatedMarketplaceNotificationsRoute: typeof AuthenticatedMarketplaceNotificationsRoute
   AuthenticatedMarketplacePipelineRoute: typeof AuthenticatedMarketplacePipelineRouteWithChildren
+  AuthenticatedMarketplaceTeamContactRoute: typeof AuthenticatedMarketplaceTeamContactRoute
   AuthenticatedMarketplaceIndexRoute: typeof AuthenticatedMarketplaceIndexRoute
 }
 
@@ -2776,6 +2820,8 @@ const AuthenticatedMarketplaceRouteChildren: AuthenticatedMarketplaceRouteChildr
       AuthenticatedMarketplaceNotificationsRoute,
     AuthenticatedMarketplacePipelineRoute:
       AuthenticatedMarketplacePipelineRouteWithChildren,
+    AuthenticatedMarketplaceTeamContactRoute:
+      AuthenticatedMarketplaceTeamContactRoute,
     AuthenticatedMarketplaceIndexRoute: AuthenticatedMarketplaceIndexRoute,
   }
 

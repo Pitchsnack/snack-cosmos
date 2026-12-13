@@ -18,7 +18,8 @@ export async function controlTenantId(sb: Sb): Promise<string | null> {
 export async function adminUserIds(sb: Sb, userIds: (string | null | undefined)[]): Promise<Set<string>> {
   const ids = [...new Set(userIds.filter(Boolean) as string[])];
   if (!ids.length) return new Set();
-  const { data } = await sb.from("users").select("id, account_role").in("id", ids);
+  const { data, error } = await sb.from("users").select("id, account_role").in("id", ids);
+  if (error) throw new Error("Could not verify the managed contact");
   return new Set((data ?? []).filter((u: any) => u.account_role === "admin").map((u: any) => u.id as string));
 }
 

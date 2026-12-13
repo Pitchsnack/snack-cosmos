@@ -5,6 +5,9 @@ export type DiscussionContact = {
   name: string | null;
   title: string | null;
   phone: string | null;
+  email?: string | null;
+  managed?: boolean;
+  team?: string | null;
 };
 export type DealDiscussion = {
   done: DiscussionDone;
@@ -25,9 +28,20 @@ export function discussionReportSubject(seller: boolean): "seller" | "buyer" {
 /** Phone and title never enter the DTO unless the server has established an active NDA. */
 export function ndaDiscussionContact(
   active: boolean,
-  person: { name: string | null; title: string | null; phone: string | null } | null,
+  person: {
+    name: string | null;
+    title: string | null;
+    phone: string | null;
+    email?: string | null;
+    managed?: boolean;
+    team?: string | null;
+  } | null,
 ): DiscussionContact | null {
-  return active && person ? { name: person.name, title: person.title, phone: person.phone } : null;
+  if (!active || !person) return null;
+  const base = { name: person.name, title: person.title, phone: person.phone };
+  return person.managed
+    ? { ...base, email: person.email ?? null, managed: true, team: person.team ?? null }
+    : base;
 }
 
 export function discussionDoneFrom(
@@ -38,7 +52,7 @@ export function discussionDoneFrom(
   legacyBuyerOpen = false,
 ): DiscussionDone {
   return {
-    contact: actions.has(`${dealId}:call`),
+    contact: actions.has(`${dealId}:call`) || actions.has(`${dealId}:email`),
     message: messages.has(`p:${dealId}`),
     report: reports.has(dealId) || legacyBuyerOpen,
     visit: actions.has(`${dealId}:visit`),
@@ -92,11 +106,13 @@ export function discussionCopy(
     const person = [contact?.name, contact?.title].filter(Boolean).join(" · ");
     return {
       title: c(`Contact ${names.other}`, `ติดต่อ ${names.other}`),
-      text: contact?.phone
-        ? person
-        : [person, c("No phone number shared yet.", "ยังไม่มีการแชร์หมายเลขโทรศัพท์")]
-            .filter(Boolean)
-            .join(" · "),
+      text: contact?.managed
+        ? c("Through the PitchSnack team", "ผ่านทีมงาน PitchSnack")
+        : contact?.phone
+          ? person
+          : [person, c("No phone number shared yet.", "ยังไม่มีการแชร์หมายเลขโทรศัพท์")]
+              .filter(Boolean)
+              .join(" · "),
       button: contact?.phone ? c("Call", "โทร") : null,
     };
   }

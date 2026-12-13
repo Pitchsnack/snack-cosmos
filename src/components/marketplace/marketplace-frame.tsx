@@ -8,7 +8,7 @@ import { useVerificationCopy } from '@/components/company-verification/copy';
 import { useEffect, useState } from "react";
 import { BusinessesWantedRow } from "@/components/businesses-wanted/bw-menu";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Building2, LayoutGrid, Shield, Menu, Sun, Moon, UserCircle, Check, MapPin, Briefcase, Crown, FileBarChart, Calculator, Lock, GitBranch, Contact, MessageSquare, Star, ShieldAlert, Handshake, Send } from "lucide-react";
+import { Building2, LayoutGrid, Shield, Menu, Sun, Moon, UserCircle, Check, MapPin, Briefcase, Crown, FileBarChart, Calculator, Lock, GitBranch, Contact, MessageSquare, Star, ShieldAlert, Handshake, Send, Headset } from "lucide-react";
 import { isReportOrdered, PadlockTile, PitchsnackTag } from "@/components/my-business/locked-report-page";
 import { PipelineCountBadge, MessagesCountBadge, AdvisorPipelineCountBadge, InvitationsCountBadge } from "@/components/menu-count-badge";
 import { useMyAdvisorFirms } from "@/components/advisor/advisor-my-company";
@@ -432,6 +432,7 @@ export function marketplaceMenu(persona: Persona) {
           { to: "/my-startups", label: "My Company", icon: Building2, exact: false },
           { to: "/marketplace/pipeline", label: "Pipeline", icon: GitBranch },
           { to: "/marketplace/my-contact", label: "Contacts", icon: Contact },
+          { to: "/marketplace/team-contact", label: "Team contact", icon: Headset },
           { to: "/marketplace/messages", label: "Messages", icon: MessageSquare },
         ]
       : [
@@ -439,6 +440,7 @@ export function marketplaceMenu(persona: Persona) {
           { to: "/marketplace/advertisement", label: "Advertisement", icon: Megaphone },
           { to: "/marketplace/pipeline", label: "Pipeline", icon: GitBranch },
           { to: "/marketplace/my-contact", label: "Contacts", icon: Contact },
+          { to: "/marketplace/team-contact", label: "Team contact", icon: Headset },
           { to: "/marketplace/messages", label: "Messages", icon: MessageSquare },
         ];
   const tools: MenuItem[] =

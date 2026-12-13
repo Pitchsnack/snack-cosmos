@@ -139,6 +139,7 @@ const TH_BASE: Record<string, string> = {
   "My Company": "บริษัทของฉัน",
   Pipeline: "ดีลที่ดำเนินอยู่",
   Contacts: "ผู้ติดต่อ",
+  "Team contact": "ติดต่อทีมงาน",
   Messages: "ข้อความ",
   "My Financials": "งบการเงินของฉัน",
   "Company Valuation": "มูลค่ากิจการ",

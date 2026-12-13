@@ -25,6 +25,7 @@
 @import "./styles/advisor-compact.css";
 @import "./styles/seller-website-setup.css";
 @import "./styles/my-company-scroll.css";
+@import "./styles/team.css";
 @source "../src";
 @import "tw-animate-css";
 

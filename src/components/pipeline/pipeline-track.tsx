@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Building2, Check, FileText, MessageSquare, Phone, X } from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import { Building2, Check, FileText, Mail, MessageSquare, Phone, User, X } from "lucide-react";
 import { HatMark } from "@/components/messages/hat-mark";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
@@ -33,7 +34,7 @@ type Props = PipelineTrackInput & {
   seller?: boolean;
   discussion?: DealDiscussion;
   discussionNames?: { other: string; buyer: string; seller: string };
-  onDiscussionAction?: (key: DiscussionKey) => void;
+  onDiscussionAction?: (key: DiscussionKey, channel?: "call" | "email") => void;
 };
 
 export function PipelineTrack({
@@ -193,7 +194,29 @@ export function PipelineTrack({
                     </span>
                     {copy.title}
                   </h3>
-                  {key === "contact" && discussion?.contact?.phone ? (
+                  {key === "contact" && discussion?.contact?.managed ? (
+                    <>
+                      <p>{copy.text}</p>
+                      {[discussion.contact.name, discussion.contact.title].filter(Boolean).length > 0 && (
+                        <p className="pipeline-discussion-person">
+                          <User size={16} />
+                          {[discussion.contact.name, discussion.contact.title].filter(Boolean).join(" · ")}
+                        </p>
+                      )}
+                      {discussion.contact.phone && (
+                        <p className="pipeline-discussion-phone">
+                          <Phone size={18} />
+                          {discussion.contact.phone}
+                        </p>
+                      )}
+                      {discussion.contact.email && (
+                        <p className="pipeline-discussion-email-line">
+                          <Mail size={16} />
+                          {discussion.contact.email}
+                        </p>
+                      )}
+                    </>
+                  ) : key === "contact" && discussion?.contact?.phone ? (
                     <>
                       <p>{copy.text || "—"}</p>
                       <p className="pipeline-discussion-phone">
@@ -204,32 +227,52 @@ export function PipelineTrack({
                   ) : (
                     <p>{copy.text}</p>
                   )}
-                  {copy.button &&
-                    (key === "contact" && discussion?.contact?.phone ? (
+                  <div className="pipeline-discussion-actions">
+                    {copy.button &&
+                      (key === "contact" && discussion?.contact?.phone ? (
+                        <a
+                          className="pipeline-discussion-action"
+                          href={`tel:${discussion.contact.phone.replace(/\s+/g, "")}`}
+                          onClick={() => {
+                            setOpenDot(null);
+                            onDiscussionAction?.(key, "call");
+                          }}
+                        >
+                          <Phone size={15} />
+                          {copy.button}
+                        </a>
+                      ) : (
+                        <button
+                          type="button"
+                          className="pipeline-discussion-action"
+                          onClick={() => {
+                            setOpenDot(null);
+                            onDiscussionAction?.(key);
+                          }}
+                        >
+                          {key === "contact" && <Phone size={15} />}
+                          {copy.button}
+                        </button>
+                      ))}
+                    {key === "contact" && discussion?.contact?.email && (
                       <a
-                        className="pipeline-discussion-action"
-                        href={`tel:${discussion.contact.phone.replace(/\s+/g, "")}`}
+                        className="pipeline-discussion-action pipeline-discussion-email"
+                        href={`mailto:${discussion.contact.email}`}
                         onClick={() => {
                           setOpenDot(null);
-                          onDiscussionAction?.(key);
+                          onDiscussionAction?.(key, "email");
                         }}
                       >
-                        <Phone size={15} />
-                        {copy.button}
+                        <Mail size={15} />
+                        {c("Email", "ส่งอีเมล")}
                       </a>
-                    ) : (
-                      <button
-                        type="button"
-                        className="pipeline-discussion-action"
-                        onClick={() => {
-                          setOpenDot(null);
-                          onDiscussionAction?.(key);
-                        }}
-                      >
-                        {key === "contact" && <Phone size={15} />}
-                        {copy.button}
-                      </button>
-                    ))}
+                    )}
+                  </div>
+                  {key === "contact" && discussion?.contact?.managed && (
+                    <Link className="pipeline-discussion-team-link" to="/marketplace/team-contact" onClick={() => setOpenDot(null)}>
+                      {c("Team contact ›", "ติดต่อทีมงาน ›")}
+                    </Link>
+                  )}
                 </PopoverContent>
               </Popover>
             );

@@ -43,6 +43,16 @@ beforeEach(async () => {
       "utf8",
     ).replace(/--> statement-breakpoint/g, ""),
   );
+  const teamMigration = readFileSync(
+    new URL(
+      "../../drizzle/migrations/0176_team_contacts_members_client_leads.sql",
+      import.meta.url,
+    ),
+    "utf8",
+  );
+  const actionChanges =
+    teamMigration.match(/ALTER TABLE public\.deal_discussion_actions[^;]+;/g) ?? [];
+  await db.exec(actionChanges.join("\n"));
 });
 afterEach(async () => {
   await db.close();
@@ -55,15 +65,15 @@ async function asUser(user: string) {
 }
 
 describe("private commercial-discussion actions", () => {
-  it("records Call and Visit once per user and deal", async () => {
+  it("records Call, Email and Visit once per user and deal", async () => {
     await asUser(seller);
     await db.query(
-      `INSERT INTO deal_discussion_actions(deal_id,user_id,action) VALUES ('${deal}','${seller}','call'),('${deal}','${seller}','visit')`,
+      `INSERT INTO deal_discussion_actions(deal_id,user_id,action) VALUES ('${deal}','${seller}','call'),('${deal}','${seller}','email'),('${deal}','${seller}','visit')`,
     );
     const { rows } = await db.query<{ action: string }>(
       "SELECT action FROM deal_discussion_actions ORDER BY action",
     );
-    expect(rows.map((row) => row.action)).toEqual(["call", "visit"]);
+    expect(rows.map((row) => row.action)).toEqual(["call", "email", "visit"]);
     await expect(
       db.query(
         `INSERT INTO deal_discussion_actions(deal_id,user_id,action) VALUES ('${deal}','${seller}','call')`,

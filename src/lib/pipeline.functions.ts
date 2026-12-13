@@ -236,9 +236,9 @@ export const myNdaRequestDates = createServerFn({ method: "GET" })
 async function userNames(ids: string[]) {
   if (!ids.length) return {} as Record<string, string>;
   const sb = await admin();
-  const { data } = await sb.from("users").select("id, first_name, last_name, email").in("id", ids);
+  const { data } = await sb.from("users").select("id, first_name, last_name, email, account_role").in("id", ids);
   const m: Record<string, string> = {};
-  for (const u of data ?? []) m[u.id] = [u.first_name, u.last_name].filter(Boolean).join(" ") || u.email;
+  for (const u of data ?? []) m[u.id] = u.account_role === "admin" ? "PitchSnack team" : [u.first_name, u.last_name].filter(Boolean).join(" ") || u.email;
   return m;
 }
 
@@ -398,11 +398,13 @@ export const listPipeline = createServerFn({ method: "GET" })
       it.reports = data.as === "seller" ? { financials: d.financials, valuation: d.valuation } : { financials: !!it.share?.financials, valuation: !!it.share?.valuation };
       if (data.as === "buyer" && !it.share) it.reportSharedAt = null;
     });
-    // Each viewer gets only their own discussion ticks. Phone/title are attached
-    // only for an approved, unexpired NDA on an open deal, matching Contacts.
+    // Each viewer gets only their own discussion ticks. Managed-client details
+    // come only from Team records; admin account profiles are never a fallback.
     if (pipeIds.length) {
+      const { activeContactNda } = await import("./admin-contacts");
+      const contactActive = (r: any) => activeContactNda(r) && !r.ended_at;
       const contactIdOf = (r: any) => data.as === "seller" ? r.buyer_user_id : ownerMap[r.startup_id];
-      const contactIds = [...new Set(rows.filter((r) => ndaActive(r) && r.status !== "ended").map(contactIdOf).filter(Boolean))] as string[];
+      const contactIds = [...new Set(rows.filter(contactActive).map(contactIdOf).filter(Boolean))] as string[];
       const [{ data: actionRows }, { data: sentMessages }, { data: reportOpens }, { data: contactProfiles }, teamIds] = await Promise.all([
         sb.from("deal_discussion_actions").select("deal_id,action").in("deal_id", pipeIds).eq("user_id", context.userId),
         sb.from("marketplace_messages").select("thread_key").in("thread_key", pipeIds.map((id) => `p:${id}`)).eq("sender_id", context.userId),
@@ -414,18 +416,43 @@ export const listPipeline = createServerFn({ method: "GET" })
       const messages = new Set<string>((sentMessages ?? []).map((m: any) => m.thread_key));
       const reports = new Set<string>((reportOpens ?? []).map((r: any) => r.pipeline_id));
       const profiles = Object.fromEntries((contactProfiles ?? []).map((p: any) => [p.user_id, p]));
+      const teamRefs = rows.filter((r) => contactActive(r) && teamIds.has(contactIdOf(r))).map((r) => ({
+        kind: data.as === "seller" ? "buyer" as const : "seller" as const,
+        id: data.as === "seller" ? bpOf(r)?.investor_id : r.startup_id,
+      }));
+      const { controlClientContacts, controlTeamContact } = await import("./team-contact.server");
+      const managedContacts = teamRefs.length ? await controlClientContacts(sb, teamRefs) : new Map();
+      const fallbackTeam = teamRefs.length ? await controlTeamContact(sb) : null;
       items.forEach((it, i) => {
         const r = rows[i];
         const done = discussionDoneFrom(actions, messages, reports, r.id, data.as === "buyer" && !!r.report_viewed_at);
         const personId = contactIdOf(r);
         const team = !!personId && teamIds.has(personId);
         const profile = personId ? profiles[personId] : null;
-        const contact: DealDiscussion["contact"] = ndaDiscussionContact(!!personId && ndaActive(r) && r.status !== "ended", personId ? {
-          name: team ? "PitchSnack team" : names[personId] ?? null,
-          title: team ? null : profile?.title ?? null,
-          phone: team ? null : profile?.phone ?? null,
+        const kind = data.as === "seller" ? "buyer" : "seller";
+        const clientId = data.as === "seller" ? bpOf(r)?.investor_id : r.startup_id;
+        const managed = team && contactActive(r)
+          ? managedContacts.get(`${kind}:${clientId}`) ?? (fallbackTeam ? { ...fallbackTeam, managed: true as const } : null)
+          : null;
+        const contact: DealDiscussion["contact"] = ndaDiscussionContact(!!personId && contactActive(r), personId ? managed ?? {
+          name: names[personId] ?? null,
+          title: profile?.title ?? null,
+          phone: profile?.phone ?? null,
+          email: null,
         } : null);
         it.discussion = { done, contact };
+        if (managed) {
+          if (data.as === "seller") {
+            it.parties.buyerName = managed.name;
+            it.counterparty.person = managed.name;
+            if (!bvOf(r)?.company_name) {
+              const safeCompany = investorMap[bpOf(r)?.investor_id]?.investor_name || "Buyer";
+              it.counterparty.name = safeCompany;
+              it.parties.buyerOrg = safeCompany;
+            }
+          } else it.parties.sellerName = managed.name;
+          if (r.loi_accepted_by && teamIds.has(r.loi_accepted_by)) it.loiAcceptedByName = managed.team;
+        }
       });
     }
 
@@ -467,12 +494,12 @@ const Id = z.object({ id: z.string().uuid() });
 /** Private per-user tick for Call / Invite or Ask to visit; no event, alert or message is sent. */
 export const recordDiscussionAction = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => Id.extend({ action: z.enum(["call", "visit"]) }).parse(d))
+  .inputValidator((d) => Id.extend({ action: z.enum(["call", "email", "visit"]) }).parse(d))
   .handler(async ({ data, context }) => {
     const p = await load(data.id);
     await assertParty(context, p);
-    const active = p.nda_approved_at && !["ended", "declined", "withdrawn", "revoked"].includes(p.status)
-      && (!p.nda_expires_at || Date.parse(p.nda_expires_at) > Date.now());
+    const { activeContactNda } = await import("./admin-contacts");
+    const active = activeContactNda(p) && !p.ended_at;
     if (!active) throw new Error("An approved active NDA is required");
     const { error } = await context.supabase.from("deal_discussion_actions").upsert({
       deal_id: p.id, user_id: context.userId, action: data.action,

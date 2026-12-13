@@ -57,6 +57,22 @@ vi.mock("@/components/ui/popover", async () => {
       R.useContext(Open) ? <section data-open-popover>{children}</section> : null,
   };
 });
+vi.mock("@tanstack/react-router", () => ({
+  Link: ({
+    children,
+    to,
+    ...props
+  }: {
+    children: React.ReactNode;
+    to: string;
+    className?: string;
+    onClick?: () => void;
+  }) => (
+    <a href={to} {...props}>
+      {children}
+    </a>
+  ),
+}));
 import { PipelineTrack } from "../../src/components/pipeline/pipeline-track";
 
 const names = { other: "Buyer Co", buyer: "Buyer Co", seller: "Seller Co" };
@@ -416,5 +432,74 @@ describe("shared track rendering", () => {
     });
     expect(action).toHaveBeenCalledWith("message");
     expect(tree.root.findAllByProps({ "data-open-popover": true })).toHaveLength(0);
+  });
+
+  it("shows a managed client's lead with Call, Email and the Team contact link", async () => {
+    const action = vi.fn();
+    const managed = {
+      name: "Siriporn Chaiyo",
+      title: "Deal Lead",
+      phone: "+66 81 111 1111",
+      email: "siriporn@pitchsnack.com",
+      managed: true,
+      team: "PitchSnack team",
+    };
+    const tree = await render(
+      <PipelineTrack
+        t={t}
+        cur={0}
+        discussionStage
+        discussion={{ done: done(), contact: managed }}
+        discussionNames={names}
+        seller
+        onDiscussionAction={action}
+      />,
+    );
+    await act(async () => {
+      tree.root.findByProps({ "data-discussion": "contact" }).props.onClick();
+    });
+    const text = JSON.stringify(tree.toJSON());
+    expect(text).toContain("Through the PitchSnack team");
+    expect(text).toContain("Siriporn Chaiyo · Deal Lead");
+    expect(text).toContain("siriporn@pitchsnack.com");
+    expect(text).toContain("Team contact ›");
+    const email = tree.root.findByProps({
+      className: "pipeline-discussion-action pipeline-discussion-email",
+    });
+    expect(email.props.href).toBe("mailto:siriporn@pitchsnack.com");
+    await act(async () => {
+      email.props.onClick();
+    });
+    expect(action).toHaveBeenCalledWith("contact", "email");
+  });
+
+  it("omits Call for a managed contact without a phone but keeps Email", async () => {
+    const managed = {
+      name: null,
+      title: null,
+      phone: null,
+      email: "support@pitchsnack.com",
+      managed: true,
+      team: "PitchSnack team",
+    };
+    const tree = await render(
+      <PipelineTrack
+        t={t}
+        cur={0}
+        discussionStage
+        discussion={{ done: done(), contact: managed }}
+        discussionNames={names}
+        seller
+      />,
+    );
+    await act(async () => {
+      tree.root.findByProps({ "data-discussion": "contact" }).props.onClick();
+    });
+    expect(tree.root.findAllByProps({ className: "pipeline-discussion-action" })).toHaveLength(0);
+    expect(
+      tree.root.findAllByProps({
+        className: "pipeline-discussion-action pipeline-discussion-email",
+      }),
+    ).toHaveLength(1);
   });
 });

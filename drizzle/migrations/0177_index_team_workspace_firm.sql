@@ -1,0 +1,1 @@
+CREATE INDEX team_workspaces_firm_id_idx ON public.team_workspaces (firm_id) WHERE firm_id IS NOT NULL;

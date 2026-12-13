@@ -1,3 +1,11 @@
+# Team contacts, members and client leads (Dec 13)
+- [x] Add workspace-scoped team contact/member/client-lead records with server authorization and no invented people or assignments.
+- [x] Build the bilingual Control Team page; leave advisor-firm UI out because current account flows do not let a firm own several clients.
+- [x] Add seller/buyer Team contact navigation and pages using the stored Control contact.
+- [x] Show managed-client lead/team work details only in approved active-NDA Contact pop-overs and Contacts; keep admin identities, Messages and Deal Support unchanged.
+- [x] Add focused access, member/lead, contact/privacy, paging and Thai tests; run TypeScript and automatic checks without sign-ins, browser checks or screenshots.
+- [x] 151 focused and related regression tests pass; TypeScript, new-file lint, diff checks and preview builds pass. The inherited pinned architecture reconciliation still fails against the current tree; no sign-ins, browser checks or screenshots.
+
 # Six-step deal timeline and commercial discussion (Dec 12)
 - [x] Replace the seven-step track with six display steps without changing stored steps; show the unnumbered discussion stage before any open LOI.
 - [x] Add the bilingual Contact, Message, Financial report and Visit company band, private per-user done states, pop-overs and existing chat/report actions.

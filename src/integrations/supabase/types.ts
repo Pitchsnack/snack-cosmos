@@ -7885,6 +7885,148 @@ export type Database = {
           },
         ]
       }
+      team_client_leads: {
+        Row: {
+          client_id: string
+          client_kind: string
+          member_id: string | null
+          set_by: string
+          updated_at: string
+          workspace_key: string
+        }
+        ComputedFields: never
+        Insert: {
+          client_id: string
+          client_kind: string
+          member_id?: string | null
+          set_by: string
+          updated_at?: string
+          workspace_key: string
+        }
+        Update: {
+          client_id?: string
+          client_kind?: string
+          member_id?: string | null
+          set_by?: string
+          updated_at?: string
+          workspace_key?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "team_client_leads_member_id_fkey"
+            columns: ["member_id"]
+            isOneToOne: false
+            referencedRelation: "team_members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "team_client_leads_workspace_key_fkey"
+            columns: ["workspace_key"]
+            isOneToOne: false
+            referencedRelation: "team_workspaces"
+            referencedColumns: ["key"]
+          },
+        ]
+      }
+      team_members: {
+        Row: {
+          created_at: string
+          id: string
+          name: string
+          position: string
+          removed_at: string | null
+          role: string
+          updated_at: string
+          work_email: string
+          work_phone: string | null
+          workspace_key: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          name: string
+          position: string
+          removed_at?: string | null
+          role: string
+          updated_at?: string
+          work_email: string
+          work_phone?: string | null
+          workspace_key: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          name?: string
+          position?: string
+          removed_at?: string | null
+          role?: string
+          updated_at?: string
+          work_email?: string
+          work_phone?: string | null
+          workspace_key?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "team_members_workspace_key_fkey"
+            columns: ["workspace_key"]
+            isOneToOne: false
+            referencedRelation: "team_workspaces"
+            referencedColumns: ["key"]
+          },
+        ]
+      }
+      team_workspaces: {
+        Row: {
+          address: string | null
+          created_at: string
+          email: string
+          firm_id: string | null
+          key: string
+          kind: string
+          name: string | null
+          phone: string | null
+          position: string | null
+          team: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          address?: string | null
+          created_at?: string
+          email: string
+          firm_id?: string | null
+          key: string
+          kind: string
+          name?: string | null
+          phone?: string | null
+          position?: string | null
+          team: string
+          updated_at?: string
+        }
+        Update: {
+          address?: string | null
+          created_at?: string
+          email?: string
+          firm_id?: string | null
+          key?: string
+          kind?: string
+          name?: string | null
+          phone?: string | null
+          position?: string | null
+          team?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "team_workspaces_firm_id_fkey"
+            columns: ["firm_id"]
+            isOneToOne: false
+            referencedRelation: "advisor_firms"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       tenant_features: {
         Row: {
           created_at: string
@@ -8947,6 +9089,10 @@ export type Database = {
         Args: { _tenant_id: string; _user_id: string }
         Returns: boolean
       }
+      can_manage_team_workspace: {
+        Args: { _workspace_key: string }
+        Returns: boolean
+      }
       can_open_report: {
         Args: { _ref: string; _report_key: string; _uid: string }
         Returns: boolean
@@ -9223,6 +9369,16 @@ export type Database = {
       reports_pipeline_nda: {
         Args: { _buyer: string; _pipeline: string }
         Returns: boolean
+      }
+      retire_team_member: {
+        Args: {
+          _actor: string
+          _make_viewer: boolean
+          _member: string
+          _reassign: boolean
+          _replacement: string
+        }
+        Returns: undefined
       }
       role_is: { Args: { _role: string; _uid: string }; Returns: boolean }
       schedule_report_price_edit: {

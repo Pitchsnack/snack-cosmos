@@ -164,11 +164,24 @@ export async function loadMarketplaceContacts(data: {as: ContactView}, context: 
       }
     }
     await Promise.all(contacts.map(async c=>{if(!c.personId)return;const {data:auth,error}=await sb.auth.admin.getUserById(c.personId);if(!error)c.lastActive=auth?.user?.last_sign_in_at||null;}));
-    // Admins of a managed company: one "PitchSnack team" row, never their own details.
+    // Admins of a managed company: only the Team page's lead/contact work details.
     const team = await (await import("@/lib/managed.server")).adminUserIds(sb, [...pidOf.values()]);
-    for (const c of contacts) {
-      if (!team.has(pidOf.get(c) ?? "")) continue;
-      Object.assign(c, { name: "PitchSnack team", role: null, email: "support@pitchsnack.com", phone: null, linkedin: null, team: true, title:null, city:null, country:null, bio:null, memberSince:null, lastActive:null, personId:null });
+    const teamRows = contacts.filter((c) => team.has(pidOf.get(c) ?? "") && c.contactRole !== 'advisor');
+    const { controlClientContacts, controlTeamContact } = await import('./team-contact.server');
+    const projections = teamRows.length ? await controlClientContacts(sb, teamRows.map((c) => ({ kind: c.contactRole as 'seller'|'buyer', id: c.organisationId }))) : new Map();
+    const fallback = teamRows.length ? await controlTeamContact(sb) : null;
+    for (const c of teamRows) {
+      const projected = projections.get(`${c.contactRole}:${c.organisationId}`) ?? (fallback ? { ...fallback, managed: true as const } : null);
+      if (!projected) continue;
+      const company = c.contactRole === 'buyer'
+        ? (invs || []).find((i: any) => i.id === c.organisationId)?.investor_name || c.company
+        : stMap[c.organisationId || '']?.startup_name || c.company;
+      Object.assign(c, {
+        id: `${c.dealId ?? c.contactRole}:${c.contactRole}:${c.organisationId ?? 'team'}:team`,
+        name: projected.name || projected.team, role: null, title: projected.position,
+        email: projected.email, phone: projected.phone, linkedin: null, team: true,
+        company, city: null, country: null, bio: null, memberSince: null, lastActive: null, personId: null,
+      });
     }
     const seenTeam = new Set<string>();
     const out = contacts.filter((c) => !c.team || (!seenTeam.has(`${c.group}|${c.company}`) && !!seenTeam.add(`${c.group}|${c.company}`)));

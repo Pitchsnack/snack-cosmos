@@ -171,9 +171,9 @@ export function TrackingCard({ p, seller, open, onToggle, onEnded, t, starred, o
   };
   const nextAction=dealNextAction(p,seller,t,language==='th');
   const discussionNames={other:p.counterparty.name,buyer:p.parties?.buyerOrg??p.counterparty.name,seller:p.parties?.sellerCompany??p.counterparty.name};
-  const discussionAction=async(key:DiscussionKey)=>{
+  const discussionAction=async(key:DiscussionKey,channel?:'call'|'email')=>{
     if(key==='contact'||key==='visit'){
-      try{await recordDiscussion({data:{id:p.id,action:key==='contact'?'call':'visit'}});await refresh();}catch(e){toast.error((e as Error).message);return;}
+      try{await recordDiscussion({data:{id:p.id,action:key==='contact'?(channel??'call'):'visit'}});await refresh();}catch(e){toast.error((e as Error).message);return;}
     }
     if(key==='contact')return;
     if(key==='report'){setRequestedReport(discussionReportSubject(seller));return;}
