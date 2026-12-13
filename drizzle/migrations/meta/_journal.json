@@ -1254,6 +1254,13 @@
       "when": 1797148397875,
       "tag": "0178_atomic_team_member_reassignment",
       "breakpoints": true
+    },
+    {
+      "idx": 179,
+      "version": "7",
+      "when": 1797189907495,
+      "tag": "0179_message_thread_control_client_agents",
+      "breakpoints": true
     }
   ]
 }
