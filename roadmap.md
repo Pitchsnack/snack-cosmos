@@ -1,3 +1,7 @@
+# Seller menu: My reports row removed (Dec 13)
+- [x] Remove only the sidebar row for My reports from the seller menu; keep the /my-reports route, its legacy redirects, notification and email links, and the Pipeline › Reports link untouched.
+- [x] Verify live in the seller view that the TOOLS heading and the row are gone from the desktop sidebar and the phone drawer, and that /my-reports still opens; 22 reports tests pass, TypeScript clean, build OK.
+
 # Deal timeline label alignment (Dec 13)
 - [x] Centre all four EN/TH labels on their existing dots with 12px slots and two-line wrapping; contain them inside the green box with 16px edge clearance.
 - [x] Verify the real seller List, opened Grid and direct-deal rendering in English and Thai at 1440, 1024 and 390px: 0.008px maximum dot offset, 12px label gaps, 16px band edges, no clipping/page overflow or browser errors; 24 focused tests pass and no deal data changed.

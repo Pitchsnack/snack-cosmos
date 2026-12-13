@@ -1,7 +1,6 @@
 import { PipelineSubmenu } from "@/components/pipeline/submenu";
 import { CompanySubmenu } from "@/components/marketplace/company-submenu";
 import { BellRing, BadgeCheck, Megaphone } from "lucide-react";
-import {FileText} from 'lucide-react';
 import {hubIsNew} from '@/lib/reports-hub';
 import { VerificationSidebarChip, VerificationMenuStatus, useVerificationSidebar } from '@/components/company-verification/sidebar';
 import { useVerificationCopy } from '@/components/company-verification/copy';
@@ -441,12 +440,9 @@ export function marketplaceMenu(persona: Persona) {
           { to: "/marketplace/my-contact", label: "Contacts", icon: Contact },
           { to: "/marketplace/messages", label: "Messages", icon: MessageSquare },
         ];
-  const tools: MenuItem[] =
-    persona === "seller"
-      ? [
-          { to: "/my-reports", label: "My reports", icon: FileText },
-        ]
-      : [];
+  // Sellers reach their reports from Pipeline › Reports, in-app notifications and email
+  // links; the /my-reports route itself stays live.
+  const tools: MenuItem[] = [];
   const account: MenuItem[] = advisor
     ? []
     : [{ to: "/marketplace/notifications", label: "Notifications", icon: BellRing }];
