@@ -120,11 +120,9 @@ export function ReportsHub({
   const legacyTab = initialReportTab ?? (location.search as { tab?: string }).tab;
   const source = (location.search as { from?: string }).from;
   const returnTo =
-    source === "reports"
-      ? "/marketplace/pipeline/reports"
-      : source === "watchlist"
-        ? "/marketplace/pipeline/watchlist"
-        : "/marketplace/pipeline/all-deals";
+    source === "watchlist"
+      ? "/marketplace/pipeline/watchlist"
+      : "/marketplace/pipeline/all-deals";
   const { c, name, date, year } = useHubCopy(mode === "admin");
   const fn = useServerFn(getReportsHub);
   const qc = useQueryClient();

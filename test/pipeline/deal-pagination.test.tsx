@@ -24,7 +24,7 @@ vi.mock("@/hooks/use-pipeline-workspace", () => ({
     deals: { data: state.rows, isPending: false },
     stars: { data: state.stars, isPending: false },
     reports: { data: {} },
-    approved: [],
+    approved: state.rows,
     refresh: state.refresh,
   }),
 }));
@@ -53,6 +53,9 @@ import { PipelineWorkspacePage } from "../../src/components/pipeline/workspace-p
 import { GridDealCard } from "../../src/components/pipeline/grid-card";
 import { TrackingCard } from "../../src/components/pipeline/workspace-cards";
 import { ViewToggle } from "../../src/components/shared/view-toggle";
+import { Button } from "../../src/components/ui/button";
+import { CompareReports, ReportViewer } from "../../src/components/pipeline/pipeline-dialogs";
+import { PIPELINE_PAGES } from "../../src/lib/pipeline-pages";
 import { DealPagination } from "../../src/components/pipeline/deal-pagination";
 
 let tree: ReactTestRenderer | undefined;
@@ -233,5 +236,43 @@ describe("Pipeline deal paging rules", () => {
         .filter((card) => card.props.open)
         .map((card) => card.props.p.id),
     ).toEqual(["deal-12"]);
+  });
+});
+
+
+describe("Option B report access", () => {
+  it("keeps four navigable Pipeline pages without the retired Reports page", () => {
+    expect(PIPELINE_PAGES.map(([key]) => key)).toEqual([
+      "invitations", "all-deals", "watchlist", "history",
+    ]);
+  });
+
+  for (const count of [1, 2]) {
+    it(`buyer comparison requires two shared financial reports (${count} shared)`, async () => {
+      state.seller = false;
+      state.rows = rows(count).map((p) => ({ ...p, share: { financials: true } })) as PipelineRow[];
+      const rendered = await render("all-deals");
+      const compare = rendered.root.findAllByType(Button).find((button) => button.props.variant === "link");
+      if (!compare) throw new Error("Missing comparison action");
+      expect(compare.props.disabled).toBe(count < 2);
+      if (count < 2) return;
+      await act(async () => compare.props.onClick());
+      const dialog = rendered.root.findByType(CompareReports);
+      expect(dialog.props.rows).toBe(state.rows);
+      const chosen = state.rows[1];
+      if (!chosen) throw new Error("Missing second deal");
+      await act(async () => dialog.props.onOpen(chosen));
+      expect(rendered.root.findByType(ReportViewer).props.p).toBe(chosen);
+      await act(async () => dialog.props.onClose());
+      expect(rendered.root.findAllByType(CompareReports)).toHaveLength(0);
+    });
+  }
+
+  it("does not offer buyer comparisons to sellers or on the watchlist", async () => {
+    const rendered = await render("all-deals");
+    expect(rendered.root.findAllByType(Button).filter((button) => button.props.variant === "link")).toHaveLength(0);
+    state.seller = false;
+    await act(async () => rendered.update(<PipelineWorkspacePage page="watchlist" />));
+    expect(rendered.root.findAllByType(Button).filter((button) => button.props.variant === "link")).toHaveLength(0);
   });
 });

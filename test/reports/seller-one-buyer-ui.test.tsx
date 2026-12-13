@@ -74,7 +74,6 @@ import {
   ReportsHubWindow,
   SellerReportsPage,
 } from "../../src/components/reports/reports-hub";
-import { PipelineReports } from "../../src/components/pipeline/workspace-reports";
 import { ReportViewer } from "../../src/components/pipeline/pipeline-dialogs";
 import { resolveHubRequest } from "../../src/lib/reports-hub.functions";
 import {
@@ -345,13 +344,6 @@ describe("seller one-buyer report hosts", () => {
     expect(document.body.textContent).toContain(
       "รายงานของ Second Listing · PS-2002 สำหรับผู้ซื้อรายนี้:",
     );
-  });
-
-  it("Pipeline › Reports uses the same company line and direct report", async () => {
-    await render(<PipelineReports />);
-    expectOneBuyerView(mount);
-    expect(mount.textContent).toContain("Buyer");
-    expect(mount.textContent).toContain("Buyer Two");
   });
 
   it("the one-buyer page uses the deal company, never the first account company", async () => {

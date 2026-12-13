@@ -443,9 +443,9 @@ export function marketplaceMenu(persona: Persona, opts: { team?: boolean } = {})
           { to: "/marketplace/my-contact", label: "Contacts", icon: Contact },
           { to: "/marketplace/messages", label: "Messages", icon: MessageSquare },
         ];
-  // Sellers reach their reports from Pipeline › Reports, in-app notifications and email
-  // links; the /my-reports route itself stays live.
-  const tools: MenuItem[] = [];
+  const tools: MenuItem[] = persona === "seller"
+    ? [{ to: "/my-reports", label: "My reports", icon: FileBarChart }]
+    : [];
   // My Company is its own heading; Team stays Control-only (callers pass the same check as before).
   const company: MenuItem[] = [
     { to: persona === "seller" ? "/my-startups" : "/marketplace/my-company", label: "My Company page", icon: Building2, exact: false },

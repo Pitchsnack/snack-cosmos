@@ -1,6 +1,6 @@
 import type { PipelineRow } from './pipeline.functions';
 import {currentStep,stepDates,waitState} from './pipeline-state';
-export const PIPELINE_PAGES=[['invitations','NDA Invitations','คำเชิญ NDA'],['all-deals','All deals','ดีลทั้งหมด'],['watchlist','Deal watchlist','ดีลที่ติดตาม'],['history','History','ประวัติ'],['reports','Reports','รายงาน']] as const;
+export const PIPELINE_PAGES=[['invitations','NDA Invitations','คำเชิญ NDA'],['all-deals','All deals','ดีลทั้งหมด'],['watchlist','Deal watchlist','ดีลที่ติดตาม'],['history','History','ประวัติ']] as const;
 export type PipelinePageKey=typeof PIPELINE_PAGES[number][0];
 export const pipelineOpen=(p:PipelineRow)=>!['ended','declined','withdrawn','revoked'].includes(p.status);
 export const signedPipelineOpen=(p:PipelineRow)=>pipelineOpen(p)&&!!p.ndaApprovedAt&&(!p.ndaExpiresAt||Date.parse(p.ndaExpiresAt)>Date.now());

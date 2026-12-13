@@ -1,3 +1,8 @@
+# Pipeline Reports — Option B (Dec 13)
+- [x] Remove Reports from Pipeline tabs/submenus and move buyer Compare reports to All deals.
+- [x] Restore seller Tools › My reports and redirect the old Reports address with its deal selection preserved.
+- [x] 75 focused Pipeline/report tests pass; signed-in old-address redirect, four tabs, seller Tools link and seven loaded report rows verified. Desktop/390px checks show no page overflow or runtime errors. Buyer Compare reports correctly stays disabled with one shared financial report; its enabled opening/selection/closing path passes the component test, not a live two-report check.
+
 # Seller menu: My reports row removed (Dec 13)
 - [x] Remove only the sidebar row for My reports from the seller menu; keep the /my-reports route, its legacy redirects, notification and email links, and the Pipeline › Reports link untouched.
 - [x] Verify live in the seller view that the TOOLS heading and the row are gone from the desktop sidebar and the phone drawer, and that /my-reports still opens; 22 reports tests pass, TypeScript clean, build OK.

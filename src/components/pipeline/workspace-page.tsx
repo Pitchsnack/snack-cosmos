@@ -1,9 +1,9 @@
 import { initialPipelineOpen } from "@/lib/pipeline-performance";
 import { DeclineNotice } from "./decline-notice";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Link, useNavigate } from "@tanstack/react-router";
+import { useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { Columns3, FileText } from "lucide-react";
+import { Columns3 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { usePipelineWorkspace } from "@/hooks/use-pipeline-workspace";
@@ -17,7 +17,6 @@ import {
 import { setDealWatchlist, type PipelineRow } from "@/lib/pipeline.functions";
 import { TrackingCard } from "./workspace-cards";
 import { CompareReports, ReportViewer } from "./pipeline-dialogs";
-import { PipelineReports } from "./workspace-reports";
 import { PipelineInvitations } from "./workspace-invitations";
 import { ViewToggle } from "@/components/shared/view-toggle";
 import { usePipelineView } from "@/hooks/use-pipeline-view";
@@ -241,14 +240,7 @@ export function PipelineWorkspacePage({
       "Deals that have ended. They don't count in All deals or in the menu any more.",
       "ดีลที่สิ้นสุดแล้ว ไม่นับรวมในดีลทั้งหมดหรือในเมนูอีกต่อไป",
     ),
-    reports: c(
-      seller
-        ? "What each buyer can see, and what they asked for. Your own reports are in Tools › My reports."
-        : "The reports each seller shared with you, and what's new, deal by deal.",
-      seller
-        ? "ผู้ซื้อแต่ละรายเห็นรายงานใดได้บ้าง และขอรายงานใดไว้ รายงานของท่านเองอยู่ที่ เครื่องมือ › รายงานของฉัน"
-        : "รายงานที่ผู้ขายแต่ละรายแชร์ให้ท่าน และมีอะไรใหม่บ้าง แยกตามดีล",
-    ),
+
   };
   const toggleStar = async (p: PipelineRow) => {
     const on = !(stars.data ?? []).includes(p.id);
@@ -335,27 +327,19 @@ export function PipelineWorkspacePage({
               }}
             />
           )}
-          {page === "reports" &&
-            (seller ? (
-              <Button asChild variant="link">
-                <Link to="/my-reports">
-                  <FileText size={15} />
-                  {c("Tools › My reports", "เครื่องมือ › รายงานของฉัน")}
-                </Link>
-              </Button>
-            ) : (
-              <Button
-                variant="link"
-                disabled={w.approved.filter((p) => p.share?.financials).length < 2}
-                onClick={() => setCompare(true)}
-              >
-                <Columns3 size={15} />
-                {t("Compare reports")}{" "}
-                <span className="pipeline-count-number">
-                  {w.approved.filter((p) => p.share?.financials).length}
-                </span>
-              </Button>
-            ))}
+          {page === "all-deals" && !seller && (
+            <Button
+              variant="link"
+              disabled={w.approved.filter((p) => p.share?.financials).length < 2}
+              onClick={() => setCompare(true)}
+            >
+              <Columns3 size={15} />
+              {t("Compare reports")}{" "}
+              <span className="pipeline-count-number">
+                {w.approved.filter((p) => p.share?.financials).length}
+              </span>
+            </Button>
+          )}
         </div>
       </header>
       {deals.isPending ? (
@@ -367,7 +351,7 @@ export function PipelineWorkspacePage({
             {t("Try again")}
           </Button>
         </div>
-      ) : ["all-deals", "watchlist", "history"].includes(page) ? (
+      ) : (
         <>
           {paged && list.length > 0 && (
             <div ref={countTop} className="pipeline-count-top">
@@ -457,8 +441,6 @@ export function PipelineWorkspacePage({
             />
           )}
         </>
-      ) : (
-        <PipelineReports />
       )}
       {gridDeal && (
         <PipelineGridDialog

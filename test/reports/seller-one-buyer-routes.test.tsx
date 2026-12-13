@@ -9,6 +9,7 @@ const mock = vi.hoisted(() => ({
 }));
 
 vi.mock("@tanstack/react-router", () => ({
+  redirect: (options: Record<string, unknown>) => options,
   Outlet: () => <div data-testid="route-outlet" />,
   createFileRoute: (id: string) => (options: Record<string, unknown>) => ({
     id,
@@ -31,6 +32,7 @@ vi.mock("@/components/reports/reports-hub", () => ({
   },
 }));
 
+import { Route as RetiredReportsRoute } from "../../src/routes/_authenticated/marketplace.pipeline.reports";
 import { Route as ParentRoute } from "../../src/routes/_authenticated/my-reports";
 import { Route as IndexRoute } from "../../src/routes/_authenticated/my-reports.index";
 import { Route as BuyerRoute } from "../../src/routes/_authenticated/my-reports.buyer.$pipelineId";
@@ -89,4 +91,18 @@ describe("seller one-buyer report routes", () => {
     expect(mock.page).toHaveBeenCalledWith({ pipelineId: "deal-b", initialReport: undefined });
     expect(mount.querySelector("[data-report]")?.getAttribute("data-report")).toBe("");
   });
+});
+
+
+describe("retired Pipeline Reports address", () => {
+  for (const search of [{ page: 1 }, { page: 2, deal: "deal-b", open: "deal-b" }]) {
+    it(`redirects to All deals while preserving selection ${JSON.stringify(search)}`, () => {
+      const route = RetiredReportsRoute as unknown as {
+        options: { beforeLoad: (context: { search: typeof search }) => never };
+      };
+      let result: unknown;
+      try { route.options.beforeLoad({ search }); } catch (redirect) { result = redirect; }
+      expect(result).toEqual({ to: "/marketplace/pipeline/all-deals", search, replace: true });
+    });
+  }
 });
