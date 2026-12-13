@@ -65,12 +65,14 @@ export function BrowsePagination({
   th,
   noun,
   compact = false,
+  hideSize = false,
 }: Count & {
   noun?: string;
   compact?: boolean;
+  hideSize?: boolean;
   page: number;
   pages: number;
-  size: PipelinePageSize;
+  size: PipelinePageSize | 10;
   th: boolean;
   onPage: (page: number) => void;
   onSize: (size: PipelinePageSize) => void;
@@ -138,22 +140,24 @@ export function BrowsePagination({
           </div>
         )
       )}
-      <label className="pipeline-per-page">
-        {th ? "ต่อหน้า" : "Per page"}
-        <select
-          value={size}
-          onChange={(e) => {
-            const next = Number(e.target.value);
-            if (next === 12 || next === 24 || next === 48) onSize(next);
-          }}
-        >
-          {PIPELINE_PAGE_SIZES.map((n) => (
-            <option key={n} value={n}>
-              {n}
-            </option>
-          ))}
-        </select>
-      </label>
+      {!hideSize && (
+        <label className="pipeline-per-page">
+          {th ? "ต่อหน้า" : "Per page"}
+          <select
+            value={size}
+            onChange={(e) => {
+              const next = Number(e.target.value);
+              if (next === 12 || next === 24 || next === 48) onSize(next);
+            }}
+          >
+            {PIPELINE_PAGE_SIZES.map((n) => (
+              <option key={n} value={n}>
+                {n}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
     </nav>
   );
 }

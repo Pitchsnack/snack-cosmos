@@ -18,21 +18,39 @@ import { setDealWatchlist, type PipelineRow } from "@/lib/pipeline.functions";
 import { TrackingCard } from "./workspace-cards";
 import { CompareReports, ReportViewer } from "./pipeline-dialogs";
 import { PipelineInvitations } from "./workspace-invitations";
-import { ViewToggle } from "@/components/shared/view-toggle";
+import { DealSearchToolbar } from "./search-toolbar";
+import { DealSearchHighlights } from "./search-highlights";
+import {
+  DEAL_SEARCH_DELAY,
+  searchDeals,
+  dealStage,
+  dealStageCounts,
+  dealPageSize,
+  type DealStage,
+} from "@/lib/pipeline-search";
+import { TH } from "@/i18n/th";
 import { usePipelineView } from "@/hooks/use-pipeline-view";
 import { GridDealCard, PipelineGridDialog, type GridOpen } from "./grid-card";
 import { DealCount, DealPagination } from "./deal-pagination";
-import { paginateDeals, pageAfterPipelineChange } from "@/lib/pipeline-pagination";
+import { paginateDeals } from "@/lib/pipeline-pagination";
 export function PipelineWorkspacePage({
   page,
   deal,
   openId,
   pageNumber = 1,
+  query = "",
+  stage = "all",
+  sortChoice = "step",
+  viewChoice,
 }: {
   page: PipelinePageKey;
   deal?: string;
   openId?: string;
   pageNumber?: number;
+  query?: string;
+  stage?: DealStage | "all";
+  sortChoice?: "step" | "recent";
+  viewChoice?: "grid" | "list";
 }) {
   const w = usePipelineWorkspace();
   const { seller, persona, deals, stars } = w;
@@ -41,18 +59,15 @@ export function PipelineWorkspacePage({
   const c = (en: string, thai: string) => (th ? thai : en);
   const title = PIPELINE_PAGES.find((p) => p[0] === page);
   const [manualOpen, setOpen] = useState<string[] | null>(null),
-    [sort, setSort] = useState("step"),
+    [draftQuery, setDraftQuery] = useState(query),
     [step, setStep] = useState<number | null>(null),
     [compare, setCompare] = useState(false),
     [viewing, setViewing] = useState<PipelineRow | null>(null),
     [gridDeal, setGridDeal] = useState<GridOpen | null>(null);
-  const {
-    view: dealView,
-    persist: persistDealView,
-    show: showDealView,
-    perPage,
-    persistPerPage,
-  } = usePipelineView();
+  const { view: savedDealView, persist: persistDealView, show: showDealView } = usePipelineView();
+  const dealView = viewChoice ?? savedDealView;
+  const perPage = dealPageSize(dealView);
+  const sort = sortChoice;
   const star = useServerFn(setDealWatchlist);
   const nav = useNavigate();
   const heading = useRef<HTMLHeadingElement>(null);
@@ -86,7 +101,7 @@ export function PipelineWorkspacePage({
   }, [deal, deals.data, page, pageNumber, nav]);
   const all = deals.data ?? [];
   const active = all.filter(signedPipelineOpen);
-  const list = (
+  const baseList = (
     page === "history"
       ? all.filter((p) => p.status === "ended")
       : page === "watchlist"
@@ -101,6 +116,10 @@ export function PipelineWorkspacePage({
           ? pipelineStep(b) - pipelineStep(a)
           : Date.parse(b.updatedAt) - Date.parse(a.updatedAt),
     );
+  const thai = (value: string) => TH[value] ?? value;
+  const searched = searchDeals(baseList, query, seller, thai);
+  const stageCounts = dealStageCounts(searched);
+  const list = stage === "all" ? searched : searched.filter((p) => dealStage(p) === stage);
   // Latch the initial choice so sorting or background refresh cannot switch the open deal.
   const paged = page === "all-deals" || page === "watchlist";
   const pagination = paginateDeals(list, pageNumber, perPage);
@@ -113,11 +132,55 @@ export function PipelineWorkspacePage({
           page === "watchlist"
             ? "/marketplace/pipeline/watchlist"
             : "/marketplace/pipeline/all-deals",
-        search: (previous) => ({ ...previous, page: next }),
+        search: (previous) => ({
+          deal: previous.deal,
+          open: previous.open,
+          q: query || undefined,
+          stage,
+          sort,
+          view: dealView,
+          page: next,
+        }),
         replace,
       }),
-    [nav, page],
+    [nav, page, query, stage, sort, dealView],
   );
+  const updateSearch = useCallback(
+    (
+      changes: {
+        q?: string;
+        stage?: DealStage | "all";
+        sort?: "step" | "recent";
+        view?: "grid" | "list";
+      },
+      replace = false,
+    ) => {
+      void nav({
+        to:
+          page === "watchlist"
+            ? "/marketplace/pipeline/watchlist"
+            : "/marketplace/pipeline/all-deals",
+        search: { q: query || undefined, stage, sort, view: dealView, ...changes, page: 1 },
+        replace,
+      });
+    },
+    [nav, page, query, stage, sort, dealView],
+  );
+  useEffect(() => {
+    setDraftQuery(query);
+  }, [query, page, persona]);
+  useEffect(() => {
+    if (!paged || draftQuery.trim() === query) return;
+    const timer = window.setTimeout(
+      () => updateSearch({ q: draftQuery.trim() || undefined }),
+      DEAL_SEARCH_DELAY,
+    );
+    return () => window.clearTimeout(timer);
+  }, [draftQuery, query, paged, updateSearch]);
+  const clearFilters = () => {
+    setDraftQuery("");
+    updateSearch({ q: undefined, stage: "all" });
+  };
   useEffect(() => {
     if (paged && !deals.isPending && !stars.isPending && pageNumber !== pagination.page)
       setPage(pagination.page, true);
@@ -240,7 +303,6 @@ export function PipelineWorkspacePage({
       "Deals that have ended. They don't count in All deals or in the menu any more.",
       "ดีลที่สิ้นสุดแล้ว ไม่นับรวมในดีลทั้งหมดหรือในเมนูอีกต่อไป",
     ),
-
   };
   const toggleStar = async (p: PipelineRow) => {
     const on = !(stars.data ?? []).includes(p.id);
@@ -263,20 +325,17 @@ export function PipelineWorkspacePage({
   const gridDetails = (p: PipelineRow) => {
     showDealView("list");
     void nav({
-      to: "/marketplace/pipeline/all-deals",
+      to:
+        page === "watchlist"
+          ? "/marketplace/pipeline/watchlist"
+          : "/marketplace/pipeline/all-deals",
       search: {
+        q: query || undefined,
+        stage,
+        sort,
+        view: "list",
         deal: p.id,
-        page:
-          Math.floor(
-            active
-              .slice()
-              .sort((a, b) =>
-                sort === "step" && pipelineStep(a) !== pipelineStep(b)
-                  ? pipelineStep(b) - pipelineStep(a)
-                  : Date.parse(b.updatedAt) - Date.parse(a.updatedAt),
-              )
-              .findIndex((row) => row.id === p.id) / perPage,
-          ) + 1,
+        page: Math.floor(list.findIndex((row) => row.id === p.id) / 10) + 1,
       },
     });
   };
@@ -295,38 +354,11 @@ export function PipelineWorkspacePage({
         <div>
           <h1 tabIndex={-1} data-pipeline-title ref={heading}>
             {th ? title?.[2] : title?.[1]}
+            {paged && <span className="deal-total-badge">{baseList.length}</span>}
           </h1>
           <p>{lines[page]}</p>
         </div>
         <div className="pipeline-tools">
-          {paged && (
-            <label>
-              {t("Sort")}{" "}
-              <select
-                value={sort}
-                onChange={(e) => {
-                  setSort(e.target.value);
-                  setPage(pageAfterPipelineChange("sort", pagination.page));
-                }}
-              >
-                <option value="step">{t("Furthest step first")}</option>
-                <option value="recent">{t("Recently updated")}</option>
-              </select>
-            </label>
-          )}
-          {paged && (page !== "watchlist" || list.length > 0) && (
-            <ViewToggle
-              alwaysLabels
-              value={dealView}
-              modes={["grid", "list"]}
-              onChange={(v) => {
-                if (v === "grid" || v === "list") {
-                  persistDealView(v);
-                  setPage(pageAfterPipelineChange("view", pagination.page));
-                }
-              }}
-            />
-          )}
           {page === "all-deals" && !seller && (
             <Button
               variant="link"
@@ -342,6 +374,27 @@ export function PipelineWorkspacePage({
           )}
         </div>
       </header>
+      {paged && (
+        <DealSearchToolbar
+          query={draftQuery}
+          stage={stage}
+          sort={sort}
+          view={dealView}
+          counts={stageCounts}
+          total={searched.length}
+          th={th}
+          onQuery={(next) => {
+            setDraftQuery(next);
+            if (!next) updateSearch({ q: undefined });
+          }}
+          onStage={(next) => updateSearch({ stage: next })}
+          onSort={(next) => updateSearch({ sort: next })}
+          onView={(next) => {
+            persistDealView(next);
+            updateSearch({ view: next });
+          }}
+        />
+      )}
       {deals.isPending ? (
         <p className="pipeline-empty">{t("Loading…")}</p>
       ) : deals.error ? (
@@ -353,80 +406,106 @@ export function PipelineWorkspacePage({
         </div>
       ) : (
         <>
-          {paged && list.length > 0 && (
-            <div ref={countTop} className="pipeline-count-top">
-              <DealCount {...pagination} th={th} />
+          {paged && (
+            <div ref={countTop} className="deal-search-count">
+              <DealCount
+                {...pagination}
+                th={th}
+                suffix={query ? c(` for "${query}"`, ` สำหรับ "${query}"`) : undefined}
+              />
+              {(query || stage !== "all") && (
+                <Button variant="link" onClick={clearFilters}>
+                  {c("Clear search and filter", "ล้างการค้นหาและตัวกรอง")}
+                </Button>
+              )}
             </div>
           )}
-          {paged && dealView === "grid" && list.length > 0 ? (
-            <div className="pipeline-deal-grid">
-              {!list.length && empty(c("No open deals yet", "ยังไม่มีดีลที่เปิดอยู่"))}
-              {visibleList.map((p) => (
-                <GridDealCard
-                  key={p.id}
-                  p={p}
-                  seller={seller}
-                  t={tr}
-                  starred={(stars.data ?? []).includes(p.id)}
-                  onStar={() => void toggleStar(p)}
-                  onOpen={(p, action) => setGridDeal({ p, action })}
-                  onDetails={gridDetails}
-                  onReviewDone={() => void w.refresh()}
-                  reportSummary={w.reports.data?.[p.id]}
-                />
-              ))}
+          {paged && !list.length && (query || stage !== "all") ? (
+            <div className="pipeline-empty deal-filter-empty">
+              <b>{c(`No deals match "${query}"`, `ไม่พบดีลที่ตรงกัน "${query}"`)}</b>
+              <p>
+                {c(
+                  "Try a buyer's name, a deal ref such as PS-1004, or a stage.",
+                  "ลองชื่อผู้ซื้อ รหัสดีลเช่น PS-1004 หรือชื่อระยะ",
+                )}
+              </p>
+              <Button variant="outline" onClick={clearFilters}>
+                {c("Clear search and filter", "ล้างการค้นหาและตัวกรอง")}
+              </Button>
             </div>
           ) : (
-            <div className="pipeline-cards">
-              {!list.length &&
-                empty(
-                  c(
-                    page === "watchlist"
-                      ? "No deals on your watchlist yet"
-                      : page === "history"
-                        ? "No ended deals"
-                        : "No open deals yet",
-                    page === "watchlist"
-                      ? "ยังไม่มีดีลที่ติดตาม"
-                      : page === "history"
-                        ? "ไม่มีดีลที่สิ้นสุดแล้ว"
-                        : "ยังไม่มีดีลที่เปิดอยู่",
-                  ),
-                  page === "watchlist"
-                    ? c(
-                        "Star a deal in All deals (☆ on its card) to keep it here.",
-                        "ติดดาวดีลในดีลทั้งหมด (☆ บนการ์ด) เพื่อเก็บไว้ที่นี่",
-                      )
-                    : page === "history"
-                      ? c(
-                          "A deal shows here when you or the other side withdraw from it.",
-                          "ดีลจะแสดงที่นี่เมื่อท่านหรืออีกฝ่ายถอนตัว",
+            <DealSearchHighlights query={paged ? query : ""}>
+              {paged && dealView === "grid" && list.length > 0 ? (
+                <div className="pipeline-deal-grid">
+                  {!list.length && empty(c("No open deals yet", "ยังไม่มีดีลที่เปิดอยู่"))}
+                  {visibleList.map((p) => (
+                    <GridDealCard
+                      key={p.id}
+                      p={p}
+                      seller={seller}
+                      t={tr}
+                      starred={(stars.data ?? []).includes(p.id)}
+                      onStar={() => void toggleStar(p)}
+                      onOpen={(p, action) => setGridDeal({ p, action })}
+                      onDetails={gridDetails}
+                      onReviewDone={() => void w.refresh()}
+                      reportSummary={w.reports.data?.[p.id]}
+                    />
+                  ))}
+                </div>
+              ) : (
+                <div className="pipeline-cards">
+                  {!list.length &&
+                    empty(
+                      c(
+                        page === "watchlist"
+                          ? "No deals on your watchlist yet"
+                          : page === "history"
+                            ? "No ended deals"
+                            : "No open deals yet",
+                        page === "watchlist"
+                          ? "ยังไม่มีดีลที่ติดตาม"
+                          : page === "history"
+                            ? "ไม่มีดีลที่สิ้นสุดแล้ว"
+                            : "ยังไม่มีดีลที่เปิดอยู่",
+                      ),
+                      page === "watchlist"
+                        ? c(
+                            "Star a deal in All deals (☆ on its card) to keep it here.",
+                            "ติดดาวดีลในดีลทั้งหมด (☆ บนการ์ด) เพื่อเก็บไว้ที่นี่",
+                          )
+                        : page === "history"
+                          ? c(
+                              "A deal shows here when you or the other side withdraw from it.",
+                              "ดีลจะแสดงที่นี่เมื่อท่านหรืออีกฝ่ายถอนตัว",
+                            )
+                          : undefined,
+                    )}
+                  {visibleList.map((p) => (
+                    <TrackingCard
+                      reportSummary={w.reports.data?.[p.id]}
+                      financialOptional={page === "all-deals" || page === "watchlist"}
+                      chatPopup={page === "all-deals" || page === "watchlist"}
+                      key={p.id}
+                      p={p}
+                      seller={seller}
+                      open={open.includes(p.id)}
+                      onToggle={() =>
+                        setOpen(
+                          open.includes(p.id) ? open.filter((id) => id !== p.id) : [...open, p.id],
                         )
-                      : undefined,
-                )}
-              {visibleList.map((p) => (
-                <TrackingCard
-                  reportSummary={w.reports.data?.[p.id]}
-                  financialOptional={page === "all-deals" || page === "watchlist"}
-                  chatPopup={page === "all-deals" || page === "watchlist"}
-                  key={p.id}
-                  p={p}
-                  seller={seller}
-                  open={open.includes(p.id)}
-                  onToggle={() =>
-                    setOpen(
-                      open.includes(p.id) ? open.filter((id) => id !== p.id) : [...open, p.id],
-                    )
-                  }
-                  onEnded={() =>
-                    void nav({ to: "/marketplace/pipeline/history", search: { deal: p.id } })
-                  }
-                  t={tr}
-                  starred={(stars.data ?? []).includes(p.id)}
-                  onStar={page === "history" ? undefined : () => void toggleStar(p)}
-                />
-              ))}
-            </div>
+                      }
+                      onEnded={() =>
+                        void nav({ to: "/marketplace/pipeline/history", search: { deal: p.id } })
+                      }
+                      t={tr}
+                      starred={(stars.data ?? []).includes(p.id)}
+                      onStar={page === "history" ? undefined : () => void toggleStar(p)}
+                    />
+                  ))}
+                </div>
+              )}
+            </DealSearchHighlights>
           )}
           {paged && list.length > 0 && (
             <DealPagination
@@ -434,10 +513,8 @@ export function PipelineWorkspacePage({
               size={perPage}
               th={th}
               onPage={setPage}
-              onSize={(next) => {
-                persistPerPage(next);
-                setPage(pageAfterPipelineChange("size", pagination.page));
-              }}
+              hideSize
+              onSize={() => {}}
             />
           )}
         </>

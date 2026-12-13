@@ -1,3 +1,8 @@
+# All deals and watchlist search toolbar (Dec 13)
+- [x] Add shared bilingual search/stage/sort/view toolbar, authorised visible-text search, highlights and URL history.
+- [x] Keep existing cards/tabs, use List 10 and Grid 12 paging; 45 search/paging, 25 Pipeline and 23 report regressions pass.
+- [x] Verify Control seller/buyer All deals/watchlist, search, stage counts, clear/Escape, Back/refresh, and EN/TH 1440/1024/390 layouts with 40px controls and no overflow/runtime errors. Six requested screenshots delivered; other accounts/tenant/View as permutations were not signed into independently.
+
 # Pipeline Reports — Option B (Dec 13)
 - [x] Remove Reports from Pipeline tabs/submenus and move buyer Compare reports to All deals.
 - [x] Restore seller Tools › My reports and redirect the old Reports address with its deal selection preserved.

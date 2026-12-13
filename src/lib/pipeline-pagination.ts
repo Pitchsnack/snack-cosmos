@@ -9,6 +9,13 @@ export const pipelineDealSearch = zodValidator(
     deal: z.string().optional(),
     open: z.string().optional(),
     page: fallback(z.number().int(), 1).default(1),
+    q: z.string().optional(),
+    stage: fallback(
+      z.enum(["all", "nda", "neg", "loi", "support", "valuation", "legal", "payment"]),
+      "all",
+    ).optional(),
+    sort: fallback(z.enum(["step", "recent"]), "step").optional(),
+    view: fallback(z.enum(["grid", "list"]), "list").optional(),
   }),
 );
 
@@ -17,7 +24,11 @@ export function pipelinePageSize(value: unknown): PipelinePageSize {
   return n === 24 || n === 48 ? n : 12;
 }
 
-export function paginateDeals<T>(rows: readonly T[], requested: number, size: PipelinePageSize) {
+export function paginateDeals<T>(
+  rows: readonly T[],
+  requested: number,
+  size: PipelinePageSize | 10,
+) {
   const pages = Math.max(1, Math.ceil(rows.length / size));
   const page = Math.max(1, Math.min(pages, Number.isFinite(requested) ? Math.trunc(requested) : 1));
   const offset = (page - 1) * size;

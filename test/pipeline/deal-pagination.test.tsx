@@ -35,6 +35,7 @@ vi.mock("@/i18n/language", () => ({
   useTranslation: () => ({ language: "en", t: (s: string) => s }),
   setupText: (s: string) => s,
 }));
+vi.mock("@/components/pipeline/search-toolbar", () => ({ DealSearchToolbar: () => null }));
 vi.mock("@/components/pipeline/decline-notice", () => ({ DeclineNotice: () => null }));
 vi.mock("@/components/pipeline/pipeline-dialogs", () => ({
   CompareReports: () => null,
@@ -52,7 +53,7 @@ vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 import { PipelineWorkspacePage } from "../../src/components/pipeline/workspace-page";
 import { GridDealCard } from "../../src/components/pipeline/grid-card";
 import { TrackingCard } from "../../src/components/pipeline/workspace-cards";
-import { ViewToggle } from "../../src/components/shared/view-toggle";
+import { DealSearchToolbar } from "../../src/components/pipeline/search-toolbar";
 import { Button } from "../../src/components/ui/button";
 import { CompareReports, ReportViewer } from "../../src/components/pipeline/pipeline-dialogs";
 import { PIPELINE_PAGES } from "../../src/lib/pipeline-pages";
@@ -70,7 +71,7 @@ function rows(n: number) {
         ndaApprovedAt: "2026-12-01",
         ndaExpiresAt: null,
         updatedAt: new Date(Date.UTC(2026, 11, 1, 0, n - i)).toISOString(),
-        counterparty: { name: `Counterparty ${i}` },
+        counterparty: { name: `Counterparty ${i}`, sub: "" },
         reports: {},
       }) as PipelineRow,
   );
@@ -105,7 +106,9 @@ async function render(page: "all-deals" | "watchlist", pageNumber = 1) {
 function requestedPage() {
   const call = state.nav.mock.calls.at(-1)?.[0];
   if (!call) throw new Error("No navigation");
-  return call.search({ page: 3, deal: "preserved" });
+  return typeof call.search === "function"
+    ? call.search({ page: 3, deal: "preserved" })
+    : call.search;
 }
 
 describe("Pipeline deal paging rules", () => {
@@ -143,32 +146,26 @@ describe("Pipeline deal paging rules", () => {
   }
   for (const page of ["all-deals", "watchlist"] as const) {
     for (const view of ["list", "grid"] as const) {
-      it(`${page} ${view}: defaults to twelve and supports twenty-four and forty-eight`, async () => {
+      it(`${page} ${view}: uses ten List or twelve Grid deals per page`, async () => {
         storage.set("ps-deals-view", view);
+        storage.set(PIPELINE_PER_PAGE_KEY, "48");
         const rendered = await render(page);
         const Card = view === "grid" ? GridDealCard : TrackingCard;
-        expect(rendered.root.findAllByType(Card)).toHaveLength(12);
-        for (const size of [24, 48] as const) {
-          await act(async () => rendered.root.findByType(DealPagination).props.onSize(size));
-          expect(rendered.root.findAllByType(Card)).toHaveLength(size);
-          expect(storage.get(PIPELINE_PER_PAGE_KEY)).toBe(String(size));
-        }
+        expect(rendered.root.findAllByType(Card)).toHaveLength(view === "grid" ? 12 : 10);
+        expect(rendered.root.findByType(DealPagination).props.hideSize).toBe(true);
       });
-      it(`${page} ${view}: Sort, Per page and view return to page one`, async () => {
+      it(`${page} ${view}: Sort and view return to page one`, async () => {
         storage.set("ps-deals-view", view);
         const rendered = await render(page, 3);
-        const sort = rendered.root.findAllByType("select")[0];
-        if (!sort) throw new Error("Missing sort");
-        await act(async () => sort.props.onChange({ target: { value: "recent" } }));
-        expect(requestedPage()).toEqual({ page: 1, deal: "preserved" });
-        await act(async () => rendered.root.findByType(DealPagination).props.onSize(24));
+        const toolbar = rendered.root.findByType(DealSearchToolbar);
+        await act(async () => toolbar.props.onSort("recent"));
         expect(requestedPage().page).toBe(1);
-        await act(async () =>
-          rendered.root.findByType(ViewToggle).props.onChange(view === "list" ? "grid" : "list"),
-        );
+        expect(requestedPage().sort).toBe("recent");
+        await act(async () => toolbar.props.onView(view === "list" ? "grid" : "list"));
         expect(requestedPage().page).toBe(1);
+        expect(requestedPage().view).toBe(view === "list" ? "grid" : "list");
       });
-      it(`${page} ${view}: changing tabs starts at page one and preserves view and size`, async () => {
+      it(`${page} ${view}: changing tabs starts at page one and preserves view`, async () => {
         storage.set("ps-deals-view", view);
         storage.set(PIPELINE_PER_PAGE_KEY, "24");
         const rendered = await render(page, 2);
@@ -179,15 +176,15 @@ describe("Pipeline deal paging rules", () => {
         );
         const pager = rendered.root.findByType(DealPagination);
         expect(pager.props.page).toBe(1);
-        expect(pager.props.size).toBe(24);
-        expect(rendered.root.findByType(ViewToggle).props.value).toBe(view);
+        expect(pager.props.size).toBe(view === "grid" ? 12 : 10);
+        expect(rendered.root.findByType(DealSearchToolbar).props.view).toBe(view);
       });
     }
   }
   for (const view of ["grid", "list"] as const) {
     it(`watchlist ${view}: removing the last star on page two goes to page one`, async () => {
       storage.set("ps-deals-view", view);
-      state.rows = rows(13);
+      state.rows = rows(view === "grid" ? 13 : 11);
       state.stars = state.rows.map((p) => p.id);
       const rendered = await render("watchlist", 2);
       const Card = view === "grid" ? GridDealCard : TrackingCard;
@@ -200,7 +197,7 @@ describe("Pipeline deal paging rules", () => {
         rendered.update(<PipelineWorkspacePage page="watchlist" pageNumber={2} />),
       );
       expect(requestedPage().page).toBe(1);
-      expect(rendered.root.findAllByType(Card)).toHaveLength(12);
+      expect(rendered.root.findAllByType(Card)).toHaveLength(view === "grid" ? 12 : 10);
     });
     it(`watchlist ${view}: removing a star from a non-empty page keeps that page`, async () => {
       storage.set("ps-deals-view", view);
@@ -235,15 +232,17 @@ describe("Pipeline deal paging rules", () => {
         .findAllByType(TrackingCard)
         .filter((card) => card.props.open)
         .map((card) => card.props.p.id),
-    ).toEqual(["deal-12"]);
+    ).toEqual(["deal-10"]);
   });
 });
-
 
 describe("Option B report access", () => {
   it("keeps four navigable Pipeline pages without the retired Reports page", () => {
     expect(PIPELINE_PAGES.map(([key]) => key)).toEqual([
-      "invitations", "all-deals", "watchlist", "history",
+      "invitations",
+      "all-deals",
+      "watchlist",
+      "history",
     ]);
   });
 
@@ -252,7 +251,9 @@ describe("Option B report access", () => {
       state.seller = false;
       state.rows = rows(count).map((p) => ({ ...p, share: { financials: true } })) as PipelineRow[];
       const rendered = await render("all-deals");
-      const compare = rendered.root.findAllByType(Button).find((button) => button.props.variant === "link");
+      const compare = rendered.root
+        .findAllByType(Button)
+        .find((button) => button.props.variant === "link");
       if (!compare) throw new Error("Missing comparison action");
       expect(compare.props.disabled).toBe(count < 2);
       if (count < 2) return;
@@ -270,9 +271,13 @@ describe("Option B report access", () => {
 
   it("does not offer buyer comparisons to sellers or on the watchlist", async () => {
     const rendered = await render("all-deals");
-    expect(rendered.root.findAllByType(Button).filter((button) => button.props.variant === "link")).toHaveLength(0);
+    expect(
+      rendered.root.findAllByType(Button).filter((button) => button.props.variant === "link"),
+    ).toHaveLength(0);
     state.seller = false;
     await act(async () => rendered.update(<PipelineWorkspacePage page="watchlist" />));
-    expect(rendered.root.findAllByType(Button).filter((button) => button.props.variant === "link")).toHaveLength(0);
+    expect(
+      rendered.root.findAllByType(Button).filter((button) => button.props.variant === "link"),
+    ).toHaveLength(0);
   });
 });

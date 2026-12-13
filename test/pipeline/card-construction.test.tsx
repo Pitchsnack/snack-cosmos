@@ -92,6 +92,14 @@ vi.mock("@/components/pipeline/deal-agreements", () => ({
   DealAgreementStrip: () => null,
 }));
 vi.mock("@/components/pipeline/decline-notice", () => ({ DeclineNotice: () => null }));
+vi.mock("@/components/pipeline/search-toolbar", () => ({
+  DealSearchToolbar: ({ view, onView }: any) => (
+    <>
+      <button aria-label="Grid view" onClick={() => onView("grid")} />
+      <button aria-label="List view" onClick={() => onView("list")} />
+    </>
+  ),
+}));
 vi.mock("@/components/pipeline/workspace-reports", () => ({ PipelineReports: () => null }));
 vi.mock("@/components/pipeline/workspace-invitations", () => ({ PipelineInvitations: () => null }));
 vi.mock("@/components/hidden-profile/bits", () => ({
@@ -212,22 +220,33 @@ it("the real workspace renders its first card open immediately, without another 
   expect(cards[1]?.findAllByType("input")).toHaveLength(0);
   expect(cards[0]?.props.p.id).toBe("b");
   await act(async () => {
-    tree?.root
-      .findAllByType("select")
-      .find((select) => select.props.value === "step")
-      ?.props.onChange({ target: { value: "recent" } });
+    tree?.update(
+      <Profiler id="workspace" onRender={commits}>
+        <PipelineWorkspacePage page="all-deals" sortChoice="recent" />
+      </Profiler>,
+    );
   });
   const sorted = tree.root.findAllByType(TrackingCard);
   expect(sorted[0]?.props.p.id).toBe("a");
   expect(sorted.map((card) => card.props.open)).toEqual([false, true]);
   await act(async () => {
     tree?.root.findByProps({ "aria-label": "Grid view" }).props.onClick();
+    tree?.update(
+      <Profiler id="workspace" onRender={commits}>
+        <PipelineWorkspacePage page="all-deals" sortChoice="recent" viewChoice="grid" />
+      </Profiler>,
+    );
   });
   const grid = tree.root.findAllByType(GridDealCard);
   expect(grid.map((card) => card.props.p.id)).toEqual(["a", "b"]);
   expect(tree.root.findAllByType(TrackingCard)).toHaveLength(0);
   await act(async () => {
     tree?.root.findByProps({ "aria-label": "List view" }).props.onClick();
+    tree?.update(
+      <Profiler id="workspace" onRender={commits}>
+        <PipelineWorkspacePage page="all-deals" sortChoice="recent" viewChoice="list" />
+      </Profiler>,
+    );
   });
   expect(tree.root.findAllByType(TrackingCard)).toHaveLength(2);
 });
@@ -235,7 +254,16 @@ it("the real workspace renders its first card open immediately, without another 
 it("an NDA request card has no track or commercial-discussion dots", async () => {
   let tree: ReactTestRenderer | undefined;
   await act(async () => {
-    tree = create(<TrackingCard p={{ ...p, ndaApprovedAt: null }} seller={false} open={false} onToggle={() => {}} onEnded={() => {}} t={(s) => s} />);
+    tree = create(
+      <TrackingCard
+        p={{ ...p, ndaApprovedAt: null }}
+        seller={false}
+        open={false}
+        onToggle={() => {}}
+        onEnded={() => {}}
+        t={(s) => s}
+      />,
+    );
   });
   if (!tree) throw new Error("Missing test render");
   trees.push(tree);

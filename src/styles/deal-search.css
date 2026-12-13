@@ -1,0 +1,210 @@
+:root {
+  --deal-search-line: #e4e6ec;
+  --deal-search-fill: #f6f7f9;
+  --deal-search-focus: #2563eb;
+  --deal-search-ring: #dbeafe;
+  --deal-search-match: #fef3c7;
+  --deal-search-badge: #fff7e6;
+  --deal-search-badge-ink: #b45309;
+}
+.dark {
+  --deal-search-line: var(--border);
+  --deal-search-fill: var(--muted);
+  --deal-search-ring: var(--secondary);
+  --deal-search-match: var(--accent);
+  --deal-search-badge: var(--role-pill-bg);
+  --deal-search-badge-ink: var(--role-pill-fg);
+}
+.pipeline-page-header h1 .deal-total-badge {
+  display: inline-flex;
+  vertical-align: middle;
+  margin-left: 10px;
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.5;
+  background: var(--deal-search-badge);
+  color: var(--deal-search-badge-ink);
+}
+.deal-search-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px;
+  border: 1px solid var(--deal-search-line);
+  border-radius: 14px;
+  background: var(--card);
+  margin-bottom: 10px;
+  min-width: 0;
+}
+.deal-search-input {
+  display: flex;
+  align-items: center;
+  position: relative;
+  flex: 1 1 240px;
+  min-width: 0;
+  height: 40px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: var(--deal-search-fill);
+  color: var(--muted-foreground);
+}
+.deal-search-input:focus-within {
+  border-color: var(--deal-search-focus);
+  box-shadow: 0 0 0 3px var(--deal-search-ring);
+}
+.deal-search-input > svg {
+  position: absolute;
+  left: 12px;
+  pointer-events: none;
+}
+.deal-search-input input {
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  padding: 0 38px;
+  background: transparent;
+  border: 0;
+  outline: none;
+  color: var(--foreground);
+  font-size: 15px;
+}
+.deal-search-input > button {
+  position: absolute;
+  right: 4px;
+  width: 30px;
+  height: 30px;
+}
+.deal-search-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.deal-search-select {
+  height: 40px;
+  width: auto;
+  min-width: 0;
+  gap: 6px;
+  padding: 0 10px;
+  border-color: var(--deal-search-line);
+  border-radius: 10px;
+  box-shadow: none;
+  background: var(--card);
+}
+.deal-search-select b {
+  font-size: 14px;
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+.deal-control-label {
+  font-size: 13px;
+  color: var(--muted-foreground);
+  flex: none;
+}
+.deal-stage-select {
+  max-width: 240px;
+}
+.deal-sort-select {
+  max-width: 225px;
+}
+.deal-search-select:focus {
+  border-color: var(--deal-search-focus);
+  box-shadow: 0 0 0 3px var(--deal-search-ring);
+}
+.deal-search-view {
+  height: 40px;
+}
+.deal-search-count {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+  scroll-margin-top: 16px;
+}
+.deal-search-count > button {
+  padding: 0;
+  height: auto;
+  color: var(--deal-search-focus);
+  white-space: normal;
+  text-align: right;
+}
+.deal-search-highlights {
+  display: contents;
+}
+::highlight(deal-search) {
+  background-color: var(--deal-search-match);
+  color: inherit;
+}
+.deal-filter-empty {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+}
+.deal-filter-empty p {
+  margin: 0;
+}
+.deal-filter-empty b {
+  overflow-wrap: anywhere;
+}
+@container (max-width:1000px) {
+  .deal-search-toolbar {
+    flex-wrap: wrap;
+  }
+  .deal-search-input {
+    flex-basis: 100%;
+  }
+  .deal-search-controls {
+    width: 100%;
+  }
+  .deal-stage-select,
+  .deal-sort-select {
+    flex: 1;
+    max-width: none;
+  }
+}
+@container (max-width:700px) {
+  .pipeline-page-header h1:has(.deal-total-badge) {
+    font-size: 28px;
+  }
+  .deal-search-input input {
+    font-size: 16px;
+  }
+  .deal-search-controls {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+    gap: 10px;
+  }
+  .deal-search-select {
+    width: 100%;
+    padding: 3px 6px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 12px;
+    gap: 0 3px;
+    text-align: left;
+  }
+  .deal-search-select .deal-control-label {
+    font-size: 11px;
+    grid-column: 1;
+    line-height: 14px;
+  }
+  .deal-search-select b {
+    font-size: 12px;
+    grid-column: 1;
+    line-height: 16px;
+  }
+  .deal-search-select > svg {
+    grid-column: 2;
+    grid-row: 1/3;
+    width: 12px;
+  }
+  .deal-search-view {
+    justify-self: end;
+  }
+}
