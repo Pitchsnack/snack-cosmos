@@ -194,7 +194,7 @@ export function PipelineTrack({
                   </button>
                   <div className="pipeline-discussion-heading">
                     <span className="pipeline-discussion-icon">
-                      <Icon size={18} aria-hidden="true" />
+                      <Icon size={16} aria-hidden="true" />
                     </span>
                     <h3>{copy.title}</h3>
                   </div>
@@ -204,7 +204,7 @@ export function PipelineTrack({
                       {[discussion?.contact?.name, discussion?.contact?.title].filter(Boolean)
                         .length > 0 && (
                         <div className="pipeline-discussion-detail pipeline-discussion-person">
-                          <User size={16} aria-hidden="true" />
+                          <User size={15} aria-hidden="true" />
                           <span>
                             {[discussion?.contact?.name, discussion?.contact?.title]
                               .filter(Boolean)
@@ -214,18 +214,18 @@ export function PipelineTrack({
                       )}
                       {discussion?.contact?.phone ? (
                         <div className="pipeline-discussion-detail pipeline-discussion-phone">
-                          <Phone size={16} aria-hidden="true" />
+                          <Phone size={15} aria-hidden="true" />
                           <span>{discussion.contact.phone}</span>
                         </div>
                       ) : copy.contactNote ? (
                         <div className="pipeline-discussion-detail">
-                          <Phone size={16} aria-hidden="true" />
+                          <Phone size={15} aria-hidden="true" />
                           <span>{copy.contactNote}</span>
                         </div>
                       ) : null}
                       {discussion?.contact?.email && (
                         <div className="pipeline-discussion-detail pipeline-discussion-email-line">
-                          <Mail size={16} aria-hidden="true" />
+                          <Mail size={15} aria-hidden="true" />
                           <span>{discussion.contact.email}</span>
                         </div>
                       )}

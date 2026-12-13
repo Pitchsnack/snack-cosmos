@@ -1,3 +1,8 @@
+# Smaller deal-step pop-ups (Dec 13)
+- [x] Reduce only the brief's shared pop-up dimensions to 300px with smaller titles, rows and buttons; keep wording, colours and actions unchanged.
+- [x] Verify all four pop-ups in English and Thai at 1440px and 390px on the seller Lakeshore Capital card, including 16px phone clearance, exact dimensions and no clipping or page overflow.
+- [x] Twenty-four focused regressions and automatic builds pass; seller Contact/Message screenshots delivered in English and Thai; no deal-data changes.
+
 # Standard deal-step pop-ups (Dec 13)
 - [x] Apply one 360px bilingual pop-up style to Contact, Message, Financial report and Visit company without changing their existing actions.
 - [x] Show Contact list, consistent detail rows and a centred authorised Contacts link; preserve active-NDA privacy.
