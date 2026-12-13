@@ -439,7 +439,7 @@ export const listPipeline = createServerFn({ method: "GET" })
           phone: profile?.phone ?? null,
           email: null,
         } : null);
-        it.discussion = { done, contact };
+        it.discussion = { done, contact, ...(contact && clientId ? { contactKey: `${kind}:${clientId}` } : {}) };
         if (managed) {
           if (data.as === "seller") {
             it.parties.buyerName = managed.name;

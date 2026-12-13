@@ -13,6 +13,7 @@ import { FirmCard } from "@/components/advisor/advisor-firm-card";
 import {
   dealAdvisorState, searchAdvisorFirms, inviteAdvisor, withdrawAdvisorInvitation, getAdvisorNda, dealAdvisorProfile,
 } from "@/lib/advisor-pipeline.functions";
+import { useTranslation } from "@/i18n/language";
 import { useDebounced } from "@/hooks/use-debounced";
 
 type Side = "seller" | "buyer";
@@ -170,6 +171,7 @@ export function AdvisorNdaDialog({ dealId, side, onClose }: { dealId: string; si
 }
 
 export function AdvisorProfileDialog({ dealId, side, onClose }: { dealId: string; side: Side; onClose: () => void }) {
+  const {language}=useTranslation();
   const f = useServerFn(dealAdvisorProfile);
   const q = useQuery({ queryKey: ["advisor-profile", dealId, side], queryFn: () => f({ data: { dealId, side } }) });
   return (
@@ -180,6 +182,7 @@ export function AdvisorProfileDialog({ dealId, side, onClose }: { dealId: string
         {q.data && <>
           <FirmCard f={q.data.firm} wide />
           <Caption>Contact</Caption>
+          <Link to="/marketplace/my-contact" search={{contact:`advisor:${q.data.firm.id}`,tab:"advisor"}} className="text-link" onClick={onClose}>{language==='th'?'ข้อมูลติดต่อที่ปรึกษา ›':'Advisor contact ›'}</Link>
           <Rows rows={[["Signed the NDA", q.data.signer ? [q.data.signer.name, q.data.signer.title].filter(Boolean).join(" · ") : "—"], ["Email", q.data.firm.email ?? "—"], ["Phone", q.data.firm.phone ?? "—"]]} />
         </>}
       </div>

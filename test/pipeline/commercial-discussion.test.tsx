@@ -434,7 +434,7 @@ describe("shared track rendering", () => {
     expect(tree.root.findAllByProps({ "data-open-popover": true })).toHaveLength(0);
   });
 
-  it("shows a managed client's lead with Call, Email and the Team contact link", async () => {
+  it("shows a managed client's lead with Call, Email and the buyer Contacts link", async () => {
     const action = vi.fn();
     const managed = {
       name: "Siriporn Chaiyo",
@@ -449,6 +449,7 @@ describe("shared track rendering", () => {
         t={t}
         cur={0}
         discussionStage
+        contactKey="buyer:buyer-company"
         discussion={{ done: done(), contact: managed }}
         discussionNames={names}
         seller
@@ -462,7 +463,9 @@ describe("shared track rendering", () => {
     expect(text).toContain("Through the PitchSnack team");
     expect(text).toContain("Siriporn Chaiyo · Deal Lead");
     expect(text).toContain("siriporn@pitchsnack.com");
-    expect(text).toContain("Team contact ›");
+    const contactLink=tree.root.findByProps({className:"pipeline-discussion-team-link"});
+    expect(contactLink.props.to).toBe("/marketplace/my-contact");
+    expect(contactLink.props.search).toEqual({contact:"buyer:buyer-company",tab:"buyer"});
     const email = tree.root.findByProps({
       className: "pipeline-discussion-action pipeline-discussion-email",
     });
@@ -487,6 +490,7 @@ describe("shared track rendering", () => {
         t={t}
         cur={0}
         discussionStage
+        contactKey="buyer:buyer-company"
         discussion={{ done: done(), contact: managed }}
         discussionNames={names}
         seller

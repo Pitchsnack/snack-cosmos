@@ -104,7 +104,7 @@ function TeamWorkspace() {
     if (page !== resolvedPage) setPage(resolvedPage);
   }, [page, resolvedPage]);
   const refresh = async () => {
-    await queryClient.invalidateQueries({ queryKey: ["control-team-workspace"] });
+    await Promise.all([queryClient.invalidateQueries({ queryKey: ["control-team-workspace"] }), queryClient.invalidateQueries({ queryKey: ["pitchsnack-team-contact"] })]);
   };
   const run = async (work: () => Promise<unknown>) => {
     setBusy(true);
@@ -207,8 +207,8 @@ function TeamWorkspace() {
                 <h2 id="team-contact-heading">{c("Team contact", "ติดต่อทีมงาน")}</h2>
                 <p>
                   {c(
-                    "Shown when a client has no lead, and on every seller's and buyer's Team contact page.",
-                    "แสดงเมื่อลูกค้ายังไม่มีผู้รับผิดชอบ และในหน้า “ติดต่อทีมงาน” ของผู้ขายและผู้ซื้อทุกคน",
+                    "Shown when a client has no lead, and in every seller's and buyer's Contacts, under PitchSnack.",
+                    "แสดงเมื่อลูกค้ายังไม่มีผู้ดูแล และในหน้าผู้ติดต่อของผู้ขายและผู้ซื้อทุกราย ใต้แท็บ PitchSnack",
                   )}
                 </p>
               </div>

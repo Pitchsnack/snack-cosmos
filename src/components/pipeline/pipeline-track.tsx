@@ -33,6 +33,7 @@ type Props = PipelineTrackInput & {
   language?: "en" | "th";
   seller?: boolean;
   discussion?: DealDiscussion;
+  contactKey?: string;
   discussionNames?: { other: string; buyer: string; seller: string };
   onDiscussionAction?: (key: DiscussionKey, channel?: "call" | "email") => void;
 };
@@ -43,6 +44,7 @@ export function PipelineTrack({
   language = "en",
   seller = false,
   discussion,
+  contactKey,
   discussionNames = { other: "", buyer: "", seller: "" },
   onDiscussionAction,
   ...input
@@ -268,9 +270,9 @@ export function PipelineTrack({
                       </a>
                     )}
                   </div>
-                  {key === "contact" && discussion?.contact?.managed && (
-                    <Link className="pipeline-discussion-team-link" to="/marketplace/team-contact" onClick={() => setOpenDot(null)}>
-                      {c("Team contact ›", "ติดต่อทีมงาน ›")}
+                  {key === "contact" && discussion?.contact && contactKey && (
+                    <Link className="pipeline-discussion-team-link" to="/marketplace/my-contact" search={{ contact: contactKey, tab: seller ? "buyer" : "seller" }} onClick={() => setOpenDot(null)}>
+                      {seller ? c("Buyer contact ›", "ข้อมูลติดต่อผู้ซื้อ ›") : c("Seller contact ›", "ข้อมูลติดต่อผู้ขาย ›")}
                     </Link>
                   )}
                 </PopoverContent>

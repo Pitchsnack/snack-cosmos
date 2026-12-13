@@ -21,3 +21,5 @@
 - Buyer profiles use independent id keys with one primary row per user; Control-added profiles are ordinary non-primary buyer_profiles rows linked by investor_id. Verification joins that row's approval and the separate verified record; wizard.bp is rollback-only, never a read/write fallback for Control-added profiles.
 - Seller Browse/Watchlist share loadSellerFavourites' investor-keyed NDA gate for both status and private reads; account-only legacy deals resolve only to the primary profile, preventing cross-profile disclosure.
 - Control clients: control-clients.server.ts is the one rule (run_by='pitchsnack', never buyer-report companies); startup_ownership agents act only for Control clients, staff means is_control, and counterparty contacts mask any Admin account, so founder-run businesses keep their own routing.
+
+- Contact deep links select only authorized Contacts DTOs by role and organisation; the shared stored team-contact query supplies the read-only PitchSnack row across role/Admin pages, so links never grant access or duplicate editable contact state.

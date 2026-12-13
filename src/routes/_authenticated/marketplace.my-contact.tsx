@@ -1,6 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { MarketplaceContactsPage } from "@/components/contacts/marketplace-contacts-page";
+import { contactSearchValidation } from "@/lib/contact-links";
 export const Route = createFileRoute("/_authenticated/marketplace/my-contact")({
+  validateSearch: contactSearchValidation,
   head: () => ({
     meta: [
       { title: "Contacts — PitchSnack" },

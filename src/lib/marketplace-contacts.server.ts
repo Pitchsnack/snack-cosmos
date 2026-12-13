@@ -1,3 +1,4 @@
+import { contactCompanyDedupKey } from './contact-links';
 import type { ContactPerson, MyCard } from './contacts.functions';
 import { activeContactNda } from './admin-contacts';
 import { activeAdvisorContact, investorClassification, type ContactView } from './marketplace-contacts';
@@ -83,7 +84,7 @@ export async function loadMarketplaceContacts(data: {as: ContactView}, context: 
       const sides: ('seller'|'buyer')[]=data.as==='advisor'?['seller','buyer']:[data.as==='seller'?'buyer':'seller'];
       for(const side of sides) {
         const pid=side==='buyer'?r.buyer_user_id:ownerOf[r.startup_id];
-        const sk=side==='buyer'&&r.investor_id?`${side}:${pid}:${r.investor_id}`:`${side}:${pid}`;
+        const sk=contactCompanyDedupKey(side,side==='buyer'?r.investor_id:r.startup_id,pid);
         if(!pid || seen.has(sk))continue;
         seen.add(sk);
         const u=users[pid], p=profs[pid]||{}, st=stMap[r.startup_id]||{}, bp0=buyerOf[pid], bp=side==='buyer'&&r.investor_id&&bp0?.investor_id!==r.investor_id?{investor_id:r.investor_id,ref_no:null,investor:(invs||[]).find((i:any)=>i.id===r.investor_id)}:bp0, inv=bp?.investor;
@@ -182,7 +183,7 @@ export async function loadMarketplaceContacts(data: {as: ContactView}, context: 
       });
     }
     const seenTeam = new Set<string>();
-    const out = contacts.filter((c) => !c.team || (!seenTeam.has(`${c.group}|${c.company}`) && !!seenTeam.add(`${c.group}|${c.company}`)));
+    const out = contacts.filter((c) => !c.team || (!seenTeam.has(`${c.contactRole}|${c.organisationId}`) && !!seenTeam.add(`${c.contactRole}|${c.organisationId}`)));
     return { my, contacts: out, visibleTo: new Set(out.filter(c=>c.contactRole!=='advisor').map(c=>`${c.contactRole}:${c.personId||c.company}`)).size };
 
 }

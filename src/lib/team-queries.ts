@@ -10,5 +10,6 @@ export const teamWorkspaceQuery = queryOptions({
 export const pitchSnackTeamContactQuery = queryOptions({
   queryKey: ["pitchsnack-team-contact"],
   queryFn: () => getPitchSnackTeamContact(),
-  staleTime: 30_000,
+  staleTime: 0,
+  refetchInterval: 30_000,
 });

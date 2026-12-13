@@ -72,10 +72,10 @@ export const getPitchSnackTeamContact = createServerFn({ method: "GET" })
     if (!userId) throw new Error("Forbidden");
     const { data: me } = await context.supabase
       .from("users")
-      .select("account_role")
+      .select("account_role,advisor_view")
       .eq("id", userId)
       .maybeSingle();
-    if (!me?.account_role || !["seller", "buyer", "admin"].includes(me.account_role))
+    if (!me?.account_role || (!me.advisor_view && !["seller", "buyer", "admin"].includes(me.account_role)))
       throw new Error("Forbidden");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     return (await import("./team-contact.server")).controlTeamContact(supabaseAdmin);

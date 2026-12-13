@@ -10,6 +10,7 @@ export type DiscussionContact = {
   team?: string | null;
 };
 export type DealDiscussion = {
+  contactKey?: string;
   done: DiscussionDone;
   contact: DiscussionContact | null;
 };

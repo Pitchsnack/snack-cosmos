@@ -220,7 +220,7 @@ export function TrackingCard({ p, seller, open, onToggle, onEnded, t, starred, o
           </span>
         </div>
       </div>
-      {!pendingNda&&<div className="px-5 pb-[18px] [&>*]:!mt-4"><PipelineTrack cur={cur} t={t} seller={seller} language={language} discussion={p.discussion} discussionNames={discussionNames} onDiscussionAction={(key)=>void discussionAction(key)} discussionStage={discussionStage} financialDone={financialDone} financialOptional={financialOptional} valuationDone={optionalStageComplete(p,seller,"valuation")} legalDone={optionalStageComplete(p,seller,"legal")} paymentPending={paymentConfirmationPending(p,seller)} {...(wd ? { endedOn: `${t("withdrawn")} ${day(wd.at)}` } : {})} /></div>}
+      {!pendingNda&&<div className="px-5 pb-[18px] [&>*]:!mt-4"><PipelineTrack contactKey={p.discussion?.contactKey} cur={cur} t={t} seller={seller} language={language} discussion={p.discussion} discussionNames={discussionNames} onDiscussionAction={(key,channel)=>void discussionAction(key,channel)} discussionStage={discussionStage} financialDone={financialDone} financialOptional={financialOptional} valuationDone={optionalStageComplete(p,seller,"valuation")} legalDone={optionalStageComplete(p,seller,"legal")} paymentPending={paymentConfirmationPending(p,seller)} {...(wd ? { endedOn: `${t("withdrawn")} ${day(wd.at)}` } : {})} /></div>}
       {!wd && <DealAgreements p={p} seller={seller} onNda={() => setDlg('nda')} onLoi={() => setDlg('loi')} />}
       <div className={cn("grid transition-[grid-template-rows] duration-[250ms] ease-in-out motion-reduce:transition-none", open ? "grid-rows-[1fr]" : "grid-rows-[0fr]")}>
         <div className="min-h-0 overflow-hidden" inert={!open || undefined}>

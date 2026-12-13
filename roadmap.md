@@ -1,3 +1,8 @@
+# Contact links and PitchSnack Contacts tab
+- [x] Link deal contacts to authorized company rows with typed Contacts search.
+- [x] Move the stored team contact into Marketplace/advisor/Admin Contacts and redirect the old page.
+- [x] Update bilingual Team copy, run focused tests, and capture EN/TH screens.
+
 # Team contacts, members and client leads (Dec 13)
 - [x] Add workspace-scoped team contact/member/client-lead records with server authorization and no invented people or assignments.
 - [x] Build the bilingual Control Team page; leave advisor-firm UI out because current account flows do not let a firm own several clients.

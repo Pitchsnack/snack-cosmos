@@ -63,7 +63,7 @@ vi.mock("@/components/ui/dialog", () => ({
 }));
 
 import { TeamPage } from "../../src/components/team/team-page";
-import { TeamContactPage } from "../../src/components/team/team-contact-page";
+
 
 const members: TeamWorkspaceDTO["members"] = [
   {
@@ -264,30 +264,5 @@ describe("Control Team page", () => {
       node.props["aria-label"]?.startsWith?.("ผู้รับผิดชอบของ "),
     )[0];
     expect(content(leadSelect?.props.children)).not.toContain("View Only");
-  });
-});
-
-describe("seller and buyer Team contact page", () => {
-  it("shows stored rows, Help desk, Email, Call and Copy", async () => {
-    state.persona = "buyer";
-    const tree = await render(<TeamContactPage />);
-    expect(text(tree)).toContain("your investor profile");
-    expect(text(tree)).toContain("PitchSnack · Bangkok, Thailand");
-    expect(text(tree)).toContain("Message the team");
-    expect(
-      tree.root.findAllByProps({ href: "mailto:support@pitchsnack.com" }).length,
-    ).toBeGreaterThan(0);
-    expect(tree.root.findAllByProps({ href: "tel:+6620000000" }).length).toBeGreaterThan(0);
-    await click(button(tree, "Copy")!);
-    expect(calls.copy).toHaveBeenCalledWith("support@pitchsnack.com");
-  });
-
-  it("uses the exact Thai wording and Bangkok address", async () => {
-    state.language = "th";
-    const tree = await render(<TeamContactPage />);
-    expect(text(tree)).toContain("ติดต่อทีมงาน");
-    expect(text(tree)).toContain("ตอบกลับภายใน 48 ชั่วโมง");
-    expect(text(tree)).toContain("PitchSnack · กรุงเทพฯ ประเทศไทย");
-    expect(text(tree)).toContain("ส่งข้อความถึงทีมงาน");
   });
 });
