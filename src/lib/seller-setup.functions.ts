@@ -525,7 +525,10 @@ export const addDraftBusiness = createServerFn({ method: "POST" })
     let ai = cfg?.default_startup_intake_ai_agent_id as string | undefined;
     if (!ai) { const { data: a } = await sb.from("ai_agents").select("id").eq("tenant_id", tenantId).limit(1).maybeSingle(); ai = a?.id; }
     const { data: me } = await sb.from("users").select("email").eq("id", context.userId).maybeSingle();
+    const { createdRunBy } = await import("./managed-create.server");
+    const runBy = await createdRunBy(context.supabase, context.userId, role);
     const { data: st, error } = await sb.from("startups").insert({
+      ...(runBy ?? {}),
       tenant_id: tenantId, startup_name: null, status: "Draft", visibility: "Tenant", company_type: "SME", email: me?.email || null,
       headquarters: "Thailand", regulatory_licenses: [], iso_standards: [], setup_from_signup: [], setup_done_at: null,
       created_by: context.userId, updated_by: context.userId,

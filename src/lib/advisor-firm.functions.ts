@@ -187,8 +187,13 @@ export const createAdvisorDraft = createServerFn({ method: "POST" })
     await requireAdvisor(sb, context.userId);
     const { assertCanAddCompany } = await import("./plan-access.server");
     await assertCanAddCompany(context.userId, "advisor");
-    const { data, error } = await sb.from("advisor_firms")
-      .insert({ owner_user_id: context.userId, status: "draft", name: "", firm_type: "", country: "Thailand", email: ((context.claims as any)?.email as string | undefined) || null })
+    const { roleOf } = await import("./plan-access.server");
+    const { createdRunBy } = await import("./managed-create.server");
+    const runBy = await createdRunBy(sb, context.userId, await roleOf(context.userId));
+    // Control: insert via the service client so the Admin default rule (none) can't overwrite pitchsnack.
+    const writer = runBy?.run_by === "pitchsnack" ? (await import("@/integrations/supabase/client.server")).supabaseAdmin as any : sb;
+    const { data, error } = await writer.from("advisor_firms")
+      .insert({ ...(runBy?.run_by === "pitchsnack" ? runBy : {}), owner_user_id: context.userId, status: "draft", name: "", firm_type: "", country: "Thailand", email: ((context.claims as any)?.email as string | undefined) || null })
       .select("id").single();
     if (error) throw new Error(error.message);
     return { id: data.id as string };
