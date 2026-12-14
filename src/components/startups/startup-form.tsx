@@ -1437,9 +1437,10 @@ export function StartupForm({
         />
         <EditableUrlField
           label={tr("LinkedIn URL", "ลิงก์ LinkedIn")}
+          labelHint={tr("(optional)", "(ไม่บังคับ)")}
           value={linkedinUrl}
           onChange={setLinkedinUrl}
-          placeholder={tr("https://www.linkedin.com/company/… (optional)", "https://www.linkedin.com/company/... (ไม่บังคับ)")}
+          placeholder={tr("https://www.linkedin.com/company/…", "https://www.linkedin.com/company/...")}
         />
 
       </AlignedRow>

@@ -311,7 +311,7 @@ export function BusinessStep({ step, role, b, lang, busy, titleRef, go, back, ne
             <p style={{ margin: "6px 0 0" }}>{changesLeft > 0 ? <>{t(R.boxLeft)} <b>{changesLeft === 1 ? t(R.left1) : fill(R.left, { k: changesLeft })}</b></> : t(R.usedBoth)}</p>
           </div>
         )}
-        {canRequestSignupSetup(b.regLocked, !!fix) && <Button type="button" variant="link" className="sr-link" onClick={() => b.setNoNumber(true)}>{t(R.noReg)}</Button>}
+        {canRequestSignupSetup(b.regLocked, !!fix) && <Button type="button" variant="link" className="sr-link h-auto max-w-full whitespace-normal text-left" onClick={() => b.setNoNumber(true)}>{t(R.noReg)}</Button>}
       </div>
       {!fix && !individual && (
         <div className="lg-fg">

@@ -530,7 +530,7 @@ function Form({ data, setup, section, add, directory, initialView, onCreated, di
             </div>
           )}
         </div>
-<CompactFields two={individual}>          {!agent && <S cur={setup ? undefined : sec} id="classification" className="space-y-1.5">
+<CompactFields two={individual}>          {!agent && <S cur={setup ? undefined : sec} id="classification"><div className="space-y-1.5">
             <Label>{setupText("Investor Classification")}{req}<Tag s={src.investor_type} /></Label>
             <Select value={f.investor_type || "none"} onValueChange={(v) => setF((o) => ({ ...o, investor_type: v === "none" ? "" : v }))}>
               <SelectTrigger><SelectValue placeholder={setupText("Select classification")} /></SelectTrigger>
@@ -541,7 +541,7 @@ function Form({ data, setup, section, add, directory, initialView, onCreated, di
                 ))}
               </SelectContent>
             </Select>
-          </S>}
+          </div></S>}
         {agent && <S cur={setup ? undefined : sec} id="classification">
           <ActsForField value={actsFor} onChange={(v) => { setActsFor(v); setErrs((e) => ({ ...e, acts_for: "" })); }} error={errs.acts_for || null} label={<>{setupText("Acts for")}<Tag s={src.investor_type} /></>} />
         </S>}

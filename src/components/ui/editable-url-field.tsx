@@ -7,6 +7,8 @@ interface EditableUrlFieldProps {
   value: string;
   onChange: (val: string) => void;
   label: string;
+  /** Shown after the label in the label's own style, e.g. "(optional)". */
+  labelHint?: string;
   placeholder?: string;
   maxLength?: number;
   /** Marks the field as compulsory (asterisk + native required). */
@@ -24,6 +26,7 @@ export function EditableUrlField({
   value,
   onChange,
   label,
+  labelHint,
   placeholder = "https://example.com",
   maxLength = 2048,
   required = false,
@@ -93,8 +96,8 @@ export function EditableUrlField({
   if (!editing && trimmed) {
     return (
       <div className="space-y-1.5">
-        <Label>{label}{required && <span className="text-destructive"> *</span>}</Label>
-        <div className="flex min-h-9 items-center gap-2 rounded-md border border-input bg-background px-3 py-1.5">
+        <Label>{label}{required && <span className="text-destructive"> *</span>}{labelHint && <> {labelHint}</>}</Label>
+        <div data-row-control className="flex min-h-9 items-center gap-2 rounded-md border border-input bg-background px-3 py-1.5">
           <a
             href={href}
             onClick={openInSeparateWindow}
@@ -120,7 +123,7 @@ export function EditableUrlField({
 
   return (
     <div className="space-y-1.5">
-      <Label>{label}{required && <span className="text-destructive"> *</span>}</Label>
+      <Label>{label}{required && <span className="text-destructive"> *</span>}{labelHint && <> {labelHint}</>}</Label>
       <Input
         ref={inputRef}
         type="url"

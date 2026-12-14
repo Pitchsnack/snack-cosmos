@@ -34,3 +34,26 @@ describe("shared profile field-row alignment", () => {
     expect(buyer).toContain('<CompactFields two className="buyer-mandate-money">');
   });
 });
+
+describe("December 15 alignment fixes", () => {
+  const read = (p: string) => readFileSync(p, "utf8");
+  it("gives Investor Classification its own label-to-box gap inside the section wrapper", () => {
+    expect(buyer).toContain('id="classification"><div className="space-y-1.5">');
+  });
+  it("aligns to the visible URL link box, never the hidden website input", () => {
+    expect(read("src/components/common/edit-info-popup.tsx")).toContain('"[data-row-control], input:not([type=hidden]):not(.sr-only)');
+    expect(read("src/components/ui/editable-url-field.tsx")).toContain("data-row-control");
+  });
+  it("moves the seller LinkedIn (optional) out of the placeholder", () => {
+    const s = read("src/components/startups/startup-form.tsx");
+    expect(s).not.toContain("/company/… (optional)");
+    expect(s).toContain('labelHint={tr("(optional)", "(ไม่บังคับ)")}');
+  });
+  it("stacks Admin company information and Invite user names below 640px", () => {
+    expect(read("src/components/financials/company-info-editor.tsx")).toContain("grid-cols-1 items-start gap-1.5 border-b sm:grid-cols-[160px_1fr]");
+    expect(read("src/routes/_authenticated/users.tsx")).toContain('grid grid-cols-1 gap-3 sm:grid-cols-2');
+  });
+  it("lets the no-registration link wrap", () => {
+    expect(read("src/components/login/business-steps.tsx")).toContain("sr-link h-auto max-w-full whitespace-normal");
+  });
+});

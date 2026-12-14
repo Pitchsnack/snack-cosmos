@@ -344,7 +344,7 @@ export function AlignedRow({ children, className, ...rest }: { children: ReactNo
         const rows: { area: HTMLElement; field: HTMLElement; control: HTMLElement }[] = [];
         for (const field of fields) {
           const label = field.querySelector<HTMLElement>("label, [data-row-label]");
-          const control = field.querySelector<HTMLElement>("input:not([type=hidden]), select, textarea, [role=combobox]");
+          const control = field.querySelector<HTMLElement>("[data-row-control], input:not([type=hidden]):not(.sr-only), select, textarea, [role=combobox]");
           if (!label || !control || label.contains(control)) continue;
           let area: HTMLElement = label;
           while (area.parentElement && area.parentElement !== field && !area.parentElement.contains(control)) area = area.parentElement;

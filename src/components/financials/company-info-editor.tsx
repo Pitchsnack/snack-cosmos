@@ -21,8 +21,8 @@ type Draft = CompanyInfoTh;
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="grid grid-cols-[160px_1fr] items-start gap-4 border-b border-[#EEF0F3] py-2.5 last:border-b-0">
-      <div className="pt-1.5 text-[13px] text-[#636C80]">{label}</div>
+    <div className="grid grid-cols-1 items-start gap-1.5 border-b sm:grid-cols-[160px_1fr] sm:gap-4 border-[#EEF0F3] py-2.5 last:border-b-0">
+      <div className="text-[13px] sm:pt-1.5 text-[#636C80]">{label}</div>
       <div className="min-w-0">{children}</div>
     </div>
   );
