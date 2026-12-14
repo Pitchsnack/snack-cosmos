@@ -8,6 +8,7 @@ import { TH_COMPANY_SETUP } from "./th-company-setup";
 // Any string without an entry falls back to English.
 const TH_BASE: Record<string, string> = {
   "My Company page": "หน้าบริษัทของฉัน",
+  Reports: "รายงาน",
   "My public profile": "โปรไฟล์สาธารณะของฉัน",
   "Your account menu": "เมนูบัญชีของคุณ",
   "Sign out": "ออกจากระบบ",

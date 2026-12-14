@@ -443,12 +443,12 @@ export function marketplaceMenu(persona: Persona, opts: { team?: boolean } = {})
           { to: "/marketplace/my-contact", label: "Contacts", icon: Contact },
           { to: "/marketplace/messages", label: "Messages", icon: MessageSquare },
         ];
-  const tools: MenuItem[] = persona === "seller"
-    ? [{ to: "/my-reports", label: "My reports", icon: FileBarChart }]
-    : [];
+  // Own-company reports live under My Company; the Tools heading is retired.
+  const tools: MenuItem[] = [];
   // My Company is its own heading; Team stays Control-only (callers pass the same check as before).
   const company: MenuItem[] = [
     { to: persona === "seller" ? "/my-startups" : "/marketplace/my-company", label: "My Company page", icon: Building2, exact: false },
+    ...(persona === "seller" ? [{ to: "/my-reports", label: "Reports", icon: FileBarChart }] : []),
     ...(opts.team && !advisor ? [{ to: "/marketplace/my-company/team", label: "Team", icon: Users }] : []),
   ];
   // Account rows (My public profile, Notifications) live in the card's drop-down.
