@@ -530,7 +530,7 @@ function Form({ data, setup, section, add, directory, initialView, onCreated, di
             </div>
           )}
         </div>
-<CompactFields two={individual}>          {!agent && <S cur={setup ? undefined : sec} id="classification"><div className="space-y-1.5">
+<CompactFields two={individual} className={setup ? "sm:[&_label]:flex sm:[&_label]:min-h-6 sm:[&_label]:items-center" : ""}>          {!agent && <S cur={setup ? undefined : sec} id="classification"><div className="space-y-1.5">
             <Label>{setupText("Investor Classification")}{req}<Tag s={src.investor_type} /></Label>
             <Select value={f.investor_type || "none"} onValueChange={(v) => setF((o) => ({ ...o, investor_type: v === "none" ? "" : v }))}>
               <SelectTrigger><SelectValue placeholder={setupText("Select classification")} /></SelectTrigger>
