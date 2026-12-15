@@ -36,3 +36,5 @@
 .discovery-grid{align-items:stretch}.discovery-grid>div{display:flex;flex-direction:column}.discovery-grid>div>.bw-card,.discovery-grid>div>.discovery-listing{height:100%}.discovery-listing{display:flex;flex-direction:column}.discovery-listing>.discovery-actions{margin-top:auto}
 .discovery .discovery-listing{container-type:inline-size}@container(max-width:330px){.discovery-listing .discovery-stats-nda{display:none}}
 .discovery .bw-dialog,.discovery-light.bw-dialog{color:var(--d-text);background:var(--d-paper)}
+/* Businesses Wanted Grid keeps its empty columns, so one buy order is as wide as a card in a full row. */
+.discovery[data-tab=wanted] .discovery-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,18.75rem),1fr))}
