@@ -19,7 +19,7 @@ export const Route = createFileRoute("/_authenticated/marketplace/pipeline/all-d
   component: Page,
 });
 function Page() {
-  const { deal, open, page, q, stage, sort, view } = Route.useSearch();
+  const { deal, open, page, q, stage, sort, view, client } = Route.useSearch();
   return (
     <PipelineWorkspacePage
       page="all-deals"
@@ -30,6 +30,7 @@ function Page() {
       stage={stage}
       sortChoice={sort}
       viewChoice={view}
+      clientChoice={client}
     />
   );
 }

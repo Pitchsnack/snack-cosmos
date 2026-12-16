@@ -75,7 +75,7 @@ export function usePersona() {
     [userId, locked],
   );
 
-  return { persona, setPersona, advisorAllowed, role, locked };
+  return { persona, setPersona, advisorAllowed, role, locked, userId };
 }
 
 export function rememberAdminPath(path: string) {

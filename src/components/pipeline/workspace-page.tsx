@@ -33,6 +33,21 @@ import { usePipelineView } from "@/hooks/use-pipeline-view";
 import { GridDealCard, PipelineGridDialog, type GridOpen } from "./grid-card";
 import { DealCount, DealPagination } from "./deal-pagination";
 import { paginateDeals } from "@/lib/pipeline-pagination";
+import { ViewToggle } from "@/components/shared/view-toggle";
+import { useDealClientPrefs } from "@/hooks/use-deal-client-prefs";
+import { DealClientGroups } from "./client-groups";
+import {
+  dealClientCounts,
+  dealClientId,
+  dealClients,
+  forClient,
+  groupDealsByClient,
+  groupVisible,
+  hasClientChoice,
+  resolveClient,
+  resolveSort,
+  type DealSort,
+} from "@/lib/pipeline-clients";
 export function PipelineWorkspacePage({
   page,
   deal,
@@ -40,8 +55,9 @@ export function PipelineWorkspacePage({
   pageNumber = 1,
   query = "",
   stage = "all",
-  sortChoice = "step",
+  sortChoice,
   viewChoice,
+  clientChoice,
 }: {
   page: PipelinePageKey;
   deal?: string;
@@ -49,11 +65,13 @@ export function PipelineWorkspacePage({
   pageNumber?: number;
   query?: string;
   stage?: DealStage | "all";
-  sortChoice?: "step" | "recent";
+  sortChoice?: DealSort;
   viewChoice?: "grid" | "list";
+  clientChoice?: string;
 }) {
   const w = usePipelineWorkspace();
   const { seller, persona, deals, stars } = w;
+  const clientPrefs = useDealClientPrefs(w.userId, seller ? "seller" : "buyer");
   const { t, language } = useTranslation();
   const th = language === "th";
   const c = (en: string, thai: string) => (th ? thai : en);
@@ -63,11 +81,21 @@ export function PipelineWorkspacePage({
     [step, setStep] = useState<number | null>(null),
     [compare, setCompare] = useState(false),
     [viewing, setViewing] = useState<PipelineRow | null>(null),
-    [gridDeal, setGridDeal] = useState<GridOpen | null>(null);
+    [gridDeal, setGridDeal] = useState<GridOpen | null>(null),
+    [more, setMore] = useState<string[]>([]);
   const { view: savedDealView, persist: persistDealView, show: showDealView } = usePipelineView();
   const dealView = viewChoice ?? savedDealView;
   const perPage = dealPageSize(dealView);
-  const sort = sortChoice;
+  const all = deals.data ?? [];
+  const active = all.filter(signedPipelineOpen);
+  // Shown by client count alone, so any account with several clients gets the same page.
+  const clients = page === "all-deals" ? dealClients(active) : [];
+  const multi = hasClientChoice(clients);
+  const client = resolveClient(clientChoice ?? clientPrefs.prefs.client, clients);
+  const sort = resolveSort(sortChoice, clients, client);
+  const grouped = sort === "group";
+  const sortParam = grouped ? undefined : sort;
+  const clientParam = client === "all" ? undefined : client;
   const star = useServerFn(setDealWatchlist);
   const nav = useNavigate();
   const heading = useRef<HTMLHeadingElement>(null);
@@ -99,8 +127,6 @@ export function PipelineWorkspacePage({
       card?.querySelector<HTMLElement>('[role="button"]')?.focus();
     });
   }, [deal, deals.data, page, pageNumber, nav]);
-  const all = deals.data ?? [];
-  const active = all.filter(signedPipelineOpen);
   const baseList = (
     page === "history"
       ? all.filter((p) => p.status === "ended")
@@ -112,18 +138,29 @@ export function PipelineWorkspacePage({
     .sort((a, b) =>
       page === "history"
         ? Date.parse(b.withdrawal?.at ?? b.updatedAt) - Date.parse(a.withdrawal?.at ?? a.updatedAt)
-        : sort === "step" && pipelineStep(a) !== pipelineStep(b)
+        : sort !== "recent" && pipelineStep(a) !== pipelineStep(b)
           ? pipelineStep(b) - pipelineStep(a)
           : Date.parse(b.updatedAt) - Date.parse(a.updatedAt),
     );
   const thai = (value: string) => TH[value] ?? value;
   const searched = searchDeals(baseList, query, seller, thai);
-  const stageCounts = dealStageCounts(searched);
-  const list = stage === "all" ? searched : searched.filter((p) => dealStage(p) === stage);
+  const stageCounts = dealStageCounts(forClient(searched, client));
+  const staged = stage === "all" ? searched : searched.filter((p) => dealStage(p) === stage);
+  const clientCounts = dealClientCounts(staged, clients);
+  const list = forClient(staged, client);
+  const groups = grouped ? groupDealsByClient(list, clients, seller) : [];
+  const openGroups = clientPrefs.prefs.open;
   // Latch the initial choice so sorting or background refresh cannot switch the open deal.
   const paged = page === "all-deals" || page === "watchlist";
+  const pagedNow = paged && !grouped;
   const pagination = paginateDeals(list, pageNumber, perPage);
-  const visibleList = paged ? pagination.rows : list;
+  const visibleList = grouped
+    ? groups
+        .filter((g) => openGroups.includes(g.client.id))
+        .flatMap((g) => groupVisible(g.rows, more.includes(g.client.id)).rows)
+    : paged
+      ? pagination.rows
+      : list;
   const countTop = useRef<HTMLDivElement>(null);
   const setPage = useCallback(
     (next: number, replace = false) =>
@@ -137,21 +174,23 @@ export function PipelineWorkspacePage({
           open: previous.open,
           q: query || undefined,
           stage,
-          sort,
+          sort: sortParam,
           view: dealView,
+          client: clientParam,
           page: next,
         }),
         replace,
       }),
-    [nav, page, query, stage, sort, dealView],
+    [nav, page, query, stage, sortParam, clientParam, dealView],
   );
   const updateSearch = useCallback(
     (
       changes: {
         q?: string;
         stage?: DealStage | "all";
-        sort?: "step" | "recent";
+        sort?: DealSort | undefined;
         view?: "grid" | "list";
+        client?: string | undefined;
       },
       replace = false,
     ) => {
@@ -160,11 +199,19 @@ export function PipelineWorkspacePage({
           page === "watchlist"
             ? "/marketplace/pipeline/watchlist"
             : "/marketplace/pipeline/all-deals",
-        search: { q: query || undefined, stage, sort, view: dealView, ...changes, page: 1 },
+        search: {
+          q: query || undefined,
+          stage,
+          sort: sortParam,
+          view: dealView,
+          client: clientParam,
+          ...changes,
+          page: 1,
+        },
         replace,
       });
     },
-    [nav, page, query, stage, sort, dealView],
+    [nav, page, query, stage, sortParam, clientParam, dealView],
   );
   useEffect(() => {
     setDraftQuery(query);
@@ -179,21 +226,60 @@ export function PipelineWorkspacePage({
   }, [draftQuery, query, paged, updateSearch]);
   const clearFilters = () => {
     setDraftQuery("");
-    updateSearch({ q: undefined, stage: "all" });
+    if (multi) clientPrefs.setClient(null);
+    updateSearch({ q: undefined, stage: "all", client: undefined, sort: multi ? undefined : sort });
   };
+  const toTop = () => {
+    try {
+      window.scrollTo({ top: 0 });
+      heading.current?.closest("main")?.scrollTo({ top: 0 });
+    } catch {
+      /* Scrolling is a convenience. */
+    }
+  };
+  /** Picking a client leaves Group by client for Furthest step; All clients returns to grouping. */
+  const pickClient = (next: string) => {
+    const one = next !== "all";
+    clientPrefs.setClient(one ? next : null);
+    updateSearch({
+      client: one ? next : undefined,
+      sort: sort === "recent" ? "recent" : one ? "step" : undefined,
+    });
+  };
+  // A linked client becomes the saved one, so the tab row count and the next visit agree.
+  const savedClient = clientPrefs.prefs.client;
+  const saveClient = clientPrefs.setClient;
+  const syncedClient = useRef<string | undefined>(undefined);
   useEffect(() => {
-    if (paged && !deals.isPending && !stars.isPending && pageNumber !== pagination.page)
+    if (!multi || syncedClient.current === clientChoice) return;
+    syncedClient.current = clientChoice;
+    if (clientChoice && client === clientChoice && savedClient !== clientChoice)
+      saveClient(clientChoice);
+  }, [multi, clientChoice, client, savedClient, saveClient]);
+  // A linked deal inside a folded section opens that client and shows all its cards.
+  const linkedGroup = useRef<string | null>(null);
+  const openClient = clientPrefs.openClient;
+  useEffect(() => {
+    if (!grouped || !deal || linkedGroup.current === deal) return;
+    const id = list.map((p) => (p.id === deal ? dealClientId(p) : null)).find(Boolean);
+    if (!id) return;
+    linkedGroup.current = deal;
+    openClient(id);
+    setMore((before) => (before.includes(id) ? before : [...before, id]));
+  }, [grouped, deal, list, openClient]);
+  useEffect(() => {
+    if (pagedNow && !deals.isPending && !stars.isPending && pageNumber !== pagination.page)
       setPage(pagination.page, true);
-  }, [paged, deals.isPending, stars.isPending, pageNumber, pagination.page, setPage]);
+  }, [pagedNow, deals.isPending, stars.isPending, pageNumber, pagination.page, setPage]);
   const linkedDeal = useRef<string | null>(null);
   useEffect(() => {
     const scope = `${page}:${persona}:${deal ?? ""}`;
-    if (!paged || !deal || deals.isPending || linkedDeal.current === scope) return;
+    if (!pagedNow || !deal || deals.isPending || linkedDeal.current === scope) return;
     const index = list.findIndex((p) => p.id === deal);
     if (index < 0) return;
     linkedDeal.current = scope;
     if (pageNumber === 1 && index >= perPage) setPage(Math.floor(index / perPage) + 1, true);
-  }, [paged, deal, deals.isPending, list, page, persona, pageNumber, perPage, setPage]);
+  }, [pagedNow, deal, deals.isPending, list, page, persona, pageNumber, perPage, setPage]);
   const previousPage = useRef(`${page}:${pagination.page}`);
   useEffect(() => {
     const next = `${page}:${pagination.page}`;
@@ -332,7 +418,8 @@ export function PipelineWorkspacePage({
       search: {
         q: query || undefined,
         stage,
-        sort,
+        sort: sortParam,
+        client: clientParam,
         view: "list",
         deal: p.id,
         page: Math.floor(list.findIndex((row) => row.id === p.id) / 10) + 1,
@@ -344,6 +431,38 @@ export function PipelineWorkspacePage({
       <b>{name}</b>
       {line && <p>{line}</p>}
     </div>
+  );
+  const gridCard = (p: PipelineRow) => (
+    <GridDealCard
+      key={p.id}
+      p={p}
+      seller={seller}
+      t={tr}
+      starred={(stars.data ?? []).includes(p.id)}
+      onStar={() => void toggleStar(p)}
+      onOpen={(p, action) => setGridDeal({ p, action })}
+      onDetails={gridDetails}
+      onReviewDone={() => void w.refresh()}
+      reportSummary={w.reports.data?.[p.id]}
+    />
+  );
+  const listCard = (p: PipelineRow) => (
+    <TrackingCard
+      reportSummary={w.reports.data?.[p.id]}
+      financialOptional={page === "all-deals" || page === "watchlist"}
+      chatPopup={page === "all-deals" || page === "watchlist"}
+      key={p.id}
+      p={p}
+      seller={seller}
+      open={open.includes(p.id)}
+      onToggle={() =>
+        setOpen(open.includes(p.id) ? open.filter((id) => id !== p.id) : [...open, p.id])
+      }
+      onEnded={() => void nav({ to: "/marketplace/pipeline/history", search: { deal: p.id } })}
+      t={tr}
+      starred={(stars.data ?? []).includes(p.id)}
+      onStar={page === "history" ? undefined : () => void toggleStar(p)}
+    />
   );
   if (persona === "advisor") return null;
   if (page === "invitations") return <PipelineInvitations openId={openId} />;
@@ -372,6 +491,19 @@ export function PipelineWorkspacePage({
               </span>
             </Button>
           )}
+          {multi && (
+            <ViewToggle
+              className="deal-title-view"
+              alwaysLabels
+              value={dealView}
+              modes={["grid", "list"]}
+              onChange={(next) => {
+                if (next !== "grid" && next !== "list") return;
+                persistDealView(next);
+                updateSearch({ view: next });
+              }}
+            />
+          )}
         </div>
       </header>
       {paged && (
@@ -381,8 +513,18 @@ export function PipelineWorkspacePage({
           sort={sort}
           view={dealView}
           counts={stageCounts}
-          total={searched.length}
+          total={forClient(searched, client).length}
           th={th}
+          seller={seller}
+          {...(multi
+            ? {
+                clients: clients.map((k) => ({ ...k, count: clientCounts[k.id] ?? 0 })),
+                clientsTotal: staged.length,
+                client,
+                onClient: pickClient,
+                viewInTitle: true,
+              }
+            : {})}
           onQuery={(next) => {
             setDraftQuery(next);
             if (!next) updateSearch({ q: undefined });
@@ -408,19 +550,39 @@ export function PipelineWorkspacePage({
         <>
           {paged && (
             <div ref={countTop} className="deal-search-count">
-              <DealCount
-                {...pagination}
-                th={th}
-                suffix={query ? c(` for "${query}"`, ` สำหรับ "${query}"`) : undefined}
-              />
-              {(query || stage !== "all") && (
+              {grouped ? (
+                <p className="pipeline-deal-count deal-group-count">
+                  <b>{list.length}</b> {c("deals across", "ดีล จาก")} <b>{groups.length}</b>{" "}
+                  {c("clients", "ลูกค้า")}
+                  {query ? c(` for "${query}"`, ` สำหรับ "${query}"`) : null}
+                </p>
+              ) : (
+                <DealCount
+                  {...pagination}
+                  th={th}
+                  suffix={
+                    client !== "all" ? (
+                      <>
+                        {c(" for ", " ของ ")}
+                        <b>{clients.find((k) => k.id === client)?.name}</b>
+                        {query ? c(` matching "${query}"`, ` ที่ตรงกับ "${query}"`) : null}
+                      </>
+                    ) : query ? (
+                      c(` for "${query}"`, ` สำหรับ "${query}"`)
+                    ) : undefined
+                  }
+                />
+              )}
+              {(query || stage !== "all" || client !== "all") && (
                 <Button variant="link" onClick={clearFilters}>
-                  {c("Clear search and filter", "ล้างการค้นหาและตัวกรอง")}
+                  {multi
+                    ? c("Clear search and filters", "ล้างการค้นหาและตัวกรอง")
+                    : c("Clear search and filter", "ล้างการค้นหาและตัวกรอง")}
                 </Button>
               )}
             </div>
           )}
-          {paged && !list.length && (query || stage !== "all") ? (
+          {paged && !list.length && (query || stage !== "all" || client !== "all") ? (
             <div className="pipeline-empty deal-filter-empty">
               <b>{c(`No deals match "${query}"`, `ไม่พบดีลที่ตรงกัน "${query}"`)}</b>
               <p>
@@ -430,28 +592,32 @@ export function PipelineWorkspacePage({
                 )}
               </p>
               <Button variant="outline" onClick={clearFilters}>
-                {c("Clear search and filter", "ล้างการค้นหาและตัวกรอง")}
+                {multi
+                  ? c("Clear search and filters", "ล้างการค้นหาและตัวกรอง")
+                  : c("Clear search and filter", "ล้างการค้นหาและตัวกรอง")}
               </Button>
             </div>
           ) : (
             <DealSearchHighlights query={paged ? query : ""}>
-              {paged && dealView === "grid" && list.length > 0 ? (
+              {grouped && list.length > 0 ? (
+                <DealClientGroups
+                  groups={groups}
+                  open={openGroups}
+                  more={more}
+                  th={th}
+                  grid={dealView === "grid"}
+                  onToggle={clientPrefs.toggleOpen}
+                  onMore={(id) => setMore((before) => [...before, id])}
+                  onOnly={(id) => {
+                    pickClient(id);
+                    toTop();
+                  }}
+                  renderCard={dealView === "grid" ? gridCard : listCard}
+                />
+              ) : paged && dealView === "grid" && list.length > 0 ? (
                 <div className="pipeline-deal-grid">
                   {!list.length && empty(c("No open deals yet", "ยังไม่มีดีลที่เปิดอยู่"))}
-                  {visibleList.map((p) => (
-                    <GridDealCard
-                      key={p.id}
-                      p={p}
-                      seller={seller}
-                      t={tr}
-                      starred={(stars.data ?? []).includes(p.id)}
-                      onStar={() => void toggleStar(p)}
-                      onOpen={(p, action) => setGridDeal({ p, action })}
-                      onDetails={gridDetails}
-                      onReviewDone={() => void w.refresh()}
-                      reportSummary={w.reports.data?.[p.id]}
-                    />
-                  ))}
+                  {visibleList.map(gridCard)}
                 </div>
               ) : (
                 <div className="pipeline-cards">
@@ -481,33 +647,12 @@ export function PipelineWorkspacePage({
                             )
                           : undefined,
                     )}
-                  {visibleList.map((p) => (
-                    <TrackingCard
-                      reportSummary={w.reports.data?.[p.id]}
-                      financialOptional={page === "all-deals" || page === "watchlist"}
-                      chatPopup={page === "all-deals" || page === "watchlist"}
-                      key={p.id}
-                      p={p}
-                      seller={seller}
-                      open={open.includes(p.id)}
-                      onToggle={() =>
-                        setOpen(
-                          open.includes(p.id) ? open.filter((id) => id !== p.id) : [...open, p.id],
-                        )
-                      }
-                      onEnded={() =>
-                        void nav({ to: "/marketplace/pipeline/history", search: { deal: p.id } })
-                      }
-                      t={tr}
-                      starred={(stars.data ?? []).includes(p.id)}
-                      onStar={page === "history" ? undefined : () => void toggleStar(p)}
-                    />
-                  ))}
+                  {visibleList.map(listCard)}
                 </div>
               )}
             </DealSearchHighlights>
           )}
-          {paged && list.length > 0 && (
+          {pagedNow && list.length > 0 && (
             <DealPagination
               {...pagination}
               size={perPage}

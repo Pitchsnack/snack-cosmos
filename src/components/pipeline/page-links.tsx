@@ -4,13 +4,20 @@ import {usePipelineWorkspace} from '@/hooks/use-pipeline-workspace';
 import {useTranslation} from '@/i18n/language';
 import {PIPELINE_PAGES,type PipelinePageKey} from '@/lib/pipeline-pages';
 import {usePipelinePrefetch} from '@/hooks/use-pipeline-prefetch';
+import {useDealClientPrefs} from '@/hooks/use-deal-client-prefs';
+import {signedPipelineOpen} from '@/lib/pipeline-pages';
+import {dealClients,forClient,resolveClient} from '@/lib/pipeline-clients';
 
 /** The sidebar's labels, badge rules and query cache, presented as page links. */
 export function PipelinePageLinks({page}:{page:PipelinePageKey}){
- const {counts,newInv}=usePipelineWorkspace();
+ const {counts,newInv,deals,userId,seller}=usePipelineWorkspace();
+ // On All deals the count follows the picked client; the sidebar keeps every client.
+ const {prefs}=useDealClientPrefs(userId,seller?'seller':'buyer');
+ const active=(deals?.data??[]).filter(signedPipelineOpen);
+ const picked=page==='all-deals'?resolveClient(prefs.client,dealClients(active)):'all';
  const prefetch=usePipelinePrefetch();
  const {language}=useTranslation();const th=language==='th';
- const values=[newInv,counts.all,counts.watch,counts.history];
+ const values=[newInv,picked==='all'?counts.all:forClient(active,picked).length,counts.watch,counts.history];
  const root=useRef<HTMLElement>(null);
  useEffect(()=>{
   const nav=root.current;const current=nav?.querySelector<HTMLElement>('[aria-current="page"]');

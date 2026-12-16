@@ -14,7 +14,8 @@ export const pipelineDealSearch = zodValidator(
       z.enum(["all", "nda", "neg", "loi", "support", "valuation", "legal", "payment"]),
       "all",
     ).optional(),
-    sort: fallback(z.enum(["step", "recent"]), "step").optional(),
+    sort: fallback(z.enum(["group", "step", "recent"]), "step").optional(),
+    client: z.string().optional(),
     view: fallback(z.enum(["grid", "list"]), "list").optional(),
   }),
 );

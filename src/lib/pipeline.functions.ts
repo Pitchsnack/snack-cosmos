@@ -63,6 +63,8 @@ export type PipelineRow = {
   startupId: string;
   /** Own organisation for this deal, independent of counterparty NDA visibility. */
   ownCompanyName?: string | null;
+  /** The viewer's own side of this deal: the business (seller) or investor profile (buyer). */
+  ownClient?: { id: string; ref: string | null } | null;
   buyerMessage: string | null;
   ndaRequestedAt: string;
   ndaApprovedAt: string | null;
@@ -388,6 +390,10 @@ export const listPipeline = createServerFn({ method: "GET" })
       it.listingPublicImageId = hp?.public_image_id ?? null;
       it.listingManaged = managed.has(r.startup_id);
       it.ownCompanyName = dealCompanyName(data.as === "seller", st?.startup_name, bvOf(r)?.company_name);
+      const ownBp = bpOf(r);
+      it.ownClient = data.as === "seller"
+        ? { id: r.startup_id, ref: hp?.ref_no ?? null }
+        : { id: r.investor_id ?? ownBp?.investor_id ?? `user:${r.buyer_user_id}`, ref: ownBp?.ref_no ?? null };
       const mine = (shares ?? []).filter((x: any) => x.pipeline_id === r.id);
       const act = mine.find((x: any) => !x.revoked_at);
       const d = dk[r.startup_id];
