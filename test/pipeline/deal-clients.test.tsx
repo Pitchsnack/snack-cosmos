@@ -190,6 +190,69 @@ const search = () => {
   return call.search;
 };
 
+describe("group header tile", () => {
+  const withLogo = (i: number, name: string, logoUrl: string | null, type: string | null = null) =>
+    deal(i, name, { ownClient: { id: `id-${name}`, ref: `PS-${name}`, logoUrl, type } });
+  const draw = async (seller: boolean) => {
+    const rows = [
+      withLogo(1, "Acme Foods", "signed:acme.png", "Family office"),
+      withLogo(2, "Acme Foods", "signed:acme.png", "Family office"),
+      withLogo(3, "Beta Group", null, "Family office"),
+    ];
+    await act(async () => {
+      tree = create(
+        <DealClientGroups
+          groups={groupDealsByClient(rows, dealClients(rows), seller)}
+          open={[]}
+          more={[]}
+          th={false}
+          grid={false}
+          seller={seller}
+          onToggle={() => {}}
+          onMore={() => {}}
+          onOnly={() => {}}
+          renderCard={(p) => <i key={p.id} />}
+        />,
+      );
+    });
+    return tree!.root.findAll((n) => n.type === "section");
+  };
+  const tile = (section: ReturnType<ReactTestRenderer["root"]["findAll"]>[number]) =>
+    section.findAll(
+      (n) =>
+        typeof n.type === "string" && String(n.props.className ?? "").includes("deal-group-tile"),
+    );
+  it.each([
+    ["Seller", true, "BG"],
+    ["Buyer", false, "B"],
+  ] as const)(
+    "%s tab: a client with a logo shows it at 36px, one without shows initials",
+    async (_tab, seller, mark) => {
+      const [acme, beta] = await draw(seller);
+      const logo = tile(acme!);
+      expect(logo).toHaveLength(1);
+      expect(logo[0]!.type).toBe("img");
+      expect(logo[0]!.props.src).toBe("signed:acme.png");
+      expect(logo[0]!.props.style).toEqual({ width: 36, height: 36 });
+      // A logo tile is the picture alone: the initials are never drawn first and swapped.
+      expect(
+        acme!.findAll(
+          (n) => n.type === "span" && String(n.props.className ?? "").includes("rounded-[9px]"),
+        ),
+      ).toHaveLength(0);
+      const none = tile(beta!);
+      expect(none).toHaveLength(1);
+      expect(none[0]!.type).toBe("span");
+      expect(none[0]!.props.children).toBe(mark);
+      expect(beta!.findAllByType("img")).toHaveLength(0);
+    },
+  );
+  it("keeps the logo from any of the client's deals", () => {
+    const rows = [withLogo(1, "Acme", null), withLogo(2, "Acme", "signed:acme.png")];
+    expect(dealClients(rows)[0]?.logoUrl).toBe("signed:acme.png");
+  });
+});
+
 describe("group header", () => {
   const groups = groupDealsByClient(
     [...many(7, "Acme"), deal(8, "Beta", waiting)],
@@ -205,6 +268,7 @@ describe("group header", () => {
           more={more}
           th={false}
           grid={false}
+          seller
           onToggle={() => {}}
           onMore={() => {}}
           onOnly={() => {}}

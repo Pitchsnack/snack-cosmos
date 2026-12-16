@@ -3,7 +3,15 @@ import { pipelineStep } from "./pipeline-pages";
 import { waitState } from "./pipeline-state";
 
 /** A client is the deal's own side: a business on the Seller tab, an investor profile on the Buyer tab. */
-export type DealClient = { id: string; name: string; ref: string | null };
+export type DealClient = {
+  id: string;
+  name: string;
+  ref: string | null;
+  /** Signed with the tab's other logos in one batch; null when the client has no logo. */
+  logoUrl?: string | null;
+  /** Investor type, for the no-logo tile colour on the Buyer tab. */
+  type?: string | null;
+};
 export type DealSort = "group" | "step" | "recent";
 export const GROUP_PREVIEW = 5;
 
@@ -17,8 +25,17 @@ export function dealClients(rows: readonly PipelineRow[]): DealClient[] {
     if (!id) continue;
     const name = p.ownCompanyName?.trim() || "";
     const before = found.get(id);
-    if (!before) found.set(id, { id, name, ref: p.ownClient?.ref ?? null });
+    if (!before)
+      found.set(id, {
+        id,
+        name,
+        ref: p.ownClient?.ref ?? null,
+        ...(p.ownClient?.logoUrl ? { logoUrl: p.ownClient.logoUrl } : {}),
+        ...(p.ownClient?.type ? { type: p.ownClient.type } : {}),
+      });
     else {
+      if (!before.logoUrl && p.ownClient?.logoUrl) before.logoUrl = p.ownClient.logoUrl;
+      if (!before.type && p.ownClient?.type) before.type = p.ownClient.type;
       if (!before.name && name) before.name = name;
       if (!before.ref && p.ownClient?.ref) before.ref = p.ownClient.ref;
     }

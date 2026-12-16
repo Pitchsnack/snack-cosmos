@@ -64,7 +64,7 @@ export type PipelineRow = {
   /** Own organisation for this deal, independent of counterparty NDA visibility. */
   ownCompanyName?: string | null;
   /** The viewer's own side of this deal: the business (seller) or investor profile (buyer). */
-  ownClient?: { id: string; ref: string | null } | null;
+  ownClient?: { id: string; ref: string | null; logoUrl?: string | null; type?: string | null } | null;
   buyerMessage: string | null;
   ndaRequestedAt: string;
   ndaApprovedAt: string | null;
@@ -317,7 +317,16 @@ export const listPipeline = createServerFn({ method: "GET" })
       const bp = bpOf(r);
       return bp?.investor_id ? investorMap[bp.investor_id]?.logo_url ?? null : bp?.logo_url ?? null;
     };
-    const logoPaths = rows.map(logoPath).filter((p: any): p is string => !!p && !/^https?:\/\//.test(p));
+    // The viewer's own client (business or investor profile); its logo only matters once a tab has several clients.
+    const ownInvestorId = (r: any): string | null => r.investor_id ?? bpOf(r)?.investor_id ?? null;
+    const ownClientId = (r: any): string => data.as === "seller" ? r.startup_id : ownInvestorId(r) ?? `user:${r.buyer_user_id}`;
+    const ownLogoPath = (r: any): string | null => {
+      if (data.as === "seller") return stMap[r.startup_id]?.logo_url ?? null;
+      const inv = ownInvestorId(r);
+      return inv ? investorMap[inv]?.logo_url ?? null : bpOf(r)?.logo_url ?? null;
+    };
+    const severalClients = new Set(rows.map(ownClientId)).size > 1;
+    const logoPaths = [...rows.map(logoPath), ...(severalClients ? rows.map(ownLogoPath) : [])].filter((p: any): p is string => !!p && !/^https?:\/\//.test(p));
     const { signPipelineLogos, pipelineLogoUrl } = await import("./pipeline-logo.server");
     const { provinceOnly } = await import("./public-listing");
     const [names, signedLogos, managed, cover] = await Promise.all([
@@ -392,8 +401,8 @@ export const listPipeline = createServerFn({ method: "GET" })
       it.ownCompanyName = dealCompanyName(data.as === "seller", st?.startup_name, bvOf(r)?.company_name);
       const ownBp = bpOf(r);
       it.ownClient = data.as === "seller"
-        ? { id: r.startup_id, ref: hp?.ref_no ?? null }
-        : { id: r.investor_id ?? ownBp?.investor_id ?? `user:${r.buyer_user_id}`, ref: ownBp?.ref_no ?? null };
+        ? { id: ownClientId(r), ref: hp?.ref_no ?? null, logoUrl: severalClients ? pipelineLogoUrl(ownLogoPath(r), signedLogos) : null }
+        : { id: ownClientId(r), ref: ownBp?.ref_no ?? null, logoUrl: severalClients ? pipelineLogoUrl(ownLogoPath(r), signedLogos) : null, type: investorMap[ownInvestorId(r) ?? ""]?.investor_type ?? null };
       const mine = (shares ?? []).filter((x: any) => x.pipeline_id === r.id);
       const act = mine.find((x: any) => !x.revoked_at);
       const d = dk[r.startup_id];

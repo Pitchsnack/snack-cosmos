@@ -39,6 +39,7 @@ import {
   type BuyerItemKey, type BuyerOrg, type BuyerProfile, type PublicBuyer,
 } from "@/lib/buyer-profile";
 import { cn } from "@/lib/utils";
+import { LogoTile } from "@/components/common/logo-tile";
 import { CompanyMenu, DraftCompanyPanel } from "@/components/common/company-menu";
 import type { DeleteDraftTarget } from "@/components/common/delete-draft";
 import { useSessionContext } from "@/hooks/use-session-context";
@@ -438,9 +439,7 @@ export function BuyerDirectoryItem({ p, org, d, mode, selected, onClick }: {
 
 function Logo({ p, org, size }: { p: BuyerProfile; org: BuyerOrg; size: number }) {
   const tone = typeTone(org.type);
-  return p.logo_url
-    ? <img src={p.logo_url} alt="" className="shrink-0 rounded-[12px] border border-border object-cover" style={{ width: size, height: size }} />
-    : <div className={cn("grid shrink-0 place-items-center rounded-[12px] text-[16px] font-bold", tone.bg, tone.fg)} style={{ width: size, height: size }}>{(org.name ?? "?").slice(0, 1).toUpperCase()}</div>;
+  return <LogoTile logoUrl={p.logo_url} size={size} fallbackClassName={cn(tone.bg, tone.fg)}>{(org.name ?? "?").slice(0, 1).toUpperCase()}</LogoTile>;
 }
 
 function PanelHead({ kind, thumb, title, meta, editLabel, onEdit, pill, deleteDraft }: { kind: View; thumb: React.ReactNode; title: string; meta: string; editLabel: string; onEdit: () => void; pill: React.ReactNode; deleteDraft?: Omit<DeleteDraftTarget, "name"> }) {

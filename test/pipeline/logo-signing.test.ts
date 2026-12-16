@@ -126,6 +126,61 @@ describe('listPipeline counterpart logos', () => {
   });
 });
 
+describe('listPipeline client logos for Group by client', () => {
+  // Two clients on each tab: st-1/st-2 for the seller, inv-1/inv-2 for the buyer; only the first of each has a logo.
+  function twoClients() {
+    const t = fake.tables;
+    t['deal_pipelines'] = [
+      { id: dealId, buyer_user_id: 'me', investor_id: 'inv-1', startup_id: 'st-1', hidden_profile_id: 'hp-1', status: 'active', updated_at: '2026-01-02', ...active },
+      { id: 'deal-2', buyer_user_id: 'me', investor_id: 'inv-2', startup_id: 'st-2', hidden_profile_id: 'hp-2', status: 'active', updated_at: '2026-01-01', ...active },
+      { id: 'deal-3', buyer_user_id: 'me', investor_id: 'inv-1', startup_id: 'st-2', hidden_profile_id: 'hp-2', status: 'active', updated_at: '2026-01-01', ...active },
+    ];
+    t['startup_ownership']!.push({ startup_id: 'st-2', owning_agent_user_id: 'me' });
+    t['startups']!.push({ id: 'st-2', startup_name: 'No Logo Co', sector: 'Food', logo_url: null, city: 'Bangkok', headquarters: null, created_by: 'me', run_by: 'pitchsnack' });
+    t['hidden_profiles']!.push({ id: 'hp-2', startup_id: 'st-2', ref_no: 'PS-2', approval_status: 'live', public_image_id: null, cover_art: 'Food', live: {} });
+    t['buyer_profiles']!.push({ user_id: 'me', investor_id: 'inv-2', is_primary: false, logo_url: null, ref_no: 'INV-2', country: 'Thailand' });
+    t['investors']!.push({ id: 'inv-2', investor_name: 'Second Fund', investor_type: 'Family office', logo_url: null, country: 'Thailand' });
+  }
+  const clientsOf = (rows: Awaited<ReturnType<typeof listPipeline>>) =>
+    Object.fromEntries(rows.map(r => [r.ownClient?.id, r.ownClient?.logoUrl ?? null]));
+
+  it('Seller tab: signs every business logo with the counterpart logos in one request', async () => {
+    twoClients();
+    const rows = await listPipeline({ data: { as: 'seller' } });
+    expect(bucket.createSignedUrls).toHaveBeenCalledTimes(1);
+    expect(fake.signed[0]).toEqual(expect.arrayContaining(['seller/logo.png', 'buyer/linked.png']));
+    expect(fake.createSignedUrl).not.toHaveBeenCalled();
+    expect(clientsOf(rows)).toEqual({ 'st-1': 'signed:seller/logo.png', 'st-2': null });
+    expect(JSON.stringify(rows.map(r => r.ownClient))).not.toContain('"seller/logo.png"');
+  });
+
+  it('Buyer tab: signs every investor profile logo with the counterpart logos in one request', async () => {
+    twoClients();
+    const rows = await listPipeline({ data: { as: 'buyer' } });
+    expect(bucket.createSignedUrls).toHaveBeenCalledTimes(1);
+    expect(fake.signed[0]).toEqual(expect.arrayContaining(['buyer/linked.png', 'seller/logo.png']));
+    expect(fake.createSignedUrl).not.toHaveBeenCalled();
+    expect(clientsOf(rows)).toEqual({ 'inv-1': 'signed:buyer/linked.png', 'inv-2': null });
+    expect(rows.find(r => r.ownClient?.id === 'inv-2')?.ownClient?.type).toBe('Family office');
+    expect(JSON.stringify(rows.map(r => r.ownClient))).not.toContain('"buyer/linked.png"');
+  });
+
+  it('keeps the own logo when the other side is still hidden', async () => {
+    twoClients();
+    for (const d of fake.tables['deal_pipelines']!) Object.assign(d, { nda_approved_at: null, nda_expires_at: null });
+    const rows = await listPipeline({ data: { as: 'seller' } });
+    expect(fake.signed).toEqual([['seller/logo.png']]);
+    expect(rows.every(r => (r.counterparty.logoUrl ?? null) === null)).toBe(true);
+    expect(clientsOf(rows)['st-1']).toBe('signed:seller/logo.png');
+  });
+
+  it('signs no client logo for an account with one client, as before', async () => {
+    const [row] = await listPipeline({ data: { as: 'seller' } });
+    expect(fake.signed).toEqual([['buyer/linked.png']]);
+    expect(row?.ownClient?.logoUrl ?? null).toBeNull();
+  });
+});
+
 describe('Pipeline and Browse cover parity', () => {
   it.each(['seller', 'buyer'] as const)('uses the same picked picture and Managed by rule for %s Grid', async as => {
     const [browse] = await loadMarketplaceTeasers({ excludeNda: false }, 'me');

@@ -606,6 +606,7 @@ export function PipelineWorkspacePage({
                   more={more}
                   th={th}
                   grid={dealView === "grid"}
+                  seller={seller}
                   onToggle={clientPrefs.toggleOpen}
                   onMore={(id) => setMore((before) => [...before, id])}
                   onOnly={(id) => {

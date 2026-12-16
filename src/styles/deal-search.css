@@ -332,18 +332,6 @@
 .deal-group-fold[aria-expanded="false"] .deal-group-chevron {
   transform: rotate(-90deg);
 }
-.deal-group-tile {
-  flex: none;
-  width: 36px;
-  height: 36px;
-  border-radius: 9px;
-  display: grid;
-  place-items: center;
-  font-size: 13px;
-  font-weight: 700;
-  background: var(--role-pill-bg);
-  color: var(--role-pill-fg);
-}
 .deal-group-name {
   flex: 1;
   min-width: 0;
