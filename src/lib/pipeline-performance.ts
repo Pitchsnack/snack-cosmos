@@ -7,9 +7,11 @@ export const PIPELINE_REVIEW_REFRESH = {
   refetchOnWindowFocus: 'always' as const,
 };
 
-export function initialPipelineOpen(page: PipelinePageKey, rows: PipelineRow[], deal?: string): string[] {
+/** Grouped by client, no card opens by itself: only a linked deal starts open. */
+export function initialPipelineOpen(page: PipelinePageKey, rows: PipelineRow[], deal?: string, grouped = false): string[] {
   if (page === 'history') return rows.map(p => p.id);
   if (deal) return [deal];
+  if (grouped) return [];
   return ['all-deals', 'watchlist'].includes(page) && rows[0] ? [rows[0].id] : [];
 }
 

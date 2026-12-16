@@ -55,9 +55,6 @@ export function useDealClientPrefs(userId: string | undefined, tab: string) {
     (id: string) => write((p) => ({ ...p, open: toggleOpenClient(p.open, id) })),
     [write],
   );
-  const openClient = useCallback(
-    (id: string) => write((p) => (p.open.includes(id) ? p : { ...p, open: [...p.open, id] })),
-    [write],
-  );
-  return { prefs, setClient, toggleOpen, openClient };
+  // Only the user's own header clicks save open sections; a deal link never writes here.
+  return { prefs, setClient, toggleOpen };
 }

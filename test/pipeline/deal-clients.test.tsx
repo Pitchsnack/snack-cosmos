@@ -12,7 +12,10 @@ import {
   resolveClient,
   resolveSort,
   toggleOpenClient,
+  visitOpenGroups,
+  groupToggle,
 } from "../../src/lib/pipeline-clients";
+import { initialPipelineOpen } from "../../src/lib/pipeline-performance";
 import { pipelineDealSearch } from "../../src/lib/pipeline-pagination";
 
 const state = vi.hoisted(() => ({
@@ -415,5 +418,73 @@ describe("All deals with several clients", () => {
       undefined,
     ]);
     expect(storage.get(dealClientPrefsKey("user-1", "seller"))).toContain('"client":null');
+  });
+  describe("deal links and grouped cards (17 Dec)", () => {
+    const key = () => storage.get(dealClientPrefsKey("user-1", "seller"));
+    const openCards = (root: ReactTestRenderer["root"]) =>
+      root
+        .findAllByType(TrackingCard)
+        .filter((c) => c.props.open)
+        .map((c) => c.props.p.id);
+    beforeEach(() => {
+      vi.stubGlobal("requestAnimationFrame", () => 0);
+    });
+    it("a deal link opens its client and that card for the visit, and saves nothing", async () => {
+      const root = (await render({ deal: "deal-Beta-1" })).root;
+      const groups = root.findByType(DealClientGroups).props;
+      expect(groups.open).toEqual(["id-Beta"]);
+      expect(groups.more).toEqual(["id-Beta"]);
+      expect(openCards(root)).toEqual(["deal-Beta-1"]);
+      expect(key()).toBeUndefined();
+      // Reloading without the link shows the groups as they were saved: all folded.
+      await act(async () => tree?.unmount());
+      const again = (await render()).root;
+      expect(again.findByType(DealClientGroups).props.open).toEqual([]);
+      expect(again.findAllByType(TrackingCard)).toHaveLength(0);
+    });
+    it("a deal link leaves the saved open groups exactly as they were", async () => {
+      storage.set(dealClientPrefsKey("user-1", "seller"), '{"client":null,"open":["id-Acme"]}');
+      const root = (await render({ deal: "deal-Beta-1" })).root;
+      expect(root.findByType(DealClientGroups).props.open).toEqual(["id-Acme", "id-Beta"]);
+      expect(openCards(root)).toEqual(["deal-Beta-1"]);
+      expect(key()).toBe('{"client":null,"open":["id-Acme"]}');
+    });
+    it("folding a link-opened group saves nothing; the user's own click on another group saves", async () => {
+      const root = (await render({ deal: "deal-Beta-1" })).root;
+      await act(async () => root.findByType(DealClientGroups).props.onToggle("id-Beta"));
+      expect(root.findByType(DealClientGroups).props.open).toEqual([]);
+      expect(key()).toBeUndefined();
+      await act(async () => root.findByType(DealClientGroups).props.onToggle("id-Acme"));
+      expect(key()).toContain('"open":["id-Acme"]');
+      expect(visitOpenGroups(["a"], "b")).toEqual(["a", "b"]);
+      expect(visitOpenGroups(["a"], null)).toEqual(["a"]);
+      expect(groupToggle([], "b", "b")).toEqual({ closeVisit: true, save: false });
+      expect(groupToggle(["b"], "b", "b")).toEqual({ closeVisit: true, save: true });
+      expect(groupToggle([], "b", "a")).toEqual({ closeVisit: false, save: true });
+    });
+    it("grouped, an opened client shows every deal card closed", async () => {
+      storage.set(
+        dealClientPrefsKey("user-1", "seller"),
+        '{"client":null,"open":["id-Acme","id-Beta"]}',
+      );
+      const root = (await render()).root;
+      expect(root.findAllByType(TrackingCard)).toHaveLength(8);
+      expect(openCards(root)).toEqual([]);
+      expect(initialPipelineOpen("all-deals", state.rows, undefined, true)).toEqual([]);
+      expect(initialPipelineOpen("all-deals", state.rows, "deal-Beta-1", true)).toEqual([
+        "deal-Beta-1",
+      ]);
+    });
+    it("ungrouped, the first card still opens", async () => {
+      const root = (await render({ sortChoice: "step" })).root;
+      const cards = root.findAllByType(TrackingCard);
+      expect(cards).toHaveLength(10);
+      expect(openCards(root)).toEqual([cards[0]!.props.p.id]);
+      await act(async () => tree?.unmount());
+      const one = (await render({ clientChoice: "id-Beta", sortChoice: "step" })).root;
+      expect(openCards(one)).toHaveLength(1);
+      expect(initialPipelineOpen("watchlist", state.rows)).toEqual([state.rows[0]!.id]);
+      expect(initialPipelineOpen("history", state.rows, undefined, true)).toHaveLength(15);
+    });
   });
 });

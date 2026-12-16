@@ -130,6 +130,15 @@ export function parseClientPrefs(raw: string | null | undefined): DealClientPref
 export const toggleOpenClient = (open: readonly string[], id: string) =>
   open.includes(id) ? open.filter((x) => x !== id) : [...open, id];
 
+/** Saved open sections plus the one a deal link opens for this visit only. */
+export const visitOpenGroups = (saved: readonly string[], linked: string | null | undefined) =>
+  linked && !saved.includes(linked) ? [...saved, linked] : saved;
+/** A header click: only the user's own click is saved; folding a link-opened section saves nothing new. */
+export const groupToggle = (saved: readonly string[], linked: string | null | undefined, id: string) => ({
+  closeVisit: id === linked,
+  save: id !== linked || saved.includes(id),
+});
+
 export const initials = (name: string) =>
   name
     .split(/\s+/)

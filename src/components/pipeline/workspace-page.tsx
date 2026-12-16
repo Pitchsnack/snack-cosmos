@@ -42,10 +42,12 @@ import {
   dealClients,
   forClient,
   groupDealsByClient,
+  groupToggle,
   groupVisible,
   hasClientChoice,
   resolveClient,
   resolveSort,
+  visitOpenGroups,
   type DealSort,
 } from "@/lib/pipeline-clients";
 export function PipelineWorkspacePage({
@@ -82,7 +84,8 @@ export function PipelineWorkspacePage({
     [compare, setCompare] = useState(false),
     [viewing, setViewing] = useState<PipelineRow | null>(null),
     [gridDeal, setGridDeal] = useState<GridOpen | null>(null),
-    [more, setMore] = useState<string[]>([]);
+    [more, setMore] = useState<string[]>([]),
+    [linkFolded, setLinkFolded] = useState<string | null>(null);
   const { view: savedDealView, persist: persistDealView, show: showDealView } = usePipelineView();
   const dealView = viewChoice ?? savedDealView;
   const perPage = dealPageSize(dealView);
@@ -149,7 +152,18 @@ export function PipelineWorkspacePage({
   const clientCounts = dealClientCounts(staged, clients);
   const list = forClient(staged, client);
   const groups = grouped ? groupDealsByClient(list, clients, seller) : [];
-  const openGroups = clientPrefs.prefs.open;
+  // A deal link opens its client for this visit only; nothing is saved until the user clicks a header.
+  const linkedRow = grouped && deal ? list.find((p) => p.id === deal) : undefined;
+  const linkedClient = linkedRow && linkFolded !== deal ? dealClientId(linkedRow) : null;
+  const savedOpen = clientPrefs.prefs.open;
+  const openGroups = visitOpenGroups(savedOpen, linkedClient);
+  const moreNow = linkedClient && !more.includes(linkedClient) ? [...more, linkedClient] : more;
+  const saveToggle = clientPrefs.toggleOpen;
+  const toggleGroup = (id: string) => {
+    const click = groupToggle(savedOpen, linkedClient, id);
+    if (click.closeVisit) setLinkFolded(deal ?? null);
+    if (click.save) saveToggle(id);
+  };
   // Latch the initial choice so sorting or background refresh cannot switch the open deal.
   const paged = page === "all-deals" || page === "watchlist";
   const pagedNow = paged && !grouped;
@@ -157,7 +171,7 @@ export function PipelineWorkspacePage({
   const visibleList = grouped
     ? groups
         .filter((g) => openGroups.includes(g.client.id))
-        .flatMap((g) => groupVisible(g.rows, more.includes(g.client.id)).rows)
+        .flatMap((g) => groupVisible(g.rows, moreNow.includes(g.client.id)).rows)
     : paged
       ? pagination.rows
       : list;
@@ -256,17 +270,6 @@ export function PipelineWorkspacePage({
     if (clientChoice && client === clientChoice && savedClient !== clientChoice)
       saveClient(clientChoice);
   }, [multi, clientChoice, client, savedClient, saveClient]);
-  // A linked deal inside a folded section opens that client and shows all its cards.
-  const linkedGroup = useRef<string | null>(null);
-  const openClient = clientPrefs.openClient;
-  useEffect(() => {
-    if (!grouped || !deal || linkedGroup.current === deal) return;
-    const id = list.map((p) => (p.id === deal ? dealClientId(p) : null)).find(Boolean);
-    if (!id) return;
-    linkedGroup.current = deal;
-    openClient(id);
-    setMore((before) => (before.includes(id) ? before : [...before, id]));
-  }, [grouped, deal, list, openClient]);
   useEffect(() => {
     if (pagedNow && !deals.isPending && !stars.isPending && pageNumber !== pagination.page)
       setPage(pagination.page, true);
@@ -293,18 +296,21 @@ export function PipelineWorkspacePage({
     }
     previousPage.current = next;
   }, [page, paged, pagination.page]);
-  const openingScope = `${page}:${persona}:${deal ?? ""}${paged ? `:${pagination.page}` : ""}`;
+  const openingScope = `${page}:${persona}:${deal ?? ""}${paged ? `:${pagination.page}` : ""}${grouped ? ":grouped" : ""}`;
   const initialOpen = useRef<{ scope: string; ids: string[] | null }>({
     scope: openingScope,
     ids: null,
   });
   if (initialOpen.current.scope !== openingScope)
     initialOpen.current = { scope: openingScope, ids: null };
-  if (initialOpen.current.ids === null && visibleList.length)
+  // Grouped, cards start closed whichever sections are open, so the latch reads the whole list.
+  const openingRows = grouped ? list : visibleList;
+  if (initialOpen.current.ids === null && openingRows.length)
     initialOpen.current.ids = initialPipelineOpen(
       page,
-      visibleList,
-      visibleList.some((p) => p.id === deal) ? deal : undefined,
+      openingRows,
+      openingRows.some((p) => p.id === deal) ? deal : undefined,
+      grouped,
     );
   const open = manualOpen ?? initialOpen.current.ids ?? [];
   useEffect(() => {
@@ -603,11 +609,11 @@ export function PipelineWorkspacePage({
                 <DealClientGroups
                   groups={groups}
                   open={openGroups}
-                  more={more}
+                  more={moreNow}
                   th={th}
                   grid={dealView === "grid"}
                   seller={seller}
-                  onToggle={clientPrefs.toggleOpen}
+                  onToggle={toggleGroup}
                   onMore={(id) => setMore((before) => [...before, id])}
                   onOnly={(id) => {
                     pickClient(id);
