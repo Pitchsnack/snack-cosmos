@@ -53,6 +53,6 @@ export const recordBrowseCardView = createServerFn({ method: "POST" })
     const counts = recordsView(data.kind, role);
     const control = !counts && role === "admin" && (await isControl(sb, context.userId));
     if (!keepsOpens(data.kind, role, control)) return { counted: false, recorded: false };
-    const r = await recordCardView(sb, data.kind, data.id, context.userId);
+    const r = await recordCardView(sb, data.kind, data.id, context.userId, control);
     return { counted: r.first, recorded: r.recorded };
   });

@@ -165,12 +165,14 @@ export async function recordCardView(
   kind: CardViewKind,
   id: string,
   userId: string,
+  control = false,
 ): Promise<{ recorded: boolean; first: boolean }> {
   const none = { recorded: false, first: false };
   if (kind === "investor") {
     const rows = await liveInvestors(sb, id);
-    // Not live in Browse investors, or the person's own profile.
-    if (!rows.length || rows.some((b) => b.user_id === userId)) return none;
+    // Not live in Browse investors, or the person's own profile. Only Control may
+    // record a managed profile that is still linked to its own account.
+    if (!rows.length || (!control && rows.some((b) => b.user_id === userId))) return none;
     const { count } = await sb
       .from("investor_profile_views")
       .select("user_id", { count: "exact", head: true })
