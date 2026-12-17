@@ -28,6 +28,8 @@ import { FolderTab, Group, Intro, Ring, Row, RowLine } from "@/components/my-bus
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { BuyerBrowseCard, TypeIcon, type CardPart } from "@/components/marketplace/buyer-browse-card";
 import { BuyerOwnerCardData } from "@/components/my-business/buyer-owner-card";
+import { BrowseListRows } from "@/components/marketplace/browse-list-view";
+import { OwnerListHead } from "@/components/marketplace/owner-list-rows";
 import { getMyBuyerProfile, saveMyBuyerProfile, setBuyerListing, withdrawBuyerProfile } from "@/lib/buyer-profile.functions";
 import { registerBuyerCompany } from "@/lib/approvals-one-step.functions";
 import { startProfileEnrichment } from "@/lib/website-enrichment.functions";
@@ -360,9 +362,12 @@ export function BuyerMyCompany() {
           <BuyerDirectoryItem p={p} org={org} d={inv.data} mode="grid" selected={false} onClick={openProfile} />
         </div>
       ) : (
-        <div className="space-y-4">
-          {isAdmin && <AdminInvestorProfiles ids={extraIds} part="directory" mode="list" onSelect={openInSplit} />}
-          <BuyerDirectoryItem p={p} org={org} d={inv.data} mode="list" selected={false} onClick={openProfile} />
+        <div>
+          <OwnerListHead kind="investor" />
+          <BrowseListRows>
+            {isAdmin && <AdminInvestorProfiles ids={extraIds} part="directory" mode="list" onSelect={openInSplit} />}
+            <BuyerDirectoryItem p={p} org={org} d={inv.data} mode="list" selected={false} onClick={openProfile} />
+          </BrowseListRows>
         </div>
       )}
       <Dialog open={newOpen} onOpenChange={setNewOpen}>

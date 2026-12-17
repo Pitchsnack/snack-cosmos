@@ -637,39 +637,6 @@ vi.mock("@/components/marketplace/browse-list-view", () => ({
   ),
   FirmListView: (props: Record<string, unknown>) => <div data-name="FirmListView" {...props} />,
 }));
-vi.mock("@/components/marketplace/browse-list-rows", () => ({
-  ListingBrowseListRow: (props: Record<string, unknown>) => (
-    <div data-name="ListingBrowseListRow" {...props} />
-  ),
-  FirmBrowseList: (props: Record<string, unknown>) => (
-    <div data-name="FirmBrowseList" {...props}>
-      {props["children"] as React.ReactNode}
-      {props["toggle"] as React.ReactNode}
-      {props["filters"] as React.ReactNode}
-      {props["lead"] as React.ReactNode}
-      {Array.isArray(props["cards"]) && props["cards"].some(React.isValidElement)
-        ? (props["cards"] as React.ReactNode)
-        : null}
-      {props["search"] as React.ReactNode}
-      {props["publicBody"] as React.ReactNode}
-      {props["footer"] as React.ReactNode}
-    </div>
-  ),
-  InvestorBrowseListRow: (props: Record<string, unknown>) => (
-    <div data-name="InvestorBrowseListRow" {...props}>
-      {props["children"] as React.ReactNode}
-      {props["toggle"] as React.ReactNode}
-      {props["filters"] as React.ReactNode}
-      {props["lead"] as React.ReactNode}
-      {Array.isArray(props["cards"]) && props["cards"].some(React.isValidElement)
-        ? (props["cards"] as React.ReactNode)
-        : null}
-      {props["search"] as React.ReactNode}
-      {props["publicBody"] as React.ReactNode}
-      {props["footer"] as React.ReactNode}
-    </div>
-  ),
-}));
 vi.mock("@/components/marketplace/buyer-browse-card", () => ({
   NameAfterNdaPill: (props: Record<string, unknown>) => (
     <div data-name="NameAfterNdaPill" {...props}>

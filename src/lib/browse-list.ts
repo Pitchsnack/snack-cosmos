@@ -15,6 +15,9 @@ export const LIST_COLUMNS: Record<ListKind, string> = {
   advisor:
     "minmax(0, 2.7fr) minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, .55fr) minmax(0, .8fr) 140px",
 };
+/** My Company's rows have no buttons: the same columns without the last one. */
+export const ownerListColumns = (kind: ListKind): string =>
+  LIST_COLUMNS[kind].slice(0, LIST_COLUMNS[kind].lastIndexOf(" "));
 export const LIST_GAP: Record<ListKind, number> = { investor: 16, listing: 14, advisor: 14 };
 
 /** One lucide icon per sector, the same for every listing in it; no sector gets the briefcase. */

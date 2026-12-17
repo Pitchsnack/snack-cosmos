@@ -1,5 +1,5 @@
 import { StandardInvestorCard } from "@/components/marketplace/standard-investor-card";
-import { InvestorBrowseListRow } from "@/components/marketplace/browse-list-rows";
+import { OwnerInvestorRow } from "@/components/marketplace/owner-list-rows";
 import { useBuyerInvestor } from "@/components/my-business/buyer-private-view";
 import { useManagedIds } from "@/hooks/use-managed-ids";
 import { bandText, sortActsFor, typeName } from "@/lib/investor-bands";
@@ -97,7 +97,7 @@ export function BuyerOwnerListRow({ p, org, d, managed = false, onOpen }: {
   managed?: boolean;
   onOpen: () => void;
 }) {
-  return <InvestorBrowseListRow i={buyerOwnerInvestor(p, org, d, managed)} ownerStatus={buyerOwnerStatus({ ...p, approval_status: d?.buyer.approval_status ?? (p as BuyerWithPublished).approval_status }, !!(d?.investor as { setup_done_at?: string | null } | undefined)?.setup_done_at)} onOpen={onOpen} />;
+  return <OwnerInvestorRow i={buyerOwnerInvestor(p, org, d, managed)} name={d?.investor.investor_name || org.name} logo={d?.investor.logo_signed_url} status={buyerOwnerStatus({ ...p, approval_status: d?.buyer.approval_status ?? (p as BuyerWithPublished).approval_status }, !!(d?.investor as { setup_done_at?: string | null } | undefined)?.setup_done_at)} onOpen={onOpen} />;
 }
 
 /** Hook boundary shared by the primary buyer profile and Control's authorised extra profiles. */

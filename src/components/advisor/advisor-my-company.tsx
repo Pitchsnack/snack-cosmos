@@ -53,7 +53,7 @@ import { tr } from "@/i18n/language";
 import { CompanyMenu } from "@/components/common/company-menu";
 import { useSessionContext } from "@/hooks/use-session-context";
 import { FirmNotice } from "@/components/advisor/advisor-verification";
-import { FirmBrowseList } from "@/components/marketplace/browse-list-rows";
+import { FirmListView } from "@/components/marketplace/browse-list-view";
 import { advisorOwnerStatus } from "@/lib/owner-status";
 const DECLINED_TIP = "PitchSnack declined this firm. Write to support@pitchsnack.com.";
 
@@ -236,7 +236,7 @@ export function AdvisorMyCompany({ initialOpen }: { initialOpen?: string } = {})
           {list.map((f) => <FirmCard key={f.id} f={f} ownerStatus={advisorOwnerStatus(f)} onClick={() => { setOpenId(f.id); setMode("profiles"); }} />)}
         </div>
       ) : (
-        <FirmBrowseList items={list} ratings={Object.fromEntries(list.map((f) => [f.id, reviewStats(f.reviews)]))}
+        <FirmListView items={list} ratings={Object.fromEntries(list.map((f) => [f.id, reviewStats(f.reviews)]))}
           ownerStatus={advisorOwnerStatus} onOpen={(id) => { setOpenId(id); setMode("profiles"); }} />
       )}
     </div>

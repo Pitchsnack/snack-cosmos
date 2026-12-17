@@ -16,6 +16,8 @@ import {
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SellerOwnerCardData } from "@/components/my-business/seller-owner-card";
+import { BrowseListRows } from "@/components/marketplace/browse-list-view";
+import { OwnerListHead } from "@/components/marketplace/owner-list-rows";
 import { useHiddenProfiles } from "@/hooks/use-hidden-profiles";
 import { StartupDetailPanel, StartupDetailEmpty } from "@/components/startups/startup-detail-panel";
 import { Dialog, DialogContent, DialogClose, DialogTitle } from "@/components/ui/dialog";
@@ -290,8 +292,11 @@ function MyStartupsPageInner() {
           {items.map((it) => <SellerOwnerCardData key={it.id} s={it} row={hiddenByStartup.get(it.id)} onSelect={() => openStartup(it.id)} />)}
         </div>
       ) : view === "list" ? (
-        <div className="space-y-2">
+        <div>
+          <OwnerListHead kind="listing" />
+          <BrowseListRows>
           {items.map((it) => <SellerOwnerCardData key={it.id} list s={it} row={hiddenByStartup.get(it.id)} onSelect={() => openStartup(it.id)} />)}
+          </BrowseListRows>
         </div>
       ) : (
         <CompanyScrollLayout mode="split" resetKey={scrollReset} selectedKey={selected}

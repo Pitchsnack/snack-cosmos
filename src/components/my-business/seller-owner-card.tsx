@@ -1,7 +1,7 @@
 import { useSellerSetup } from "@/components/my-business/signup-welcome";
 import { useTranslation } from "@/i18n/language";
 import { StandardListingCard } from "@/components/marketplace/standard-listing-card";
-import { ListingBrowseListRow } from "@/components/marketplace/browse-list-rows";
+import { OwnerListingRow } from "@/components/marketplace/owner-list-rows";
 import { useAdminReview } from "@/components/my-business/admin-review-context";
 import { useHasFinancials } from "@/hooks/use-has-financials";
 import { useManagedIds } from "@/hooks/use-managed-ids";
@@ -96,7 +96,8 @@ export function SellerOwnerListRow({ s, row, hasFinancials = false, coverUrl, ma
   onOpen: () => void;
 }) {
   const listing = { ...sellerOwnerListing(s, row, hasFinancials, coverUrl), managed };
-  return <ListingBrowseListRow l={listing} deal={sellerOwnerDeal(row)} ownerStatus={sellerOwnerStatus(row, setupDone)} onOpen={onOpen} />;
+  const logo = s.logo_signed_url || (s.logo_url && /^https?:/i.test(s.logo_url) ? s.logo_url : null);
+  return <OwnerListingRow l={listing} deal={sellerOwnerDeal(row)} name={s.registered_name || s.startup_name} logo={logo} status={sellerOwnerStatus(row, setupDone)} onOpen={onOpen} />;
 }
 
 /** Existing authorised owner reads feed every seller My Company layout. */

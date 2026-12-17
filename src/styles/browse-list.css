@@ -33,6 +33,8 @@
 .bl-pill-req { background:#FFF7ED; border-color:#FED7AA; color:#C2410C; }
 .bl-pill-grey { background:#F3F4F6; border-color:#E5E7EB; color:#4B5563; }
 .bl-pill-new { background:#F6A823; border-color:#F6A823; color:#0E162F; font-weight:700; }
+/* My Company's own status pill: the card's colours on the row's pill. */
+.bl-pill-owner { position:static; }
 .bl-pills .bl-managed { height:22px !important; }
 .bl-row[data-list-kind="listing"] .bl-pills { gap:5px; }
 .bl-row[data-list-kind="listing"] .bl-pill { height:20px; padding:0 7px; gap:4px; font-size:11px; }

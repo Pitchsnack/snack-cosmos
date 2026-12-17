@@ -55,18 +55,22 @@ import {
   investorListHeadings,
   listingListHeadings,
   investorFigures,
+  ownerListColumns,
   listInitials,
   listLine,
   sectorIcon,
   type ListFigure,
   type ListKind,
 } from "@/lib/browse-list";
+import { OWNER_STATUS_LABEL, type OwnerStatus } from "@/lib/owner-status";
 import { cn } from "@/lib/utils";
 
 /**
  * Browse investors, Browse listings and Browse advisors, List view: one row design.
  * Every value is read from the DTOs the page's Grid and Split already hold; a logo,
  * a real name or an exact figure shows only from the approved-NDA private part.
+ * My Company's List draws the same rows for the person's own profiles (owner): the logo
+ * and the real name, the profile's status in line 3 and no buttons column.
  */
 
 const SECTOR_ICON: Record<string, LucideIcon> = {
@@ -95,11 +99,36 @@ const SECTOR_ICON: Record<string, LucideIcon> = {
   briefcase: Briefcase,
 };
 
-const cols = (kind: ListKind) =>
-  ({ "--bl-cols": LIST_COLUMNS[kind], "--bl-gap": `${LIST_GAP[kind]}px` }) as CSSProperties;
+const cols = (kind: ListKind, owner?: boolean) =>
+  ({
+    "--bl-cols": owner ? ownerListColumns(kind) : LIST_COLUMNS[kind],
+    "--bl-gap": `${LIST_GAP[kind]}px`,
+  }) as CSSProperties;
+
+/** My Company's own pill in line 3: Draft, Pending approval, Live, Paused and the rest. */
+export function OwnerStatusPill({ status }: { status: OwnerStatus }) {
+  return (
+    <span
+      className="bl-pill bl-pill-owner standard-card-owner-status"
+      data-status={status}
+      data-list-pill="owner-status"
+    >
+      {setupText(OWNER_STATUS_LABEL[status])}
+    </span>
+  );
+}
 
 /** The header row: each heading sits over its column; nothing over the buttons. */
-export function BrowseListHead({ kind, headings }: { kind: ListKind; headings: string[] }) {
+export function BrowseListHead({
+  kind,
+  headings,
+  owner,
+}: {
+  kind: ListKind;
+  headings: string[];
+  /** My Company: no buttons column. */
+  owner?: boolean;
+}) {
   const { language } = useTranslation();
   return (
     <div
@@ -107,14 +136,14 @@ export function BrowseListHead({ kind, headings }: { kind: ListKind; headings: s
       role="row"
       data-list-head={kind}
       data-th={language === "th" || undefined}
-      style={cols(kind)}
+      style={cols(kind, owner)}
     >
       {headings.map((h) => (
         <span key={h} role="columnheader" title={h}>
           {h}
         </span>
       ))}
-      <span aria-hidden />
+      {!owner && <span aria-hidden />}
     </div>
   );
 }
@@ -123,9 +152,10 @@ export function BrowseListRows({ children }: { children: ReactNode }) {
   return <div className="bl-rows">{children}</div>;
 }
 
-function Row({
+export function Row({
   kind,
   role,
+  owner,
   onOpen,
   viewed,
   label,
@@ -135,6 +165,7 @@ function Row({
 }: {
   kind: ListKind;
   role: "seller" | "buyer" | "advisor";
+  owner?: boolean | undefined;
   onOpen: () => void;
   viewed?: string | undefined;
   label?: string | undefined;
@@ -147,12 +178,13 @@ function Row({
       className={cn("bl-row", viewed && "browse-row-viewed")}
       data-browse-list-row={role}
       data-list-kind={kind}
+      data-list-owner={owner || undefined}
       data-connect-source={connectSource}
       data-connect-type={connectType}
       role="button"
       tabIndex={0}
       aria-label={label}
-      style={cols(kind)}
+      style={cols(kind, owner)}
       onClick={onOpen}
       onKeyDown={(e) => {
         if (e.key === "Enter" && e.target === e.currentTarget) onOpen();
@@ -212,7 +244,7 @@ export function ListPicture({
   );
 }
 
-function First({
+export function First({
   picture,
   name,
   title,
@@ -244,7 +276,7 @@ function First({
 }
 
 /** A figure cell: the value on top and a small line under it. A value that isn't given is blank. */
-function Figure({
+export function Figure({
   heading,
   figure,
   tone,
@@ -553,12 +585,15 @@ export function FirmListRow({
   f,
   rating,
   action,
+  ownerStatus,
   onOpen,
 }: {
   f: AdvisorFirm;
   rating: ReturnType<typeof reviewStats>;
   /** Send enquiry, or the firm's status chip, as on the card. */
   action?: ReactNode;
+  /** My Company: the firm's own status leads line 3 and the row has no buttons. */
+  ownerStatus?: OwnerStatus | undefined;
   onOpen: () => void;
 }) {
   const { t, language } = useTranslation();
@@ -566,7 +601,7 @@ export function FirmListRow({
   const h = advisorListHeadings(th, t);
   const band = dealBandLabels(f.dealBand);
   return (
-    <Row kind="advisor" role="advisor" onOpen={onOpen}>
+    <Row kind="advisor" role="advisor" owner={!!ownerStatus} onOpen={onOpen}>
       <First
         picture={<ListPicture logo={f.logoUrl} initials={initials(f.name)} teal />}
         title={f.name}
@@ -574,6 +609,7 @@ export function FirmListRow({
         line2={listLine(f.refNo, f.firmType ? t(f.firmType) : null, f.city)}
         pills={
           <>
+            {ownerStatus && <OwnerStatusPill status={ownerStatus} />}
             {f.verifiedAt && (
               <span className="bl-pill bl-pill-ok" data-list-pill="verified">
                 ✓ {t("Verified advisor")}
@@ -615,7 +651,7 @@ export function FirmListRow({
           <span className="bl-none">{t("No reviews yet")}</span>
         )}
       </Figure>
-      <Actions>{action}</Actions>
+      {!ownerStatus && <Actions>{action}</Actions>}
     </Row>
   );
 }
@@ -624,17 +660,24 @@ export function FirmListView({
   items,
   ratings,
   action,
+  ownerStatus,
   onOpen,
 }: {
   items: AdvisorFirm[];
   ratings: Record<string, ReturnType<typeof reviewStats>>;
   action?: (f: AdvisorFirm) => ReactNode;
+  /** My Company: each firm's own status. */
+  ownerStatus?: (f: AdvisorFirm) => OwnerStatus;
   onOpen: (id: string) => void;
 }) {
   const { t, language } = useTranslation();
   return (
     <div>
-      <BrowseListHead kind="advisor" headings={advisorListHeadings(language === "th", t)} />
+      <BrowseListHead
+        kind="advisor"
+        headings={advisorListHeadings(language === "th", t)}
+        owner={!!ownerStatus}
+      />
       <BrowseListRows>
         {items.map((f) => (
           <FirmListRow
@@ -642,6 +685,7 @@ export function FirmListView({
             f={f}
             rating={ratings[f.id] ?? { n: 0, avg: 0 }}
             action={action?.(f)}
+            ownerStatus={ownerStatus?.(f)}
             onOpen={() => onOpen(f.id)}
           />
         ))}
