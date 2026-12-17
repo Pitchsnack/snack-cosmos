@@ -25,7 +25,8 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { useBrowseCardOpener, useWideScreen } from "@/hooks/use-browse-card-opener";
 import { ViewToggle, type ViewMode } from "@/components/shared/view-toggle";
 import { FirmEditForm } from "@/components/advisor/advisor-firm-edit";
 import { AdvisorEditPopup } from "@/components/advisor/advisor-edit-popup";
@@ -54,6 +55,7 @@ export const Route = createFileRoute("/_authenticated/advisors/")({
   validateSearch: z.object({
     view: z.enum(["grid", "split", "list"]).optional(),
     selected: z.string().optional(),
+    panel: z.string().optional(),
     q: z.string().optional(), service: z.string().optional(), type: z.string().optional(), status: z.string().optional(),
     sector: z.string().optional(), city: z.string().optional(), sort: z.enum(SORTS).optional(), v: z.enum(VFILTER).optional(),
     fav: z.boolean().optional(),
@@ -71,6 +73,14 @@ function AdvisorsDirectory() {
   const { data, isLoading, isFetching, refetch, error } = useQuery({ queryKey: ["advisors-admin"], queryFn: () => fn() });
   const view: ViewMode = s.view ?? "split";
   const set = (p: Partial<typeof s>) => navigate({ search: (prev: typeof s) => ({ ...prev, ...p }) });
+  const wide = useWideScreen();
+  // Grid and List open the pop-up (?panel=); Split shows the panel. Only the view buttons change ?view=.
+  const opener = useBrowseCardOpener<string>({
+    view, wide,
+    onSelect: (id) => void set({ selected: id }),
+    popupId: s.panel,
+    onPopup: (id) => void set({ panel: id ?? undefined }),
+  });
   const [editing, setEditing] = useState<string | null>(null);
   const [editSection, setEditSection] = useState<EditSection | undefined>();
   const [createdId,setCreatedId] = useState<string | null>(null);
@@ -110,6 +120,7 @@ function AdvisorsDirectory() {
   const vCount = (k: (typeof VFILTER)[number]) => k === "all" ? base.length : k === "verified" ? base.filter((f) => !!f.v.verifiedAt).length : base.filter((f) => f.v.state === k).length;
   const items = s.v && s.v !== "all" ? base.filter((f) => (s.v === "verified" ? !!f.v.verifiedAt : f.v.state === s.v)) : base;
   const selected = items.find((f) => f.id === s.selected) ?? (view === "split" ? items[0] : undefined);
+  const popFirm = s.panel ? (all.find((f) => f.id === s.panel) ?? null) : null;
   const hasFilter = !!(s.q || s.service || s.type || s.status || s.sector || s.city);
 
   return (
@@ -179,7 +190,7 @@ function AdvisorsDirectory() {
         <div className="rounded-lg border border-border bg-card py-16 text-center text-sm text-muted-foreground shadow-card"><Briefcase className="mx-auto mb-2 h-8 w-8 opacity-50" /><p>No firms match your filters.</p></div>
       ) : view === "grid" ? (
         <div className="grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {items.map((f) => <div key={f.id} className="space-y-1.5"><GridCard f={f} fav={favs.has(f.id)} onFav={() => toggleFav(f.id)} onOpen={() => set({ view: "split", selected: f.id })} /><Under f={f} /></div>)}
+          {items.map((f) => <div key={f.id} className="space-y-1.5"><GridCard f={f} fav={favs.has(f.id)} onFav={() => toggleFav(f.id)} onOpen={() => opener.open(f.id)} /><Under f={f} /></div>)}
         </div>
       ) : view === "list" ? (
         <div className="overflow-x-auto rounded-lg border border-border bg-card shadow-card">
@@ -189,7 +200,7 @@ function AdvisorsDirectory() {
             </thead>
             <tbody>
               {items.map((f) => (
-                <tr key={f.id} className="cursor-pointer border-t border-border hover:bg-muted/30" onClick={() => set({ view: "split", selected: f.id })}>
+                <tr key={f.id} tabIndex={0} className="cursor-pointer border-t border-border hover:bg-muted/30" onClick={() => opener.open(f.id)} onKeyDown={(e) => { if (e.key === "Enter" && e.target === e.currentTarget) opener.open(f.id); }}>
                   <td className="p-3"><div className="flex items-center gap-2.5"><Logo f={f} size={32} /><div className="min-w-0"><div className="truncate font-medium">{f.name}</div><div className="truncate text-xs text-muted-foreground">{[f.ref, f.city].filter(Boolean).join(" · ")}</div></div></div></td>
                   <td className="p-3">{f.firmType || "—"}</td>
                   <td className="p-3 text-xs">{f.services.slice(0, 2).join(", ")}{f.services.length > 2 && ` +${f.services.length - 2}`}</td>
@@ -205,13 +216,19 @@ function AdvisorsDirectory() {
       ) : (
         <div className={`grid ${CARD_COLUMN_GRID}`}>
           <div className="h-[calc(100vh-18rem)] space-y-1.5 overflow-y-auto pr-1">
-            {items.map((f) => <CreatedDirectoryRow key={f.id} active={createdId === f.id} onEdit={()=>setEditing(f.id)}><SplitCard f={f} selected={selected?.id === f.id} fav={favs.has(f.id)} onFav={() => toggleFav(f.id)} onSelect={() => set({ selected: f.id })} /><div className="px-2 pt-1"><Under f={f} /></div></CreatedDirectoryRow>)}
+            {items.map((f) => <CreatedDirectoryRow key={f.id} active={createdId === f.id} onEdit={()=>setEditing(f.id)}><SplitCard f={f} selected={selected?.id === f.id} fav={favs.has(f.id)} onFav={() => toggleFav(f.id)} onSelect={() => opener.open(f.id)} /><div className="px-2 pt-1"><Under f={f} /></div></CreatedDirectoryRow>)}
           </div>
           <div className="min-w-0 self-start rounded-lg border border-border bg-card p-6 shadow-sm lg:sticky lg:top-4">
             {selected ? <Panel f={selected} fav={favs.has(selected.id)} onFav={() => toggleFav(selected.id)} onEdit={(section) => { setEditSection(section); setEditing(selected.id); }} /> : <p className="text-sm text-muted-foreground">Pick a firm to see its profile.</p>}
           </div>
         </div>
       )}
+      <Dialog open={!!popFirm && !editing} onOpenChange={(o) => !o && opener.close()}>
+        <DialogContent data-card-popup className="max-h-[88vh] overflow-y-auto sm:max-w-[820px]">
+          <DialogTitle className="sr-only">{popFirm?.name ?? ""}</DialogTitle>
+          {popFirm && <Panel f={popFirm} fav={favs.has(popFirm.id)} onFav={() => toggleFav(popFirm.id)} onEdit={(section) => { setEditSection(section); setEditing(popFirm.id); }} />}
+        </DialogContent>
+      </Dialog>
       {editing && <AdvisorEditPopup id={editing} section={editSection} onClose={() => { setEditing(null); setEditSection(undefined); qc.invalidateQueries({ queryKey: ["advisors-admin"] }); }} />}
       {adding && <AddAdvisorDialog onClose={() => setAdding(false)} onCreated={(id) => { setAdding(false); qc.invalidateQueries({ queryKey: ["advisors-admin"] }); setCreatedId(id);setRunBy("all");void navigate({search:{view:"split",selected:id,sort:"newest"},replace:true}); }} />}
     </div>

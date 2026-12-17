@@ -31,6 +31,7 @@ import {
   X,
 } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { useBrowseCardOpener } from "@/hooks/use-browse-card-opener";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -777,10 +778,17 @@ export function BrowseAdvisorsPage({
     }
   }, [current?.id, canAct, view]);
 
-  const [popId, setPopId] = useState<string | null>(null);
+  /** Grid/List: the pop-up. Split: the panel, or the firm under its card below 1100px. */
+  const opener = useBrowseCardOpener<string>({
+    view,
+    wide,
+    narrowSplit: "panel",
+    onSelect: (id) => setSel(wide ? id : sel === id ? null : id),
+  });
+  const popId = opener.popupId;
+  const setPopId = opener.setPopup;
   const popFirm = popId ? firms.find((f) => f.id === popId) : undefined;
-  /** Grid/List: open the firm in a pop-up; the view and saved view stay unchanged. */
-  const openPop = (id: string) => setPopId(id);
+  const openPop = opener.open;
   useEffect(() => {
     if (popFirm && canAct && !viewed.current.has(popFirm.id)) {
       viewed.current.add(popFirm.id);
@@ -1221,7 +1229,7 @@ export function BrowseAdvisorsPage({
                       noStatus
                       accent={ACCENT[side]}
                       selected={wide && current?.id === f.id}
-                      onClick={() => (wide ? setSel(f.id) : setSel(sel === f.id ? null : f.id))}
+                      onClick={() => opener.open(f.id)}
                       action={cardAction(f)}
                       lastLogin={f.lastLoginStep}
                       stats={cardStats[f.id] ?? NO_STATS}

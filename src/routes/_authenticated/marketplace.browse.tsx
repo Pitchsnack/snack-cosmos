@@ -44,6 +44,7 @@ import {
 } from "@/components/marketplace/popup-close";
 import { ViewToggle } from "@/components/shared/view-toggle";
 import { usePersistentView } from "@/hooks/use-persistent-view";
+import { useBrowseCardOpener } from "@/hooks/use-browse-card-opener";
 import { useHasSession } from "@/hooks/use-has-session";
 import { listMarketplaceTeasers } from "@/lib/hidden-profiles.functions";
 import { myNdaRequestDates } from "@/lib/pipeline.functions";
@@ -268,9 +269,16 @@ function BrowseListingsPage({
   const [price, setPrice] = useState("all");
   const [revenue, setRevenue] = useState("all");
   const [selected, setSelected] = useState<string | null>(null);
-  const [modalId, setModalId] = useState<string | null>(null);
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const wide = useWide();
+  // Grid and List open the pop-up; Split shows the panel (the pop-up below 1100px).
+  const opener = useBrowseCardOpener<string>({
+    view: ownOnly ? "split" : view,
+    wide,
+    onSelect: setSelected,
+  });
+  const modalId = opener.popupId;
+  const setModalId = opener.setPopup;
 
   const sectors = useMemo(
     () =>
@@ -486,7 +494,7 @@ function BrowseListingsPage({
             <div key={t.id} data-flight-src={t.id}>
               {tabbed(t, false, (v) => {
                 setView(t.id, v);
-                setModalId(t.id);
+                opener.open(t.id);
               })}
             </div>
           ))}
@@ -519,17 +527,13 @@ function BrowseListingsPage({
                       l={t.listing}
                       deal={t}
                       selected={wide && current?.id === t.id}
-                      onSelect={() => {
-                        if (wide) setSelected(t.id);
-                        else setModalId(t.id);
-                      }}
+                      onSelect={() => opener.open(t.id)}
                       status={ndaOf(t.id)}
                     />
                   ) : (
                     tabbed(t, wide && current?.id === t.id, (v) => {
                       setView(t.id, v);
-                      if (wide) setSelected(t.id);
-                      else setModalId(t.id);
+                      opener.open(t.id);
                     })
                   )}
                 </div>
@@ -579,7 +583,7 @@ function BrowseListingsPage({
                   viewed={greyDay(item.id)}
                   star={star(item.id)}
                   request={<NdaButton listingId={item.id} onRequested={onRequested} />}
-                  onOpen={() => setModalId(item.id)}
+                  onOpen={() => opener.open(item.id)}
                 />
               </div>
             ))}

@@ -17,6 +17,8 @@ import {
 } from "@/components/marketplace/browse-header";
 import { useTranslation } from "@/i18n/language";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { useBrowseCardOpener } from "@/hooks/use-browse-card-opener";
 import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -336,15 +338,9 @@ function AdvisorMarket({ mode }: { mode: "browse" | "favourites" }) {
     listRef.current?.scrollTo({ top: 0 });
   }, [side, q, sector, deal, price, type, country, aum, ticket, revenue, paging.page]);
 
-  const openInSplit = (key: string) => {
-    setSelected(key);
-    persist("split");
-    requestAnimationFrame(() =>
-      listRef.current
-        ?.querySelector(`[data-key="${CSS.escape(key)}"]`)
-        ?.scrollIntoView({ block: "nearest" }),
-    );
-  };
+  // Grid and List open the pop-up; Split shows the panel. Only the view buttons save the view.
+  const opener = useBrowseCardOpener<string>({ view, wide, onSelect: setSelected });
+  const modalItem = opener.popupId ? (items.find((x) => x.key === opener.popupId) ?? null) : null;
   const onListKey = (e: React.KeyboardEvent) => {
     if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
     e.preventDefault();
@@ -384,7 +380,7 @@ function AdvisorMarket({ mode }: { mode: "browse" | "favourites" }) {
 
   const card = (x: Item, split: boolean) => {
     const selected = split && wide && current?.key === x.key;
-    const onOpen = () => (split && wide ? setSelected(x.key) : openInSplit(x.key));
+    const onOpen = () => opener.open(x.key);
     const body =
       x.kind === "listing" ? (
         <StandardListingCard
@@ -810,9 +806,9 @@ function AdvisorMarket({ mode }: { mode: "browse" | "favourites" }) {
               key={x.key}
               role="button"
               tabIndex={0}
-              onClick={() => openInSplit(x.key)}
+              onClick={() => opener.open(x.key)}
               onKeyDown={(e) => {
-                if (e.key === "Enter") openInSplit(x.key);
+                if (e.key === "Enter" && e.target === e.currentTarget) opener.open(x.key);
               }}
               className="group flex cursor-pointer flex-wrap items-center gap-3 rounded-lg border border-border bg-card p-3 shadow-card transition-all duration-200 hover:border-accent hover:shadow-[var(--shadow-elevated)]"
             >
@@ -891,6 +887,21 @@ function AdvisorMarket({ mode }: { mode: "browse" | "favourites" }) {
         </div>
       )}
       {!loading && (view !== "split" || items.length === 0) && pager(view === "split")}
+      <Dialog open={!!modalItem} onOpenChange={(o) => !o && opener.close()}>
+        <DialogContent
+          data-card-popup
+          className="flex max-h-[88vh] flex-col overflow-hidden p-0 sm:max-w-[820px]"
+        >
+          <DialogTitle className="sr-only">
+            {modalItem
+              ? modalItem.kind === "listing"
+                ? modalItem.t.listing.refNo
+                : modalItem.i.refNo
+              : ""}
+          </DialogTitle>
+          {modalItem && panel(modalItem)}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

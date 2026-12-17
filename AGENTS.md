@@ -83,3 +83,5 @@
 - My Company posting box, footer and Draft-ready/Pending pills share post-online-banner.tsx; owner-status draft_ready needs setup-done, and the seller box reaches its footer's existing review pop-up via a window event so submission stays in one place.
 
 - Buyer side: buyer_profiles id PK, one primary/user; deals prefer investor_id; Control extras use investor_ownership.
+
+- Every Grid | Split | List page opens cards through useBrowseCardOpener (Grid/List pop-up, Split/Profiles panel); card clicks never set the view, layout or saved view, and test/browse/card-click-rule.test.tsx mounts each page to keep it so. Admin Startups Directory keeps its own opener (tab/edit options) under the same test.

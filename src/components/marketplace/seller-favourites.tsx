@@ -14,6 +14,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { ViewToggle } from "@/components/shared/view-toggle";
 import { usePersistentView } from "@/hooks/use-persistent-view";
+import { useBrowseCardOpener } from "@/hooks/use-browse-card-opener";
 import { useHasSession } from "@/hooks/use-has-session";
 import { PublicInvestorCard, TypeIcon } from "@/components/marketplace/buyer-browse-card";
 import { ConnectButton } from "@/components/marketplace/connect-invite";
@@ -121,7 +122,6 @@ export function SellerFavourites() {
   const [filter, setFilter] = useState<Filter>("all");
   const [q, setQ] = useState("");
   const [selected, setSelected] = useState<string | null>(null);
-  const [modalId, setModalId] = useState<string | null>(null);
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [wide, setWide] = useState(true);
   useEffect(() => {
@@ -131,6 +131,10 @@ export function SellerFavourites() {
     m.addEventListener("change", f);
     return () => m.removeEventListener("change", f);
   }, []);
+  // Grid and List open the pop-up; Split shows the panel (the pop-up below 1100px).
+  const opener = useBrowseCardOpener<string>({ view, wide, onSelect: setSelected });
+  const modalId = opener.popupId;
+  const setModalId = opener.setPopup;
 
   const counts = useMemo(
     () => ({
@@ -430,7 +434,7 @@ export function SellerFavourites() {
               false,
               (v) => {
                 setView(f.id, v);
-                setModalId(f.id);
+                opener.open(f.id);
               },
               (v) => setView(f.id, v),
               anyTabs,
@@ -460,8 +464,7 @@ export function SellerFavourites() {
               {items.map((f) => {
                 const go = (v: FavView) => {
                   setView(f.id, v);
-                  if (wide) setSelected(f.id);
-                  else setModalId(f.id);
+                  opener.open(f.id);
                 };
                 return (
                   <div key={f.id} data-page-id={f.id}>
@@ -489,7 +492,7 @@ export function SellerFavourites() {
               data-connect-type={f.type ?? f.codeName}
               role="button"
               tabIndex={0}
-              onClick={() => setModalId(f.id)}
+              onClick={() => opener.open(f.id)}
               className="flex cursor-pointer flex-wrap items-center gap-3 rounded-lg border border-border bg-card p-3 shadow-card"
             >
               <div

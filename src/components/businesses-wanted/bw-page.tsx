@@ -1,6 +1,7 @@
 import { BrowseCount, BrowsePagination } from "@/components/shared/browse-pagination";
 import { useBrowsePagination, usePageSelection } from "@/hooks/use-browse-pagination";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useBrowseCardOpener } from "@/hooks/use-browse-card-opener";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useNavigate } from "@tanstack/react-router";
@@ -148,12 +149,19 @@ export function BusinessesWantedPage({ bo }: { bo?: string }) {
     if (layout === "split" && !pageItems.some((x) => x.id === selected))
       setSelected(pageItems[0]?.id ?? null);
   }, [layout, pageItems, selected]);
+  // Grid and List open the details pop-up; Split shows the panel (scrolled to on a narrow page).
+  const opener = useBrowseCardOpener<string>({
+    view: layout,
+    narrowSplit: "panel",
+    popupId: details,
+    onPopup: setDetails,
+    onSelect: showPanel,
+  });
   const selectCard = (id: string) => {
     setSelected(id);
-    if (layout !== "split") {
-      setDetails(id);
-      return;
-    }
+    opener.open(id);
+  };
+  function showPanel() {
     if ((panel.current?.closest(".bw-page")?.clientWidth ?? Infinity) <= 776)
       requestAnimationFrame(() =>
         panel.current?.scrollIntoView({
@@ -163,7 +171,7 @@ export function BusinessesWantedPage({ bo }: { bo?: string }) {
             : "smooth",
         }),
       );
-  };
+  }
   const activeCard = pageItems.find((x) => x.id === selected) ?? pageItems[0];
 
   const p = persona as "seller" | "buyer" | "advisor";
@@ -435,7 +443,7 @@ export function BusinessesWantedPage({ bo }: { bo?: string }) {
               card={x}
               persona={p}
               applyCtx={ctxQ.data}
-              onDetails={() => setDetails(x.id)}
+              onDetails={() => opener.open(x.id)}
               onApply={() => setApplyId(x.id)}
               onShare={() => share(x)}
               sharedWithYou={!!x.sharedBy}

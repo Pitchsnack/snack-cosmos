@@ -12,6 +12,7 @@ import { OwnerHandoverBox } from "@/components/handover/owner-check";
 import { useManagedIds } from "@/hooks/use-managed-ids";
 import { ManagedBadge } from "@/components/common/managed-badge";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useBrowseCardOpener, useWideScreen } from "@/hooks/use-browse-card-opener";
 import { SignupWelcome } from "@/components/my-business/signup-welcome";
 import { useOpenProfileEdit } from "@/components/my-business/profile-edit-popup";
 import { useNavigate } from "@tanstack/react-router";
@@ -119,6 +120,9 @@ export function AdvisorMyCompany({ initialOpen }: { initialOpen?: string } = {})
   const [sort, setSort] = useState<"updated" | "name">("updated");
   const [savedOnly, setSavedOnly] = useState(false);
   const [openId, setOpenId] = useState<string | null>(initialOpen ?? null);
+  const wide = useWideScreen();
+  // Grid and List open the pop-up; Profiles and Split show the panel. A click never changes the view.
+  const opener = useBrowseCardOpener<string>({ view: mode, wide, onSelect: setOpenId });
 
   const managedIds = useManagedIds("firm", (data ?? []).map((f) => f.id));
   const firms = useMemo(() => (data ?? []).map((f) => ({ ...f, managed: managedIds.has(f.id) })), [data, managedIds.size]);
@@ -138,6 +142,7 @@ export function AdvisorMyCompany({ initialOpen }: { initialOpen?: string } = {})
   const resetKey = JSON.stringify([q, svc, status, sector, hq, sort, savedOnly]);
   useEffect(() => { setOpenId(null); }, [resetKey]);
   const open = list.find((f) => f.id === openId) ?? list[0] ?? null;
+  const popFirm = opener.popupId ? firms.find((f) => f.id === opener.popupId) ?? null : null;
   const { data: session } = useSessionContext();
   const role = session?.user?.accountRole ?? null;
   const oneCompany = role === "seller" || role === "buyer" || role === "advisor";
@@ -229,16 +234,22 @@ export function AdvisorMyCompany({ initialOpen }: { initialOpen?: string } = {})
       ) : mode === "profiles" || mode === "split" ? (
         <CompanyScrollLayout mode={mode} resetKey={resetKey} selectedKey={open?.id} listLabel={tr("Your firm profiles")} panelLabel={open?.name || tr("My Company")}
           listClassName="space-y-4"
-          list={list.map(f => <div key={f.id} data-company-selected={open?.id === f.id}><FirmCard f={f} ownerStatus={advisorOwnerStatus(f)} selected={open?.id === f.id} onClick={() => setOpenId(f.id)} /></div>)}
+          list={list.map(f => <div key={f.id} data-company-selected={open?.id === f.id}><FirmCard f={f} ownerStatus={advisorOwnerStatus(f)} selected={open?.id === f.id} onClick={() => opener.open(f.id)} /></div>)}
           panel={open && <FirmPanel f={open} views={views?.[open.id] ?? 0} onDeletedDraft={() => setOpenId(null)} />} />
       ) : mode === "grid" ? (
         <div className="standard-card-grid">
-          {list.map((f) => <FirmCard key={f.id} f={f} ownerStatus={advisorOwnerStatus(f)} onClick={() => { setOpenId(f.id); setMode("profiles"); }} />)}
+          {list.map((f) => <FirmCard key={f.id} f={f} ownerStatus={advisorOwnerStatus(f)} onClick={() => opener.open(f.id)} />)}
         </div>
       ) : (
         <FirmListView items={list} ratings={Object.fromEntries(list.map((f) => [f.id, reviewStats(f.reviews)]))}
-          ownerStatus={advisorOwnerStatus} onOpen={(id) => { setOpenId(id); setMode("profiles"); }} />
+          ownerStatus={advisorOwnerStatus} onOpen={opener.open} />
       )}
+      <Dialog open={!!popFirm} onOpenChange={(o) => !o && opener.close()}>
+        <DialogContent data-card-popup className="max-h-[88vh] overflow-y-auto sm:max-w-[820px]">
+          <DialogTitle className="sr-only">{popFirm?.name || setupText("My Company")}</DialogTitle>
+          {popFirm && <FirmPanel f={popFirm} views={views?.[popFirm.id] ?? 0} onDeletedDraft={opener.close} />}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

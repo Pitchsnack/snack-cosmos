@@ -21,6 +21,7 @@ import { OwnerListHead } from "@/components/marketplace/owner-list-rows";
 import { useHiddenProfiles } from "@/hooks/use-hidden-profiles";
 import { StartupDetailPanel, StartupDetailEmpty } from "@/components/startups/startup-detail-panel";
 import { Dialog, DialogContent, DialogClose, DialogTitle } from "@/components/ui/dialog";
+import { useBrowseCardOpener } from "@/hooks/use-browse-card-opener";
 import { ViewToggle } from "@/components/shared/view-toggle";
 import { useStartups } from "@/hooks/use-startups";
 import { useFavoriteStartups } from "@/hooks/use-favorites";
@@ -117,6 +118,14 @@ function MyStartupsPageInner() {
     setModalId(id);
     navigate({ search: (prev: typeof s) => ({ ...prev, panel: id }), replace: true });
   };
+  // Grid and List open the pop-up (?panel=); Split shows the panel (?selected=).
+  const opener = useBrowseCardOpener<string>({
+    view,
+    narrowSplit: "panel",
+    popupId: modalId,
+    onPopup: (id) => (id ? openStartup(id) : closeStartup()),
+    onSelect: (id) => void navigate({ search: (p: typeof s) => ({ ...p, selected: id }) }),
+  });
 
   const pageSize = 100; // fetch enough to filter client-side to mine
 
@@ -289,13 +298,13 @@ function MyStartupsPageInner() {
         <MyBusinessProfiles items={items} openId={s.open ?? selected} resetKey={scrollReset} />
       ) : view === "grid" ? (
         <div className="standard-card-grid">
-          {items.map((it) => <SellerOwnerCardData key={it.id} s={it} row={hiddenByStartup.get(it.id)} onSelect={() => openStartup(it.id)} />)}
+          {items.map((it) => <SellerOwnerCardData key={it.id} s={it} row={hiddenByStartup.get(it.id)} onSelect={() => opener.open(it.id)} />)}
         </div>
       ) : view === "list" ? (
         <div>
           <OwnerListHead kind="listing" />
           <BrowseListRows>
-          {items.map((it) => <SellerOwnerCardData key={it.id} list s={it} row={hiddenByStartup.get(it.id)} onSelect={() => openStartup(it.id)} />)}
+          {items.map((it) => <SellerOwnerCardData key={it.id} list s={it} row={hiddenByStartup.get(it.id)} onSelect={() => opener.open(it.id)} />)}
           </BrowseListRows>
         </div>
       ) : (
@@ -304,7 +313,7 @@ function MyStartupsPageInner() {
           listLabel={t("Your businesses")} panelLabel={items.find(i => i.id === selected)?.startup_name || t("My Company")}
           listClassName="space-y-1.5"
           list={items.map(it => <div key={it.id} data-company-selected={selected === it.id}>
-            <SellerOwnerCardData s={it} row={hiddenByStartup.get(it.id)} selected={selected === it.id} onSelect={() => navigate({ search: (p: typeof s) => ({ ...p, selected: it.id }) })} />
+            <SellerOwnerCardData s={it} row={hiddenByStartup.get(it.id)} selected={selected === it.id} onSelect={() => opener.open(it.id)} />
           </div>) }
           panel={<div className="min-w-0 rounded-lg border border-border bg-card p-6 shadow-sm">
             {selected ? <StartupDetailPanel id={selected} showPublication workspace="my-startups" /> : <StartupDetailEmpty />}

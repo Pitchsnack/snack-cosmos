@@ -8,6 +8,7 @@ import { useTranslation } from "@/i18n/language";
 import { useManagedIds } from "@/hooks/use-managed-ids";
 import { OwnerHandoverBox } from "@/components/handover/owner-check";
 import { useEffect, useRef, useState } from "react";
+import { useBrowseCardOpener, useWideScreen } from "@/hooks/use-browse-card-opener";
 import { SignupWelcome } from "@/components/my-business/signup-welcome";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -175,6 +176,8 @@ function ProfileSwitcher({ primaryId, value, onChange }: { primaryId: string | n
 
 const TYPES = ["Family office", "Private equity", "Venture capital", "Corporate VC", "Corporate buyer", "Incubator"];
 type Layout = "profiles" | ViewMode;
+/** The account's own profile in the card opener; extra managed profiles use their id. */
+const PRIMARY = "__primary";
 
 export function BuyerMyCompany() {
   useTranslation(); // re-render every text at once on language change
@@ -195,6 +198,9 @@ export function BuyerMyCompany() {
   useEffect(() => { setSelectedExtra(null); }, [buyerScrollReset]);
   const [newOpen, setNewOpen] = useState(false);
   const [layout, setLayout] = useState<Layout>("profiles");
+  const wide = useWideScreen();
+  // Grid and List open the pop-up; Split and Profiles show the panel. A click never changes the view.
+  const opener = useBrowseCardOpener<string>({ view: layout, wide, onSelect: (id) => setSelectedExtra(id === PRIMARY ? null : id) });
   const inv = useBuyerInvestor();
   const navigate = useNavigate();
   const openProfileEdit = useOpenProfileEdit();
@@ -209,7 +215,7 @@ export function BuyerMyCompany() {
   const extras = isAdmin ? <AdminInvestorProfiles ids={extraIds} openId={openId} view={view} onView={setView} /> : null;
   const total = 1 + extraIds.length;
   useEffect(() => { if (openId && extraIds.includes(openId)) setSelectedExtra(openId); }, [openId, extraIds.join(",")]);
-  const extraList = isAdmin ? <AdminInvestorProfiles ids={extraIds} openId={selectedExtra ?? undefined} part="list" view={view} onView={setView} onSelect={setSelectedExtra} /> : null;
+  const extraList = isAdmin ? <AdminInvestorProfiles ids={extraIds} openId={selectedExtra ?? undefined} part="list" view={view} onView={setView} onSelect={opener.open} /> : null;
   const extraPanel = selectedExtra ? <AdminInvestorProfiles ids={extraIds} openId={selectedExtra} part="panel" view={view} onView={setView} /> : null;
 
   if (isLoading) return <div className="space-y-6"><Skeleton className="h-20" /><Skeleton className="h-12" /><div className={`grid ${CARD_COLUMN_GRID}`}><Skeleton className="h-[420px]" /><Skeleton className="h-[520px]" /></div></div>;
@@ -225,12 +231,6 @@ export function BuyerMyCompany() {
     && (!sector.trim() || p.sectors.some((x) => has(x, sector.trim().toLowerCase())))
     && (!hq.trim() || has(p.city, hq.trim().toLowerCase()) || has(p.country, hq.trim().toLowerCase()));
   const hasFilter = !!(q || type !== "all" || status !== "all" || sector || hq);
-  const openInSplit = (id: string | null = null) => {
-    setSelectedExtra(id);
-    setView("private");
-    setLayout("split");
-  };
-  const openProfile = () => openInSplit();
   const iv = inv.data?.investor;
   const prog = buyerProgressFor((inv.data?.buyer.relation ?? null) as BuyerRelation | null, iv, inv.data?.buyer, inv.data?.people);
   const openWizard = () => {
@@ -243,6 +243,14 @@ export function BuyerMyCompany() {
   const profilePanel = (
     <BuyerProfilePanel p={p} org={org} view={view} setView={setView} onItem={onItem} onEdit={setEdit} pill={pill} />
   );
+  // The panel Split shows for the account's own profile; the pop-up shows the same one.
+  const primaryPanel = (
+    <div className="min-w-0 rounded-lg border border-border bg-card p-5 shadow-sm">
+      {view === "public" ? profilePanel : inv.data ? <BuyerPrivatePanel d={inv.data} view={view} onView={setView} pill={pill} /> : <Skeleton className="h-[520px]" />}
+    </div>
+  );
+  // Same tab a click in Split opens: Listing view.
+  const openPrimary = () => { setView("public"); opener.open(PRIMARY); };
   const rightPanel = (
     <div className="min-w-0 rounded-[14px] border border-border bg-card p-5 shadow-sm">
       {view === "public"
@@ -281,7 +289,7 @@ export function BuyerMyCompany() {
         <h1 className="text-3xl font-semibold tracking-tight">{setupText("My Company")}</h1>
         <SetupRequestNotice />
         <CompanyScrollLayout listLabel={tr("Your investor profiles")} panelLabel={org.name || tr("My Company")} selectedKey={`${selectedExtra ?? p.user_id}:${view}`} resetKey={buyerScrollReset}
-          list={<div className="space-y-5">{extraList}<div data-company-selected={!selectedExtra} onClick={() => setSelectedExtra(null)}><BuyerFolderCard p={p} org={org} view={view} onView={setView} /></div></div>} panel={extraPanel ?? rightPanel} />
+          list={<div className="space-y-5">{extraList}<div data-company-selected={!selectedExtra} onClick={() => opener.open(PRIMARY)}><BuyerFolderCard p={p} org={org} view={view} onView={setView} /></div></div>} panel={extraPanel ?? rightPanel} />
         {edit && <EditDialog section={edit} p={p} org={org} onClose={() => setEdit(null)} />}
       </div>
     );
@@ -306,7 +314,7 @@ export function BuyerMyCompany() {
           <Button variant={layout === "profiles" ? "default" : "outline"} size="sm" className="h-9" onClick={() => setLayout("profiles")}>{setupText("Profiles")}</Button>
           <ViewToggle value={layout === "profiles" ? ("" as never) : layout} onChange={(l) => { setLayout(l); if (l === "split") setView("private"); }} />
           {addProfile.dialog}
-          {isAdmin && extraIds.length > 0 && <ProfileSwitcher primaryId={inv.data?.investor.id ?? null} value={selectedExtra} onChange={(id) => openInSplit(id)} />}
+          {isAdmin && extraIds.length > 0 && <ProfileSwitcher primaryId={inv.data?.investor.id ?? null} value={selectedExtra} onChange={(id) => { setView("private"); opener.open(id ?? PRIMARY); }} />}
           {isAdmin
             ? <AddInvestorProfileButton onClick={() => void addProfile.run()} busy={addProfile.busy} />
             : <AddInvestorProfileButton onClick={() => (setup ? openWizard() : setNewOpen(true))} />}
@@ -348,28 +356,36 @@ export function BuyerMyCompany() {
         <div className="rounded-lg border border-border bg-card py-16 text-center text-sm text-muted-foreground shadow-card">{setupText("No companies match your filters")}</div>
       ) : layout === "profiles" ? (
         <CompanyScrollLayout listLabel={tr("Your investor profiles")} panelLabel={org.name || tr("My Company")} selectedKey={`${selectedExtra ?? p.user_id}:${view}`} resetKey={buyerScrollReset}
-          list={<div className="space-y-5">{extraList}<div data-company-selected={!selectedExtra} onClick={() => setSelectedExtra(null)}><BuyerFolderCard p={p} org={org} view={view} onView={setView} /></div></div>} panel={extraPanel ?? rightPanel} />
+          list={<div className="space-y-5">{extraList}<div data-company-selected={!selectedExtra} onClick={() => opener.open(PRIMARY)}><BuyerFolderCard p={p} org={org} view={view} onView={setView} /></div></div>} panel={extraPanel ?? rightPanel} />
       ) : layout === "split" ? (
         <CompanyScrollLayout mode="split"
           listLabel={tr("Your investor profiles")} panelLabel={org.name || tr("My Company")} selectedKey={`${selectedExtra ?? p.user_id}:${view}`} resetKey={buyerScrollReset}
-          list={<div className="space-y-5">{extraList}<div data-company-selected={!selectedExtra} onClick={() => setSelectedExtra(null)}><BuyerDirectoryItem p={p} org={org} d={inv.data} mode="split" selected onClick={() => setView("public")} /></div></div>}
-          panel={extraPanel ?? <div className="min-w-0 rounded-lg border border-border bg-card p-5 shadow-sm">
-            {view === "public" ? profilePanel : inv.data ? <BuyerPrivatePanel d={inv.data} view={view} onView={setView} pill={pill} /> : <Skeleton className="h-[520px]" />}
-          </div>} />
+          list={<div className="space-y-5">{extraList}<div data-company-selected={!selectedExtra} onClick={() => opener.open(PRIMARY)}><BuyerDirectoryItem p={p} org={org} d={inv.data} mode="split" selected onClick={() => setView("public")} /></div></div>}
+          panel={extraPanel ?? primaryPanel} />
       ) : layout === "grid" ? (
         <div className="standard-card-grid">
-          {isAdmin && <AdminInvestorProfiles ids={extraIds} part="directory" mode="grid" onSelect={openInSplit} />}
-          <BuyerDirectoryItem p={p} org={org} d={inv.data} mode="grid" selected={false} onClick={openProfile} />
+          {isAdmin && <AdminInvestorProfiles ids={extraIds} part="directory" mode="grid" onSelect={opener.open} />}
+          <BuyerDirectoryItem p={p} org={org} d={inv.data} mode="grid" selected={false} onClick={openPrimary} />
         </div>
       ) : (
         <div>
           <OwnerListHead kind="investor" />
           <BrowseListRows>
-            {isAdmin && <AdminInvestorProfiles ids={extraIds} part="directory" mode="list" onSelect={openInSplit} />}
-            <BuyerDirectoryItem p={p} org={org} d={inv.data} mode="list" selected={false} onClick={openProfile} />
+            {isAdmin && <AdminInvestorProfiles ids={extraIds} part="directory" mode="list" onSelect={opener.open} />}
+            <BuyerDirectoryItem p={p} org={org} d={inv.data} mode="list" selected={false} onClick={openPrimary} />
           </BrowseListRows>
         </div>
       )}
+      <Dialog open={!!opener.popupId} onOpenChange={(o) => !o && opener.close()}>
+        <DialogContent data-card-popup className="max-h-[88vh] overflow-y-auto sm:max-w-[820px]">
+          <DialogTitle className="sr-only">{org.name || setupText("Investor profile")}</DialogTitle>
+          {opener.popupId === PRIMARY
+            ? primaryPanel
+            : opener.popupId
+              ? <AdminInvestorProfiles ids={extraIds} openId={opener.popupId} part="panel" view={view} onView={setView} />
+              : null}
+        </DialogContent>
+      </Dialog>
       <Dialog open={newOpen} onOpenChange={setNewOpen}>
         <DialogContent className="max-w-md">
           <DialogHeader><DialogTitle>{setupText("Investor profile")}</DialogTitle></DialogHeader>

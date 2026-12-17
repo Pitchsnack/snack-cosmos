@@ -20,6 +20,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { ViewToggle } from "@/components/shared/view-toggle";
 import { usePersistentView } from "@/hooks/use-persistent-view";
+import { useBrowseCardOpener } from "@/hooks/use-browse-card-opener";
 import { useHasSession } from "@/hooks/use-has-session";
 import { PublicListingCard, useMediaUrl } from "@/components/hidden-profile/public-listing-card";
 import { SectorArt } from "@/components/hidden-profile/bits";
@@ -216,7 +217,6 @@ function FavouritesPage() {
   const [filter, setFilter] = useState<Filter>("all");
   const [q, setQ] = useState("");
   const [selected, setSelected] = useState<string | null>(wantId ?? null);
-  const [modalId, setModalId] = useState<string | null>(null);
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [wide, setWide] = useState(true);
   useEffect(() => {
@@ -226,6 +226,10 @@ function FavouritesPage() {
     m.addEventListener("change", f);
     return () => m.removeEventListener("change", f);
   }, []);
+  // Grid and List open the pop-up; Split shows the panel (the pop-up below 1100px).
+  const opener = useBrowseCardOpener<string>({ view, wide, onSelect: setSelected });
+  const modalId = opener.popupId;
+  const setModalId = opener.setPopup;
   useEffect(() => {
     if (wantId) setSelected(wantId);
   }, [wantId]);
@@ -298,7 +302,7 @@ function FavouritesPage() {
   };
   const current = items.find((f) => f.id === selected) ?? items[0] ?? null;
   const modal = all.find((f) => f.id === modalId) ?? null;
-  const open = (id: string) => (view === "split" && wide ? setSelected(id) : setModalId(id));
+  const open = opener.open;
   // Each card keeps its front tab while on the page; Exclusive view first.
   const [views, setViews] = useState<Record<string, FavView>>({});
   const viewOf = (f: Favourite): FavView => (f.priv ? (views[f.id] ?? "private") : "public");
@@ -411,7 +415,7 @@ function FavouritesPage() {
                 onView={(v) => setView(f.id, v)}
                 onOpen={(v) => {
                   setView(f.id, v);
-                  setModalId(f.id);
+                  opener.open(f.id);
                 }}
                 expanded={false}
                 savedIds={savedIds}
@@ -487,9 +491,9 @@ function FavouritesPage() {
                 data-flight-src={f.id}
                 role="button"
                 tabIndex={0}
-                onClick={() => setModalId(f.id)}
+                onClick={() => opener.open(f.id)}
                 onKeyDown={(e) => {
-                  if (e.key === "Enter") setModalId(f.id);
+                  if (e.key === "Enter") opener.open(f.id);
                 }}
                 className="flex cursor-pointer flex-wrap items-center gap-3 rounded-lg border border-border bg-card p-3 shadow-card"
               >

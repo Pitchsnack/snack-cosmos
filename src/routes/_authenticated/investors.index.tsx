@@ -13,6 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { useBrowseCardOpener } from "@/hooks/use-browse-card-opener";
 import { InvestorCard } from "@/components/investors/investor-card";
 import { DirectoryInvestorCard } from "@/components/my-business/directory-browse-cards";
 import { InvestorEditPopup, InvestorAddPopup } from "@/components/investors/investor-edit-popup";
@@ -102,6 +103,14 @@ function InvestorsPageInner() {
   // localStorage. An explicit ?view= param (shared link) always wins.
   const { view, persist: persistView } = usePersistentView("sp2-investors-view", s.view);
   const selected = s.selected;
+  // Grid and List open the pop-up (?panel=); Split shows the panel (?selected=).
+  const opener = useBrowseCardOpener<string>({
+    view,
+    narrowSplit: "panel",
+    popupId: s.panel,
+    onPopup: (id) => void navigate({ search: (prev: typeof s) => ({ ...prev, panel: id ?? undefined }) }),
+    onSelect: (id) => void navigate({ search: (p: typeof s) => ({ ...p, selected: id }) }),
+  });
   const favOnly = !!s.fav;
   const cardsMode = s.cards ?? "full";
   const { ids: favIds } = useFavoriteInvestors();
@@ -349,13 +358,13 @@ function InvestorsPageInner() {
               <PublicInvestorCard
                 key={it.id}
                 i={toHiddenInvestorCard(it)}
-                onClick={() => navigate({ search: (prev: typeof s) => ({ ...prev, panel: it.id }) })}
+                onClick={() => opener.open(it.id)}
               />
             ) : (
               <DirectoryInvestorCard
                 key={it.id}
                 i={it}
-                onClick={() => navigate({ search: (prev: typeof s) => ({ ...prev, panel: it.id }) })}
+                onClick={() => opener.open(it.id)}
               />
             ),
           )}
@@ -366,7 +375,7 @@ function InvestorsPageInner() {
             <InvestorRow
               key={it.id}
               i={it}
-              onSelect={() => navigate({ search: (prev: typeof s) => ({ ...prev, panel: it.id }) })}
+              onSelect={() => opener.open(it.id)}
             />
           ))}
         </div>
@@ -386,13 +395,13 @@ function InvestorsPageInner() {
                   key={it.id}
                   i={toHiddenInvestorCard(it)}
                   selected={selected === it.id}
-                  onClick={() => navigate({ search: (p: typeof s) => ({ ...p, selected: it.id }) })}
+                  onClick={() => opener.open(it.id)}
                 />
               ) : (
                 <CreatedDirectoryRow key={it.id} active={createdId === it.id} onEdit={()=>navigate({search:(p:typeof s)=>({...p,editor:it.id})})}><InvestorListItem
                   i={it}
                   selected={selected === it.id}
-                  onSelect={() => navigate({ search: (p: typeof s) => ({ ...p, selected: it.id }) })}
+                  onSelect={() => opener.open(it.id)}
                 /></CreatedDirectoryRow>
               ),
             )}

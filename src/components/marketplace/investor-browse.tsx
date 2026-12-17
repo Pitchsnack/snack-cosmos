@@ -53,6 +53,7 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { ViewToggle } from "@/components/shared/view-toggle";
 import { usePersistentView } from "@/hooks/use-persistent-view";
+import { useBrowseCardOpener } from "@/hooks/use-browse-card-opener";
 import { NameAfterNdaPill, PublicInvestorCard } from "@/components/marketplace/buyer-browse-card";
 import { INDIVIDUAL_TYPE, actsForText, bandOf } from "@/lib/investor-bands";
 import {
@@ -462,7 +463,18 @@ export function InvestorBrowse() {
   const [revenue, setRevenue] = useState("");
   const [selected, setSelected] = useState<string | null>(null);
   const [expandedId, setExpandedId] = useState<string | null>(null);
-  const [modalId, setModalId] = useState<string | null>(null);
+  const [wide, setWide] = useState(false);
+  useEffect(() => {
+    const m = window.matchMedia("(min-width: 1100px)");
+    const on = () => setWide(m.matches);
+    on();
+    m.addEventListener("change", on);
+    return () => m.removeEventListener("change", on);
+  }, []);
+  // Grid and List open the pop-up; Split shows the panel (the pop-up below 1100px).
+  const opener = useBrowseCardOpener<string>({ view, wide, onSelect: setSelected });
+  const modalId = opener.popupId;
+  const setModalId = opener.setPopup;
   const modal = all.find((x) => x.id === modalId) ?? null;
   const listRef = useRef<HTMLDivElement>(null);
 
@@ -563,14 +575,6 @@ export function InvestorBrowse() {
     listRef.current?.scrollTo({ top: 0 });
   }, [q, type, country, aum, ticket, revenue, paging.page]);
 
-  const [wide, setWide] = useState(false);
-  useEffect(() => {
-    const m = window.matchMedia("(min-width: 1100px)");
-    const on = () => setWide(m.matches);
-    on();
-    m.addEventListener("change", on);
-    return () => m.removeEventListener("change", on);
-  }, []);
   const splitFixed = view === "split" && wide;
   // Opening a profile (Split panel or pop-up) records the person once; the server skips Admin.
   // Split showing its first card by itself is not an open: only a card the person picked counts.
@@ -698,7 +702,7 @@ export function InvestorBrowse() {
             {items.map((i) =>
               tabbed(i, false, (v) => {
                 setView(i.id, v);
-                setModalId(i.id);
+                opener.open(i.id);
               }),
             )}
           </div>
@@ -727,8 +731,7 @@ export function InvestorBrowse() {
                     <div key={i.id} data-id={i.id}>
                       {tabbed(i, current?.id === i.id, (v) => {
                         setView(i.id, v);
-                        if (wide) setSelected(i.id);
-                        else setModalId(i.id);
+                        opener.open(i.id);
                       })}
                     </div>
                   ))}
@@ -779,7 +782,7 @@ export function InvestorBrowse() {
                 viewed={greyDay(i.id)}
                 connect={<ConnectButton row investorId={i.id} investorRef={i.refNo} />}
                 star={<StarBtn saved={savedIds.has(i.id)} onClick={() => toggleSave(i.id)} />}
-                onOpen={() => setModalId(i.id)}
+                onOpen={() => opener.open(i.id)}
               />
             ))}
           </BrowseListRows>
