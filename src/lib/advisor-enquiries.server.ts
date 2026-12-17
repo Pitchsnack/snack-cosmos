@@ -4,11 +4,35 @@
  * the conversation's cards and events, and bell items. Callers check access
  * first; everything here uses the service client.
  */
+import { countFirmStats, type CardStats } from "@/lib/card-stats";
 import { reasonText, timingLabel, type ClientSide, type EnquiryState, type ProposalDTO } from "@/lib/advisor-enquiry";
 
 export async function admin() {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   return supabaseAdmin as any;
+}
+
+/** Every matching row, read a page at a time so a busy firm is never cut off at the response cap. */
+async function allRows(sb: any, table: string, cols: string, ids: string[], order: string[]): Promise<any[]> {
+  const out: any[] = [];
+  for (let from = 0; ids.length; from += 1000) {
+    let q = sb.from(table).select(cols).in("firm_profile_id", ids);
+    for (const o of order) q = q.order(o);
+    const { data, error } = await q.range(from, from + 999);
+    if (error) throw new Error(error.message);
+    out.push(...(data ?? []));
+    if ((data ?? []).length < 1000) break;
+  }
+  return out;
+}
+
+/** Browse advisors cover pill: people who opened each firm and companies that sent it an enquiry. */
+export async function firmCardStats(sb: any, ids: string[]): Promise<Record<string, CardStats>> {
+  const [views, enquiries] = await Promise.all([
+    allRows(sb, "firm_profile_views", "firm_profile_id, user_id", ids, ["firm_profile_id", "user_id", "day"]),
+    allRows(sb, "advisor_enquiries", "firm_profile_id, client_side, client_org_id", ids, ["id"]),
+  ]);
+  return countFirmStats(ids, views, enquiries);
 }
 
 const bkkToday = () => new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10);

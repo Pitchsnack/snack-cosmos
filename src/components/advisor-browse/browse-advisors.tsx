@@ -77,6 +77,8 @@ const SORTS: { v: Sort; l: string }[] = [
 ];
 const TIP = "advisors_tip";
 const ACCENT: Record<Side, string> = { seller: "#F0A93B", buyer: "#4F46E5" };
+/** A firm nobody has opened or enquired with still shows 0 and 0. */
+const NO_STATS = { views: 0, connected: 0 };
 
 /* ───────────────────────── Multi-choice filter pill ───────────────────────── */
 
@@ -629,6 +631,7 @@ export function BrowseAdvisorsPage({
   });
   const firms = data?.firms ?? [];
   const states = data?.states ?? {};
+  const cardStats = data?.stats ?? {};
   const canAct = !!data && !data.isAdmin;
 
   const [view, setView] = useState<ViewMode>("split");
@@ -1180,6 +1183,7 @@ export function BrowseAdvisorsPage({
                 onClick={() => openPop(f.id)}
                 action={cardAction(f)}
                 lastLogin={f.lastLoginStep}
+                stats={cardStats[f.id] ?? NO_STATS}
               />
             ))}
           </div>
@@ -1220,6 +1224,7 @@ export function BrowseAdvisorsPage({
                       onClick={() => (wide ? setSel(f.id) : setSel(sel === f.id ? null : f.id))}
                       action={cardAction(f)}
                       lastLogin={f.lastLoginStep}
+                      stats={cardStats[f.id] ?? NO_STATS}
                     />
                     {!wide && sel === f.id && <div className="mt-3 flex flex-col">{panel(f)}</div>}
                   </div>

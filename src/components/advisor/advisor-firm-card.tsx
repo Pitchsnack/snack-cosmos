@@ -11,6 +11,7 @@ import { LAST_LOGIN_LABEL, type LastLoginStep } from "@/lib/last-login";
 import { tr, useTranslation } from "@/i18n/language";
 import { preferredLanguageText } from "@/lib/bilingual-fields";
 import type { OwnerStatus } from "@/lib/owner-status";
+import type { CardStats } from "@/lib/card-stats";
 
 /** Advisor firm card: the investor public card's layout with firm content. */
 
@@ -124,7 +125,7 @@ function TwoPlus({ items }: { items: string[] }) {
 const empty = (text: string) => <span className="standard-card-value standard-card-empty">{text}</span>;
 
 /** The advisor firm card, built on the shared seller/buyer card: 116px cover, fixed text block, figures box and footer. */
-export function FirmCard({ f, wide, preview, selected, onClick, className, action, accent = "#F6A823", noStatus, lastLogin, cover, ownerStatus }: {
+export function FirmCard({ f, wide, preview, selected, onClick, className, action, accent = "#F6A823", noStatus, lastLogin, cover, ownerStatus, stats }: {
   f: AdvisorFirm; wide?: boolean; preview?: boolean; selected?: boolean; onClick?: () => void; className?: string;
   /** Send enquiry (or the status chip), shown full width inside Show more after Sectors. */
   action?: React.ReactNode; accent?: string; noStatus?: boolean;
@@ -134,6 +135,8 @@ export function FirmCard({ f, wide, preview, selected, onClick, className, actio
   cover?: React.ReactNode;
   /** Own firm: the shared owner rules apply, but the cover pill stays off the logo. */
   ownerStatus?: OwnerStatus;
+  /** Browse advisors only: the views and connected pill on the cover. */
+  stats?: CardStats;
 }) {
   const { language } = useTranslation();
   const deal = dealBandLabels(f.dealBand);
@@ -171,6 +174,7 @@ export function FirmCard({ f, wide, preview, selected, onClick, className, actio
       lastLoginTooltip={lastLogin ? `${tr(LAST_LOGIN_LABEL[lastLogin])} — ${tr("When the advisor last logged in to PitchSnack")}` : undefined}
       more={more} defaultExpanded={wide} selected={selected} onOpen={onClick}
       ownerStatus={ownerStatus} ownerStatusOnCover={false}
+      {...(stats ? { stats } : {})}
       sourceType="advisor"
       style={selected ? { borderColor: accent } : undefined}
       className={cn("standard-advisor-card", noStatus && "advisor-browse-card", className)}

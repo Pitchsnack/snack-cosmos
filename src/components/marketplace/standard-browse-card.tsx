@@ -8,9 +8,11 @@ import type { CardNdaStatus } from '@/lib/standard-card';
 import { LAST_LOGIN_LABEL, type LastLoginStep } from '@/lib/last-login';
 import { cardValue } from '@/lib/marketplace-contacts';
 import { OWNER_STATUS_LABEL, type OwnerStatus } from '@/lib/owner-status';
+import { CardStatsPill } from '@/components/marketplace/card-stats-pill';
+import type { CardStats } from '@/lib/card-stats';
 
 export type StandardFigure = { label: string; value?: string | null; second?: string | null; /** Replaces the value text (e.g. a value with a "+n" badge). */ node?: ReactNode };
-export function StandardBrowseCard({ title, subtitle, refNo, place, description, cover, status = 'hidden', hideStatus, newDays, managed, topRight, badges, figures, fit, focusRow, descriptionContent, afterName, beforeName, figureLabel, footerDate, textRow, more, selected, onOpen, className, sourceType, tag, lastLogin, lastLoginTooltip, hideRef, subtitleContent, titleContent, defaultExpanded, style, ownerStatus, ownerStatusOnCover = true, ndaBadges }: {
+export function StandardBrowseCard({ title, subtitle, refNo, place, description, cover, status = 'hidden', hideStatus, newDays, managed, topRight, badges, figures, fit, focusRow, descriptionContent, afterName, beforeName, figureLabel, footerDate, textRow, more, selected, onOpen, className, sourceType, tag, lastLogin, lastLoginTooltip, hideRef, subtitleContent, titleContent, defaultExpanded, style, ownerStatus, ownerStatusOnCover = true, ndaBadges, stats }: {
   title: string; subtitle?: string; refNo: string; place?: string | null; description?: string | null;
   cover: (children: ReactNode) => ReactNode; status?: CardNdaStatus; newDays?: number | null; managed?: boolean;
   topRight?: ReactNode; badges?: { label: string; financial?: boolean }[]; figures: StandardFigure[];
@@ -30,6 +32,8 @@ export function StandardBrowseCard({ title, subtitle, refNo, place, description,
   ownerStatusOnCover?: boolean;
   /** Seller watchlist and Browse pages: red NDA requested, and Required NDA in place of Name hidden. */
   ndaBadges?: boolean;
+  /** Browse pages only: the views and connected pill at the cover's bottom right. */
+  stats?: CardStats;
 }) {
   const { t, language } = useTranslation();
   const [expanded, setExpanded] = useState(!!defaultExpanded);
@@ -89,6 +93,7 @@ export function StandardBrowseCard({ title, subtitle, refNo, place, description,
           <div ref={coverFit.right} className="standard-card-tools">{managed && <ManagedBadge size="sm" hatOnly={coverFit.level >= 1} />}{!ownerStatus && topRight}</div>
         </div>
         {!!badges?.length && <div className="standard-card-badges">{badges.map((b) => <span key={b.label} className="standard-card-badge">{b.financial ? <FileText aria-hidden /> : <CircleCheck aria-hidden />}{t(b.label)}</span>)}</div>}
+        {stats && <CardStatsPill stats={stats} />}
       </>)}
     </div>
     <div className="standard-card-body" id={id}>

@@ -44,7 +44,7 @@ export const browseAdvisors = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => z.object({ side: z.enum(["seller", "buyer"]).optional() }).parse(d ?? {}))
   .handler(async ({ data, context }) => {
-    const { sb, statesFor, people, orgInfo } = await srv();
+    const { sb, statesFor, people, orgInfo, firmCardStats } = await srv();
     const w = await whoAmI(sb, context.userId, data.side);
     // One-step approval: only verified firms show in Browse advisors.
     const { data: live } = await sb.from("advisor_firms").select("id").eq("status", "live").eq("advisor_verification", "verified");
@@ -54,12 +54,14 @@ export const browseAdvisors = createServerFn({ method: "GET" })
     const managed = await (await import("@/lib/managed.server")).managedFirmIds(sb, owners ?? []);
     const firms = (await loadFirmCards(sb, ids, new Set(), { docs: true })).map(publicFirm).map((f) => ({ ...f, managed: managed.has(f.id) }));
     const states: Record<string, EnquiryState> = w.orgId ? await statesFor(sb, w.side, w.orgId) : {};
+    // Cover pill: two numbers per firm, counted here; no names or ids leave the server.
+    const stats = await firmCardStats(sb, ids);
     // Your advisors also lists firms no longer live when engaged? Only live firms show on this page.
     const p = (await people(sb, [context.userId]))[context.userId];
     const org = w.orgId ? await orgInfo(sb, w.side, w.orgId) : null;
     const me: Me = { name: p?.name ?? "", first: p?.first ?? "", title: p?.title ?? null, company: org?.name ?? null, email: p?.email ?? null, phone: p?.phone ?? null, side: w.side };
     const { data: u } = await sb.from("users").select("advisors_intro_seen_at").eq("id", context.userId).maybeSingle();
-    return { firms, states, me, isAdmin: w.isAdmin, side: w.side, introSeen: w.isAdmin || !!u?.advisors_intro_seen_at, orgDetail: org?.detail ?? null };
+    return { firms, states, stats, me, isAdmin: w.isAdmin, side: w.side, introSeen: w.isAdmin || !!u?.advisors_intro_seen_at, orgDetail: org?.detail ?? null };
   });
 
 export const markAdvisorsIntroSeen = createServerFn({ method: "POST" })
