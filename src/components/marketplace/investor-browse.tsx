@@ -1,6 +1,7 @@
 import { BrowseCount, BrowsePagination } from "@/components/shared/browse-pagination";
 import { useBrowsePagination, usePageSelection } from "@/hooks/use-browse-pagination";
 import { StandardInvestorCard } from "@/components/marketplace/standard-investor-card";
+import { useBrowseCardStats, useRecordCardView } from "@/hooks/use-card-stats";
 import { FavViewCard, type FavView } from "@/components/marketplace/fav-view-card";
 import { PrivateInvestorPanel } from "@/components/marketplace/private-investor-panel";
 import { InvestorBrowseListRow } from "@/components/marketplace/browse-list-rows";
@@ -354,6 +355,8 @@ export function InvestorBrowse() {
     queryKey: ["seller-favourites"],
     queryFn: () => fetchFavourites(),
   });
+  // Cover pill: views and connected, counted on the server.
+  const statsOf = useBrowseCardStats("investor");
   const all = useMemo(() => (data ?? []) as PublicInvestor[], [data]);
   const cardInvestor = (i: PublicInvestor) => ({
     ...i,
@@ -386,6 +389,7 @@ export function InvestorBrowse() {
               i={cardInvestor(i)}
               privateData={fav.priv}
               ndaBadges
+              stats={statsOf(i.id)}
               onClick={() => onOpen("private")}
               topRight={star}
             />
@@ -396,6 +400,7 @@ export function InvestorBrowse() {
             i={cardInvestor(i)}
             tag={tagOf(i.id)}
             ndaBadges
+            stats={statsOf(i.id)}
             onClick={() => onOpen("public")}
             topRight={star}
           />
@@ -516,6 +521,9 @@ export function InvestorBrowse() {
     return () => m.removeEventListener("change", on);
   }, []);
   const splitFixed = view === "split" && wide;
+  // Opening a profile (Split panel or pop-up) records the person once; the server skips Admin.
+  useRecordCardView("investor", splitFixed ? current?.id : null);
+  useRecordCardView("investor", modal?.id);
 
   const onListKey = (e: React.KeyboardEvent) => {
     if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;

@@ -4731,6 +4731,33 @@ export type Database = {
           },
         ]
       }
+      investor_profile_views: {
+        Row: {
+          day: string
+          investor_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          day?: string
+          investor_id: string
+          user_id: string
+        }
+        Update: {
+          day?: string
+          investor_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "investor_profile_views_investor_id_fkey"
+            columns: ["investor_id"]
+            isOneToOne: false
+            referencedRelation: "investors"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       investor_tags: {
         Row: {
           id: string
@@ -5315,6 +5342,33 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "listing_submissions_hidden_profile_id_fkey"
+            columns: ["hidden_profile_id"]
+            isOneToOne: false
+            referencedRelation: "hidden_profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      listing_views: {
+        Row: {
+          day: string
+          hidden_profile_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          day?: string
+          hidden_profile_id: string
+          user_id: string
+        }
+        Update: {
+          day?: string
+          hidden_profile_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "listing_views_hidden_profile_id_fkey"
             columns: ["hidden_profile_id"]
             isOneToOne: false
             referencedRelation: "hidden_profiles"

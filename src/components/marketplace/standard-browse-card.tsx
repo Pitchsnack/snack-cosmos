@@ -9,7 +9,7 @@ import { LAST_LOGIN_LABEL, type LastLoginStep } from '@/lib/last-login';
 import { cardValue } from '@/lib/marketplace-contacts';
 import { OWNER_STATUS_LABEL, type OwnerStatus } from '@/lib/owner-status';
 import { CardStatsPill } from '@/components/marketplace/card-stats-pill';
-import type { CardStats } from '@/lib/card-stats';
+import { statsReserve, type CardStats } from '@/lib/card-stats';
 
 export type StandardFigure = { label: string; value?: string | null; second?: string | null; /** Replaces the value text (e.g. a value with a "+n" badge). */ node?: ReactNode };
 export function StandardBrowseCard({ title, subtitle, refNo, place, description, cover, status = 'hidden', hideStatus, newDays, managed, topRight, badges, figures, fit, focusRow, descriptionContent, afterName, beforeName, figureLabel, footerDate, textRow, more, selected, onOpen, className, sourceType, tag, lastLogin, lastLoginTooltip, hideRef, subtitleContent, titleContent, defaultExpanded, style, ownerStatus, ownerStatusOnCover = true, ndaBadges, stats }: {
@@ -92,7 +92,7 @@ export function StandardBrowseCard({ title, subtitle, refNo, place, description,
           {!hideRef && <span className="standard-card-ref" title={[refNo, place].filter(Boolean).join(' · ')}><span className="standard-card-ref-no">{refNo}</span>{place && <><span className="standard-card-ref-no">&nbsp;·&nbsp;</span><span className="standard-card-ref-place">{place}</span></>}</span>}
           <div ref={coverFit.right} className="standard-card-tools">{managed && <ManagedBadge size="sm" hatOnly={coverFit.level >= 1} />}{!ownerStatus && topRight}</div>
         </div>
-        {!!badges?.length && <div className="standard-card-badges">{badges.map((b) => <span key={b.label} className="standard-card-badge">{b.financial ? <FileText aria-hidden /> : <CircleCheck aria-hidden />}{t(b.label)}</span>)}</div>}
+        {!!badges?.length && <div className="standard-card-badges" style={stats ? { maxWidth: `calc(100% - ${10 + statsReserve(stats)}px)` } : undefined}>{badges.map((b) => <span key={b.label} className="standard-card-badge">{b.financial ? <FileText aria-hidden /> : <CircleCheck aria-hidden />}{t(b.label)}</span>)}</div>}
         {stats && <CardStatsPill stats={stats} />}
       </>)}
     </div>

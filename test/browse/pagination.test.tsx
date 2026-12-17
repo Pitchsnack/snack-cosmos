@@ -108,6 +108,11 @@ vi.mock("@/hooks/use-marketplace", () => ({
   usePersona: () => ({ persona: state.persona, role: "seller" }),
 }));
 vi.mock("@/hooks/use-has-session", () => ({ useHasSession: () => true }));
+// The cover pill and view recording have their own tests (card-stats.test.ts).
+vi.mock("@/hooks/use-card-stats", () => ({
+  useBrowseCardStats: () => () => undefined,
+  useRecordCardView: () => {},
+}));
 vi.mock("@/hooks/use-persistent-view", () => ({
   usePersistentView: () => {
     const [view, persist] = useState(state.view);

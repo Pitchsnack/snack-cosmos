@@ -23,3 +23,5 @@
 - Control clients: control-clients.server.ts is the one rule (run_by='pitchsnack', never buyer-report companies); startup_ownership agents act only for Control clients, staff means is_control, and counterparty contacts mask any Admin account, so founder-run businesses keep their own routing.
 
 - Contact deep links select only authorized Contacts DTOs by role and organisation; the shared stored team-contact query supplies the read-only PitchSnack row across role/Admin pages, so links never grant access or duplicate editable contact state.
+
+- Browse card pills: listing_views/investor_profile_views have RLS on with no client policies; card-views.functions.ts alone records opens (role decided server-side, Admin never) and returns only {views, connected} per card, so Browse DTOs and other card hosts stay unchanged.

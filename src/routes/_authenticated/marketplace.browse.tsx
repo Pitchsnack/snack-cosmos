@@ -2,6 +2,7 @@ import { BrowseCount, BrowsePagination } from "@/components/shared/browse-pagina
 import { useBrowsePagination, usePageSelection } from "@/hooks/use-browse-pagination";
 import { browsePage } from "@/lib/browse-pagination";
 import { StandardListingCard } from "@/components/marketplace/standard-listing-card";
+import { useBrowseCardStats, useRecordCardView } from "@/hooks/use-card-stats";
 import { FavViewCard, type FavView } from "@/components/marketplace/fav-view-card";
 import { PrivateListingPanel } from "@/components/marketplace/private-listing-panel";
 import { listFavourites } from "@/lib/favourites.functions";
@@ -128,6 +129,8 @@ function BrowseListingsPage({
     queryFn: () => fn({ data: { excludeNda: false } }),
     enabled,
   });
+  // Cover pill: views and connected, counted on the server (Browse listings only).
+  const statsOf = useBrowseCardStats("listing", enabled && buyer);
   const { data: ndaMap } = useNdaStatuses();
   const ndaOf = (id: string): "requested" | "approved" | null => {
     if (!buyer) return null;
@@ -184,6 +187,7 @@ function BrowseListingsPage({
               status={ndaOf(x.id)}
               privateData={fav.priv}
               ndaBadges
+              stats={statsOf(x.id)}
               onSelect={() => onOpen("private")}
               topRight={star(x.id)}
             />
@@ -196,6 +200,7 @@ function BrowseListingsPage({
             deal={x}
             status={ndaOf(x.id)}
             ndaBadges
+            stats={statsOf(x.id)}
             onSelect={() => onOpen("public")}
             topRight={star(x.id)}
           />
@@ -298,6 +303,16 @@ function BrowseListingsPage({
   useEffect(() => {
     listRef.current?.scrollTo({ top: 0 });
   }, [q, sector, deal, price, paging.page, listRef]);
+  // Opening a listing (Split panel, pop-up or its own page) records the person once; the server skips Admin.
+  useRecordCardView(
+    "listing",
+    buyer && wide && view === "split" && !isLoading ? current?.id : null,
+  );
+  useRecordCardView("listing", buyer ? modal?.id : null);
+  useRecordCardView(
+    "listing",
+    directId && teasers.some((x) => x.id === directId) ? directId : null,
+  );
 
   return (
     <div
