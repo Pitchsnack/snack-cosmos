@@ -155,22 +155,22 @@ describe("Seller My Company List row", () => {
         onOpen={() => {}}
       />,
     );
-  it("heads the list with Browse listings' columns", () => {
+  it("heads the list with Revenue, Sector and Asking price", () => {
     expect(headings(html(<OwnerListHead kind="listing" />))).toEqual([
       "Listing",
       "Revenue FY25",
-      "Deal type",
+      "Sector",
       "Asking price",
     ]);
   });
-  it("shows the logo, the real name with the listing wording after it, and ref · sector · province", () => {
+  it("shows the logo, the real name with the listing wording after it, and ref · province", () => {
     const m = row();
     expect(m).toContain('data-picture="logo"');
     expect(m).toContain('src="https://signed.test/logo.png"');
     expect(m).not.toContain('data-picture="sector"');
     expect(m).toMatch(/data-list-name="true">Siam Box Co\., Ltd\. <span class="bl-ref"/);
     expect(m).toContain("· Regional packaging maker with export customers");
-    expect(m).toContain('data-list-line2="true">PS-1004 · Packaging · Rayong<');
+    expect(m).toContain('data-list-line2="true">PS-1004 · Rayong<');
   });
   it("draws the initials when the business has no logo", () => {
     expect(row({}, null)).toMatch(/data-picture="initials">SB</);
@@ -189,11 +189,11 @@ describe("Seller My Company List row", () => {
     const m = row();
     expect(figures(m)).toEqual([
       ["Revenue FY25", "฿50M – 100M|Range"],
-      ["Deal type", "Full acquisition"],
+      ["Sector", "Packaging"],
       ["Asking price", "฿100M – 250M"],
     ]);
     expect(m).not.toContain("bl-acts");
-    expect(m).not.toMatch(/Open in Pipeline|Request NDA/);
+    expect(m).not.toMatch(/Open in Pipeline|Request NDA|Full acquisition/);
   });
   it("leaves a figure that isn't given blank", () => {
     const m = html(

@@ -95,7 +95,9 @@ describe("My Company and Browse render the same card and List row", () => {
     expectSharedCardParts(render(<SellerOwnerCard s={seller} row={sellerRow} hasFinancials coverUrl={null} onSelect={() => {}} />), render(<StandardListingCard l={listing} deal={deal} publicOnly />));
     const ownerRow = render(<SellerOwnerListRow s={seller} row={sellerRow} hasFinancials coverUrl={null} onOpen={() => {}} />);
     const browseRow = render(<ListingListRow l={listing} deal={deal} star={<span>Save</span>} onOpen={() => {}} />);
-    for (const html of [ownerRow, browseRow]) expectOrder(html, ["bl-pic", "bl-line1", "bl-line2", "bl-pills", "Revenue FY25", "Deal type", "Asking price"]);
+    // The seller's own List shows Sector where Browse listings shows Deal type.
+    expectOrder(ownerRow, ["bl-pic", "bl-line1", "bl-line2", "bl-pills", "Revenue FY25", "Sector", "Asking price"]);
+    expectOrder(browseRow, ["bl-pic", "bl-line1", "bl-line2", "bl-pills", "Revenue FY25", "Deal type", "Asking price"]);
     expect(ownerRow).toContain("Pending approval");
     expect(ownerRow).not.toContain("Save");
   });

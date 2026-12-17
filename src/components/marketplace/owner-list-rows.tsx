@@ -31,6 +31,12 @@ import {
  * Every value comes from what My Company's Grid and Split already hold.
  */
 
+/** A seller's own columns: Browse listings' with Sector in place of Deal type. */
+const ownerListingHeadings = (th: boolean, t: (s: string) => string): string[] => {
+  const h = listingListHeadings(th, t);
+  return [h[0] ?? "", h[1] ?? "", t("Sector"), h[3] ?? ""];
+};
+
 /** The matching Browse page's header row, without the buttons column. */
 export function OwnerListHead({ kind }: { kind: "listing" | "investor" }) {
   const { t, language } = useTranslation();
@@ -39,12 +45,12 @@ export function OwnerListHead({ kind }: { kind: "listing" | "investor" }) {
     <BrowseListHead
       kind={kind}
       owner
-      headings={kind === "listing" ? listingListHeadings(th, t) : investorListHeadings(th, t)}
+      headings={kind === "listing" ? ownerListingHeadings(th, t) : investorListHeadings(th, t)}
     />
   );
 }
 
-/** A seller's own business, on Browse listings' columns. */
+/** A seller's own business: Revenue, Sector and Asking price; the sector sits in its column, not line 2. */
 export function OwnerListingRow({
   l,
   deal,
@@ -63,7 +69,7 @@ export function OwnerListingRow({
 }) {
   const { t, language } = useTranslation();
   const th = language === "th";
-  const h = listingListHeadings(th, t);
+  const h = ownerListingHeadings(th, t);
   const headline = listingText(l, language).headline || l.codeName || "";
   const real = name?.trim() || headline || l.refNo;
   const wording = headline && headline !== real ? headline : "";
@@ -85,7 +91,7 @@ export function OwnerListingRow({
             real
           )
         }
-        line2={listLine(l.refNo, cardValue(l.sector, language), place)}
+        line2={listLine(l.refNo, place)}
         pills={
           <>
             <OwnerStatusPill status={status} />
@@ -116,7 +122,7 @@ export function OwnerListingRow({
       />
       <Figure
         heading={h[2] ?? ""}
-        figure={{ top: deal?.dealType ? t(deal.dealType) : "", under: "" }}
+        figure={{ top: cardValue(l.sector, language) ?? "", under: "" }}
       />
       <Figure
         heading={h[3] ?? ""}
