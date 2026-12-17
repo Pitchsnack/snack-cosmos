@@ -18,7 +18,7 @@ import type { OwnerStatus } from '@/lib/owner-status';
  * closed card (one line each), Investment focus as the one-line text row,
  * and Investment geography + Based in inside Show more.
  */
-export function StandardInvestorCard({ i, privateData, onClick, selected, topRight, className, tag, descriptionContent, hideStatus, exactFigures, lastLoginStep, wantBuy, ownerStatus, ndaBadges, stats }: {
+export function StandardInvestorCard({ i, privateData, onClick, selected, topRight, className, tag, descriptionContent, hideStatus, exactFigures, lastLoginStep, wantBuy, ownerStatus, ndaBadges, stats, viewed }: {
   i: CardInvestor & { managed?: boolean; coverUrl?: string | null; status?: string; newDays?: number | null; lastLoginStep?: LastLoginStep | null };
   privateData?: Omit<SellerFavPrivate, 'ndaApprovedAt' | 'ndaValidUntil'> | null; onClick?: () => void; selected?: boolean; topRight?: ReactNode; className?: string; tag?: ReactNode;
   hideStatus?: boolean; exactFigures?: { figures: StandardFigure[]; fit: StandardFigure }; stats?: CardStats | undefined;
@@ -28,6 +28,8 @@ export function StandardInvestorCard({ i, privateData, onClick, selected, topRig
   lastLoginStep?: LastLoginStep | null;
   ownerStatus?: OwnerStatus;
   ndaBadges?: boolean;
+  /** The day this person last opened it in Browse investors (no NDA): greys the card. */
+  viewed?: string | undefined;
 }) {
   const { t, language } = useTranslation();
   const p = privateData;
@@ -60,7 +62,7 @@ export function StandardInvestorCard({ i, privateData, onClick, selected, topRig
   return <StandardBrowseCard title={name ? `${name} (${typeText})` : typeText}
     titleContent={name ? <span className="standard-investor-private-title"><span className="standard-investor-private-name">{name}</span><span className="standard-investor-private-type">({typeText})</span></span> : undefined}
     refNo={i.refNo} place={contactPlace(p?.city || i.city || p?.country || i.country, language)} description={description}
-    status={cardNdaStatus(i.status)} hideStatus={hideStatus} newDays={i.newDays} managed={i.managed} topRight={topRight} selected={selected} onOpen={onClick} className={cn('standard-investor-card', className)} sourceType={i.type ?? i.codeName} tag={tag} ownerStatus={ownerStatus} ndaBadges={ndaBadges} {...(stats ? { stats } : {})}
+    status={cardNdaStatus(i.status)} hideStatus={hideStatus} newDays={i.newDays} managed={i.managed} topRight={topRight} selected={selected} onOpen={onClick} className={cn('standard-investor-card', className)} sourceType={i.type ?? i.codeName} tag={tag} ownerStatus={ownerStatus} ndaBadges={ndaBadges} viewed={viewed} {...(stats ? { stats } : {})}
     lastLogin={lastLoginStep ?? i.lastLoginStep} lastLoginTooltip={t('When the buyer last logged in to PitchSnack')}
     cover={(children) => p ? <div className="standard-card-private-cover">{photo ? <img src={photo} alt="" /> : <div className="standard-card-logo">{p.logo_signed_url ? <img src={p.logo_signed_url} alt="" /> : initials}</div>}{children}</div> : <BuyerCover type={i.type} src={i.coverUrl}>{children}</BuyerCover>}
     badges={[...(i.verified ? [{ label: 'Verified investor' }] : []), ...(i.proofOfFunds ? [{ label: 'Proof of funds' }] : [])]}

@@ -10,13 +10,15 @@ import { isCorporateBuyer, type PublicInvestor } from "@/lib/investor-browse";
 import { dealBandLabels, reviewStats, type AdvisorFirm } from "@/lib/advisor-firm";
 import type { PublicListing } from "@/lib/public-listing";
 import { OWNER_STATUS_LABEL, type OwnerStatus } from "@/lib/owner-status";
+import { viewedWords } from "@/lib/card-stats";
+import { cn } from "@/lib/utils";
 
 export function OwnerStatusPill({ status }: { status: OwnerStatus }) {
   return <span className="standard-card-status standard-card-owner-status standard-row-owner-status" data-status={status}>{setupText(OWNER_STATUS_LABEL[status])}</span>;
 }
 
 /** Shared Browse/List row boundary. Owner mode replaces only the final action with the existing status words. */
-export function StandardBrowseListRow({ children, beforeTrailing, trailing, ownerTrailing, ownerStatus, onOpen, className, trailingClassName, dataKind, connectSource, connectType }: {
+export function StandardBrowseListRow({ children, beforeTrailing, trailing, ownerTrailing, ownerStatus, onOpen, className, trailingClassName, dataKind, connectSource, connectType, label }: {
   children: ReactNode;
   beforeTrailing?: ReactNode;
   trailing?: ReactNode;
@@ -28,8 +30,10 @@ export function StandardBrowseListRow({ children, beforeTrailing, trailing, owne
   dataKind: "seller" | "buyer" | "advisor";
   connectSource?: string;
   connectType?: string | null;
+  /** Screen-reader label, only when the row needs more than its own text (", Viewed {date}"). */
+  label?: string | undefined;
 }) {
-  return <div data-browse-list-row={dataKind} data-connect-source={connectSource} data-connect-type={connectType} role="button" tabIndex={0} onClick={onOpen}
+  return <div data-browse-list-row={dataKind} data-connect-source={connectSource} data-connect-type={connectType} role="button" tabIndex={0} aria-label={label} onClick={onOpen}
     onKeyDown={(e) => { if (e.key === "Enter") onOpen(); }}
     className={className}>
     {children}
@@ -40,7 +44,7 @@ export function StandardBrowseListRow({ children, beforeTrailing, trailing, owne
   </div>;
 }
 
-export function ListingBrowseListRow({ l, deal, nda, tag, star, ownerStatus, onOpen }: {
+export function ListingBrowseListRow({ l, deal, nda, tag, star, ownerStatus, onOpen, viewed }: {
   l: PublicListing;
   deal?: ListingDeal;
   nda?: "requested" | "approved" | null;
@@ -48,15 +52,18 @@ export function ListingBrowseListRow({ l, deal, nda, tag, star, ownerStatus, onO
   star?: ReactNode;
   ownerStatus?: OwnerStatus;
   onOpen: () => void;
+  /** The day this person last opened it (no NDA): grey text and pill. */
+  viewed?: string | undefined;
 }) {
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   return <StandardBrowseListRow dataKind="seller" onOpen={onOpen} ownerStatus={ownerStatus}
     ownerTrailing={l.managed ? <ManagedBadge size="sm" /> : null}
-    trailing={<>{tag}<ListingPill kind={nda ?? "hidden"} newDays={l.newDays} />{l.managed && <ManagedBadge size="sm" />}{star}</>}
+    label={viewed ? `${l.headline || l.codeName || l.refNo}, ${viewedWords(viewed, language)}` : undefined}
+    trailing={<>{tag}<span className="browse-row-nda"><ListingPill kind={nda ?? "hidden"} newDays={l.newDays} /></span>{l.managed && <ManagedBadge size="sm" />}{star}</>}
     trailingClassName="flex shrink-0 items-center gap-1.5 max-[639px]:basis-full max-[639px]:justify-end"
-    className="group flex cursor-pointer flex-wrap items-center gap-3 rounded-lg border border-border bg-card p-3 shadow-card transition-all duration-200 hover:border-accent hover:shadow-[var(--shadow-elevated)]">
+    className={cn("group flex cursor-pointer flex-wrap items-center gap-3 rounded-lg border border-border bg-card p-3 shadow-card transition-all duration-200 hover:border-accent hover:shadow-[var(--shadow-elevated)]", viewed && "browse-row-viewed")}>
     <SectorArt src={l.coverUrl} art={l.coverArt ?? l.sector} sector={l.sector} imageId={l.publicImageId} className="h-[54px] w-[96px] shrink-0 rounded-md" />
-    <div className="min-w-0 flex-1">
+    <div className="browse-row-text min-w-0 flex-1">
       <div className="truncate text-sm font-semibold text-foreground transition-colors group-hover:text-accent">{l.headline || l.codeName}</div>
       <div className="truncate text-[12px] text-muted-foreground">
         {[l.verified && t("Verified company"), l.hasFinancials && t("Verified financials"), l.revenueBand, l.sector, l.location].filter(Boolean).join(" · ")}
@@ -65,21 +72,24 @@ export function ListingBrowseListRow({ l, deal, nda, tag, star, ownerStatus, onO
   </StandardBrowseListRow>;
 }
 
-export function InvestorBrowseListRow({ i, tag, star, ownerStatus, onOpen }: {
+export function InvestorBrowseListRow({ i, tag, star, ownerStatus, onOpen, viewed }: {
   i: PublicInvestor;
   tag?: ReactNode;
   star?: ReactNode;
   ownerStatus?: OwnerStatus;
   onOpen: () => void;
+  /** The day this person last opened it (no NDA): grey text and pill. */
+  viewed?: string | undefined;
 }) {
-  return <StandardBrowseListRow dataKind="buyer" onOpen={onOpen} ownerStatus={ownerStatus} connectSource={i.refNo} connectType={i.type ?? i.codeName}
+  const { language } = useTranslation();
+  return <StandardBrowseListRow dataKind="buyer" label={viewed ? `${i.name || i.codeName}, ${viewedWords(viewed, language)}` : undefined} onOpen={onOpen} ownerStatus={ownerStatus} connectSource={i.refNo} connectType={i.type ?? i.codeName}
     ownerTrailing={i.managed ? <ManagedBadge size="sm" /> : null} beforeTrailing={tag}
-    trailing={<>{!i.name && <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] text-amber-700"><Lock className="h-3 w-3" />Name after NDA</span>}{i.managed && <ManagedBadge size="sm" />}{star}</>}
+    trailing={<>{!i.name && <span className="browse-row-nda"><span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] text-amber-700"><Lock className="h-3 w-3" />Name after NDA</span></span>}{i.managed && <ManagedBadge size="sm" />}{star}</>}
     trailingClassName="flex shrink-0 items-center gap-1.5 max-[639px]:basis-full max-[639px]:justify-end"
-    className="flex cursor-pointer flex-wrap items-center gap-3 rounded-lg border border-border bg-card p-3 shadow-card transition-colors hover:border-accent">
+    className={cn("flex cursor-pointer flex-wrap items-center gap-3 rounded-lg border border-border bg-card p-3 shadow-card transition-colors hover:border-accent", viewed && "browse-row-viewed")}>
     <div data-connect-source={i.refNo} data-connect-type={i.type ?? i.codeName} className="contents">
       <div data-connect-cover={i.refNo} data-connect-type={i.type ?? i.codeName} className="grid h-10 w-10 shrink-0 place-items-center rounded-md bg-muted"><TypeIcon type={i.type} className="h-5 w-5 text-muted-foreground" /></div>
-      <div className="min-w-0 flex-1">
+      <div className="browse-row-text min-w-0 flex-1">
         <div className="truncate text-sm font-semibold text-foreground">{i.name || i.codeName} <span className="font-normal text-muted-foreground">· {i.refNo}</span></div>
         <div className="truncate text-[12px] text-muted-foreground">
           {[i.country, i.ticketLabel && `Ticket ${i.ticketLabel}`, i.aumLabel && `${isCorporateBuyer(i.type) ? "Group revenue" : "AUM"} ${i.aumLabel}`,

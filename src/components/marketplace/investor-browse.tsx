@@ -1,7 +1,10 @@
 import { BrowseCount, BrowsePagination } from "@/components/shared/browse-pagination";
 import { useBrowsePagination, usePageSelection } from "@/hooks/use-browse-pagination";
 import { StandardInvestorCard } from "@/components/marketplace/standard-investor-card";
-import { useBrowseCardStats, useRecordCardView } from "@/hooks/use-card-stats";
+import { useBrowseCardStats, useMyCardOpens, useRecordCardView } from "@/hooks/use-card-stats";
+import { NotViewedChip, NotViewedEmpty } from "@/components/marketplace/not-viewed-chip";
+import { notViewedYet, viewedDay } from "@/lib/card-stats";
+import { cardNdaStatus } from "@/lib/standard-card";
 import { FavViewCard, type FavView } from "@/components/marketplace/fav-view-card";
 import { PrivateInvestorPanel } from "@/components/marketplace/private-investor-panel";
 import { InvestorBrowseListRow } from "@/components/marketplace/browse-list-rows";
@@ -375,6 +378,12 @@ export function InvestorBrowse() {
   });
   // Cover pill: views and connected, counted on the server.
   const statsOf = useBrowseCardStats("investor");
+  // This person's own opens: grey cards and the "Not viewed yet" chip.
+  const opens = useMyCardOpens("investor");
+  const [onlyNew, setOnlyNew] = useState(false);
+  // No grey until the NDA statuses have arrived, so a card with an NDA never flashes grey.
+  const hasNda = (id: string) =>
+    !favourites || cardNdaStatus(favourites.find((f) => f.id === id)?.status) !== "hidden";
   const all = useMemo(() => (data ?? []) as PublicInvestor[], [data]);
   const cardInvestor = (i: PublicInvestor) => ({
     ...i,
@@ -419,6 +428,7 @@ export function InvestorBrowse() {
             tag={tagOf(i.id)}
             ndaBadges
             stats={statsOf(i.id)}
+            viewed={greyDay(i.id)}
             onClick={() => onOpen("public")}
             topRight={star}
           />
@@ -492,18 +502,34 @@ export function InvestorBrowse() {
     return base(i) && matchAum(i, x.aum) && matchTicket(i, x.ticket) && matchRevenue(i, x.revenue);
   };
   const th = useTranslation().language === "th";
-  const filteredItems = all.filter((i) => passes(i));
+  const matching = all.filter((i) => passes(i));
+  const notViewed = notViewedYet(matching, opens, hasNda);
+  // The chip keeps the card that is open right now in the list until another is picked.
+  const filteredItems =
+    onlyNew && opens.tracked
+      ? notViewedYet(matching, opens, hasNda, modalId ?? (view === "split" ? selected : null))
+      : matching;
   const paging = useBrowsePagination(
     filteredItems,
-    [q, type, country, aum, ticket, revenue, view],
+    [q, type, country, aum, ticket, revenue, view, onlyNew],
     true,
     !isLoading,
   );
   const items = paging.rows;
   usePageSelection(paging.page, () => setSelected(null));
   const pageCount = (
-    <div ref={paging.countRef} className="browse-paging-count">
-      <BrowseCount {...paging} th={th} noun={th ? "โปรไฟล์นักลงทุน" : "investor profiles"} />
+    <div className="browse-count-line">
+      <div ref={paging.countRef} className="browse-paging-count">
+        <BrowseCount {...paging} th={th} noun={th ? "โปรไฟล์นักลงทุน" : "investor profiles"} />
+      </div>
+      {opens.tracked && !isLoading && (
+        <NotViewedChip
+          count={notViewed.length}
+          on={onlyNew}
+          onToggle={() => setOnlyNew((v) => !v)}
+          th={th}
+        />
+      )}
     </div>
   );
   const pager = (compact = false) => (
@@ -541,7 +567,14 @@ export function InvestorBrowse() {
   }, []);
   const splitFixed = view === "split" && wide;
   // Opening a profile (Split panel or pop-up) records the person once; the server skips Admin.
-  useRecordCardView("investor", splitFixed ? current?.id : null);
+  // Split showing its first card by itself is not an open: only a card the person picked counts.
+  useRecordCardView(
+    "investor",
+    splitFixed && selected && current?.id === selected ? selected : null,
+  );
+  // The card open right now keeps its look; it turns grey once another is picked or the pop-up closes.
+  const openNow = modalId ?? (splitFixed ? current?.id : null);
+  const greyDay = (id: string) => viewedDay(opens, id, hasNda(id), id === openNow);
   useRecordCardView("investor", modal?.id);
 
   const onListKey = (e: React.KeyboardEvent) => {
@@ -558,7 +591,9 @@ export function InvestorBrowse() {
     listRef.current?.querySelector(`[data-id="${next.id}"]`)?.scrollIntoView({ block: "nearest" });
   };
 
-  const empty = (
+  const empty = onlyNew ? (
+    <NotViewedEmpty th={th} noun="investor profile" />
+  ) : (
     <div className="rounded-[14px] border border-dashed border-border bg-card py-14 text-center">
       <p className="text-sm font-semibold text-foreground">No investors match these filters</p>
       <p className="mt-1 text-[13px] text-muted-foreground">
@@ -732,6 +767,7 @@ export function InvestorBrowse() {
               key={i.id}
               i={cardInvestor(i)}
               tag={tagOf(i.id)}
+              viewed={greyDay(i.id)}
               star={<StarBtn saved={savedIds.has(i.id)} onClick={() => toggleSave(i.id)} />}
               onOpen={() => setModalId(i.id)}
             />

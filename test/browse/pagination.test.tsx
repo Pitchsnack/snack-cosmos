@@ -112,6 +112,7 @@ vi.mock("@/hooks/use-has-session", () => ({ useHasSession: () => true }));
 vi.mock("@/hooks/use-card-stats", () => ({
   useBrowseCardStats: () => () => undefined,
   useRecordCardView: () => {},
+  useMyCardOpens: () => ({ tracked: false, opens: {} }),
 }));
 vi.mock("@/hooks/use-persistent-view", () => ({
   usePersistentView: () => {

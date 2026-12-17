@@ -6,6 +6,8 @@
 import {
   countInvestorStats,
   countListingStats,
+  lastOpens,
+  withoutPeople,
   type CardStats,
   type CardViewKind,
 } from "@/lib/card-stats";
@@ -62,6 +64,64 @@ async function liveListings(sb: Sb, only?: string) {
   return (data ?? []).map((r) => r.id);
 }
 
+/** Admin and Control accounts: their opens never count on the pill. */
+async function staffIds(sb: Sb): Promise<Set<string>> {
+  const [admins, roles] = await Promise.all([
+    sb.from("users").select("id").eq("account_role", "admin").limit(1000),
+    sb.from("roles").select("id").eq("role_code", "CONTROL"),
+  ]);
+  if (admins.error) throw new Error(admins.error.message);
+  if (roles.error) throw new Error(roles.error.message);
+  const out = new Set((admins.data ?? []).map((u) => u.id));
+  const roleIds = (roles.data ?? []).map((r) => r.id);
+  if (roleIds.length) {
+    const { data, error } = await sb
+      .from("user_roles")
+      .select("user_id")
+      .in("role_id", roleIds)
+      .limit(1000);
+    if (error) throw new Error(error.message);
+    for (const r of data ?? []) out.add(r.user_id);
+  }
+  return out;
+}
+
+/** Whether this person is a Control account (their own opens are kept, never counted). */
+export async function isControl(sb: Sb, userId: string): Promise<boolean> {
+  const { data } = await sb.rpc("is_control", { _user_id: userId });
+  return !!data;
+}
+
+/** This person's own opens only: { [card id]: the day it was last opened }. */
+export async function myCardOpens(
+  sb: Sb,
+  kind: CardViewKind,
+  userId: string,
+): Promise<Record<string, string>> {
+  if (kind === "investor") {
+    const rows = await pages((a, b) =>
+      sb
+        .from("investor_profile_views")
+        .select("investor_id, day")
+        .eq("user_id", userId)
+        .order("investor_id")
+        .order("day")
+        .range(a, b),
+    );
+    return lastOpens(rows.map((r) => ({ id: r.investor_id, day: r.day })));
+  }
+  const rows = await pages((a, b) =>
+    sb
+      .from("listing_views")
+      .select("hidden_profile_id, day")
+      .eq("user_id", userId)
+      .order("hidden_profile_id")
+      .order("day")
+      .range(a, b),
+  );
+  return lastOpens(rows.map((r) => ({ id: r.hidden_profile_id, day: r.day })));
+}
+
 /** Cover pill numbers for every card on the page: only { views, connected } per card. */
 export async function browseCardStats(
   sb: Sb,
@@ -70,7 +130,7 @@ export async function browseCardStats(
   if (kind === "investor") {
     const ids = [...new Set((await liveInvestors(sb)).map((b) => b.investor_id))];
     if (!ids.length) return {};
-    const [views, invitations] = await Promise.all([
+    const [views, invitations, staff] = await Promise.all([
       pages((a, b) =>
         sb
           .from("investor_profile_views")
@@ -83,12 +143,13 @@ export async function browseCardStats(
       pages((a, b) =>
         sb.from("listing_invitations").select("investor_id, startup_id").order("id").range(a, b),
       ),
+      staffIds(sb),
     ]);
-    return countInvestorStats(ids, views, invitations);
+    return countInvestorStats(ids, withoutPeople(views, staff), invitations);
   }
   const ids = await liveListings(sb);
   if (!ids.length) return {};
-  const [views, deals, profiles] = await Promise.all([
+  const [views, deals, profiles, staff] = await Promise.all([
     pages((a, b) =>
       sb
         .from("listing_views")
@@ -113,14 +174,15 @@ export async function browseCardStats(
         .order("id")
         .range(a, b),
     ),
+    staffIds(sb),
   ]);
   const primaryProfile: Record<string, string> = {};
   for (const b of profiles) if (b.investor_id) primaryProfile[b.user_id] = b.investor_id;
-  return countListingStats(ids, views, deals, primaryProfile);
+  return countListingStats(ids, withoutPeople(views, staff), deals, primaryProfile);
 }
 
 /**
- * Records that this person opened the card today. Returns true only the first time
+ * Records that this person opened the card today. `first` is true only the first time
  * the person ever opened it, which is when the count on the pill goes up.
  */
 export async function recordCardView(
@@ -128,11 +190,12 @@ export async function recordCardView(
   kind: CardViewKind,
   id: string,
   userId: string,
-): Promise<boolean> {
+): Promise<{ recorded: boolean; first: boolean }> {
+  const none = { recorded: false, first: false };
   if (kind === "investor") {
     const rows = await liveInvestors(sb, id);
     // Not live in Browse investors, or the person's own profile.
-    if (!rows.length || rows.some((b) => b.user_id === userId)) return false;
+    if (!rows.length || rows.some((b) => b.user_id === userId)) return none;
     const { count } = await sb
       .from("investor_profile_views")
       .select("user_id", { count: "exact", head: true })
@@ -145,9 +208,9 @@ export async function recordCardView(
         { onConflict: "investor_id,user_id,day", ignoreDuplicates: true },
       );
     if (error) throw new Error(error.message);
-    return !count;
+    return { recorded: true, first: !count };
   }
-  if (!(await liveListings(sb, id)).length) return false;
+  if (!(await liveListings(sb, id)).length) return none;
   const { count } = await sb
     .from("listing_views")
     .select("user_id", { count: "exact", head: true })
@@ -160,5 +223,5 @@ export async function recordCardView(
       { onConflict: "hidden_profile_id,user_id,day", ignoreDuplicates: true },
     );
   if (error) throw new Error(error.message);
-  return !count;
+  return { recorded: true, first: !count };
 }

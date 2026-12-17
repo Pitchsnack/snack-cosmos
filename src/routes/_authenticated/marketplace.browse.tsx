@@ -2,7 +2,9 @@ import { BrowseCount, BrowsePagination } from "@/components/shared/browse-pagina
 import { useBrowsePagination, usePageSelection } from "@/hooks/use-browse-pagination";
 import { browsePage } from "@/lib/browse-pagination";
 import { StandardListingCard } from "@/components/marketplace/standard-listing-card";
-import { useBrowseCardStats, useRecordCardView } from "@/hooks/use-card-stats";
+import { useBrowseCardStats, useMyCardOpens, useRecordCardView } from "@/hooks/use-card-stats";
+import { NotViewedChip, NotViewedEmpty } from "@/components/marketplace/not-viewed-chip";
+import { notViewedYet, viewedDay } from "@/lib/card-stats";
 import { FavViewCard, type FavView } from "@/components/marketplace/fav-view-card";
 import { PrivateListingPanel } from "@/components/marketplace/private-listing-panel";
 import { listFavourites } from "@/lib/favourites.functions";
@@ -139,6 +141,9 @@ function BrowseListingsPage({
   });
   // Cover pill: views and connected, counted on the server (Browse listings only).
   const statsOf = useBrowseCardStats("listing", enabled && buyer);
+  // This person's own opens: grey cards and the "Not viewed yet" chip (Browse listings only).
+  const opens = useMyCardOpens("listing", enabled && buyer);
+  const [onlyNew, setOnlyNew] = useState(false);
   const { data: ndaMap } = useNdaStatuses();
   const ndaOf = (id: string): "requested" | "approved" | null => {
     if (!buyer) return null;
@@ -149,6 +154,8 @@ function BrowseListingsPage({
         ? "approved"
         : null;
   };
+  // No grey until the NDA statuses have arrived, so a card with an NDA never flashes grey.
+  const hasNda = (id: string) => !ndaMap || !!ndaOf(id);
   // After Request NDA the listing stays in Browse, marked NDA requested.
   const [sent, setSent] = useState<NdaSent | null>(null);
   const onRequested = (id: string, info?: { invitationId: string | null }) => {
@@ -209,6 +216,7 @@ function BrowseListingsPage({
             status={ndaOf(x.id)}
             ndaBadges
             stats={statsOf(x.id)}
+            viewed={greyDay(x.id)}
             onSelect={() => onOpen("public")}
             topRight={star(x.id)}
           />
@@ -292,9 +300,16 @@ function BrowseListingsPage({
   }, [teasers, q, sector, deal, price]);
 
   const hasFilter = !!q || sector !== "all" || deal !== "all" || price !== "all";
+  const chip = buyer && !directId && opens.tracked;
+  const notViewed = notViewedYet(filteredItems, opens, hasNda);
+  // The chip keeps the listing that is open right now in the list until another is picked.
+  const shownItems =
+    chip && onlyNew
+      ? notViewedYet(filteredItems, opens, hasNda, modalId ?? (view === "split" ? selected : null))
+      : filteredItems;
   const paging = useBrowsePagination<Teaser | ClosedTeaser>(
-    [...filteredItems, ...(!hasFilter && !ownOnly ? closedItems : [])],
-    [q, sector, deal, price, view],
+    [...shownItems, ...(!hasFilter && !ownOnly && !(chip && onlyNew) ? closedItems : [])],
+    [q, sector, deal, price, view, onlyNew],
     !ownOnly,
     !isLoading && data !== undefined,
   );
@@ -313,10 +328,17 @@ function BrowseListingsPage({
     listRef.current?.scrollTo({ top: 0 });
   }, [q, sector, deal, price, paging.page, listRef]);
   // Opening a listing (Split panel, pop-up or its own page) records the person once; the server skips Admin.
+  // Split showing its first listing by itself is not an open: only a listing the person picked counts.
   useRecordCardView(
     "listing",
-    buyer && wide && view === "split" && !isLoading ? current?.id : null,
+    buyer && wide && view === "split" && !isLoading && selected && current?.id === selected
+      ? selected
+      : null,
   );
+  // The listing open right now keeps its look; it turns grey once another is picked or the pop-up closes.
+  const openNow = modalId ?? (wide && view === "split" ? current?.id : null);
+  const greyDay = (id: string) =>
+    buyer ? viewedDay(opens, id, hasNda(id), id === openNow) : undefined;
   useRecordCardView("listing", buyer ? modal?.id : null);
   useRecordCardView(
     "listing",
@@ -365,8 +387,18 @@ function BrowseListingsPage({
               setPrice("all");
             }}
             count={
-              <div ref={paging.countRef} className="browse-paging-count">
-                <BrowseCount {...paging} th={th} noun={th ? "รายการ" : "listings"} />
+              <div className="browse-count-line">
+                <div ref={paging.countRef} className="browse-paging-count">
+                  <BrowseCount {...paging} th={th} noun={th ? "รายการ" : "listings"} />
+                </div>
+                {chip && !isLoading && (
+                  <NotViewedChip
+                    count={notViewed.length}
+                    on={onlyNew}
+                    onToggle={() => setOnlyNew((v) => !v)}
+                    th={th}
+                  />
+                )}
               </div>
             }
             filters={
@@ -408,6 +440,8 @@ function BrowseListingsPage({
             <Skeleton key={i} className="h-[453px] rounded-[14px]" />
           ))}
         </div>
+      ) : paging.total === 0 && chip && onlyNew ? (
+        <NotViewedEmpty th={th} noun="listing" />
       ) : paging.total === 0 ? (
         <div className="rounded-lg border border-border bg-card py-16 text-center text-sm text-muted-foreground shadow-card">
           <Store className="mx-auto mb-2 h-8 w-8 opacity-50" />
@@ -514,6 +548,7 @@ function BrowseListingsPage({
                 deal={item}
                 nda={ndaOf(item.id)}
                 tag={tagOf(item.id)}
+                viewed={greyDay(item.id)}
                 star={star(item.id)}
                 onOpen={() => setModalId(item.id)}
               />

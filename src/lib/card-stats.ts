@@ -106,3 +106,91 @@ export function statsReserve(s: CardStats): number {
   const chars = statNumber(s.views).length + statNumber(s.connected).length;
   return 12 + 73 + 8 * chars + 8;
 }
+
+/* ── "Already opened" look and the "Not viewed yet" chip ─────────────────────── */
+
+/** The signed-in person's own opens: { [card id]: the Bangkok day it was last opened }. */
+export type CardOpens = { tracked: boolean; opens: Record<string, string> };
+export const NO_OPENS: CardOpens = { tracked: false, opens: {} };
+
+/**
+ * Whose opens are kept: the people counted on the pill, plus each Control person
+ * (kept for their own grey cards only; never added to the pill's number).
+ */
+export function keepsOpens(
+  kind: CardViewKind,
+  role: string | null | undefined,
+  control: boolean,
+): boolean {
+  return control || recordsView(kind, role);
+}
+
+/** The newest day per card from one person's view rows. */
+export function lastOpens(rows: { id: string; day: string }[]): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const r of rows) {
+    const had = out[r.id];
+    if (!had || r.day > had) out[r.id] = r.day;
+  }
+  return out;
+}
+
+/** View rows without the given people (Admin and Control never count on the pill). */
+export function withoutPeople<T extends { user_id: string }>(rows: T[], skip: Set<string>): T[] {
+  return skip.size ? rows.filter((r) => !skip.has(r.user_id)) : rows;
+}
+
+/**
+ * The day to show a card as already opened, or undefined to leave it as it is.
+ * Only without an NDA (requested or approved), and never the card open right now.
+ */
+export function viewedDay(
+  o: CardOpens,
+  id: string,
+  hasNda: boolean,
+  openNow = false,
+): string | undefined {
+  if (!o.tracked || hasNda || openNow) return undefined;
+  return o.opens[id];
+}
+
+/** The chip's cards: not opened by this person and no NDA. `keep` is the card open right now. */
+export function notViewedYet<T extends { id: string }>(
+  items: readonly T[],
+  o: CardOpens,
+  hasNda: (id: string) => boolean,
+  keep?: string | null,
+): T[] {
+  return items.filter((x) => x.id === keep || (!o.opens[x.id] && !hasNda(x.id)));
+}
+
+/** "12 Dec" / "12 ธ.ค." from a stored day. */
+export function shortDay(day: string, language: string): string {
+  const d = new Date(`${day.slice(0, 10)}T00:00:00Z`);
+  if (Number.isNaN(d.getTime())) return "";
+  return d
+    .toLocaleDateString(language === "th" ? "th-TH-u-ca-gregory" : "en-GB", {
+      day: "numeric",
+      month: "short",
+      timeZone: "UTC",
+    })
+    .replace("Sept", "Sep");
+}
+
+/** Screen-reader ending of an opened card's label. */
+export function viewedWords(day: string, language: string): string {
+  return `${language === "th" ? "ดูแล้ว" : "Viewed"} ${shortDay(day, language)}`;
+}
+
+/** Today in Bangkok, as the view tables store it. */
+export function bangkokToday(now = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok" }).format(now);
+}
+
+export const NOT_VIEWED = {
+  chip: (th: boolean) => (th ? "ยังไม่ได้ดู" : "Not viewed yet"),
+  empty: (th: boolean, noun: "listing" | "investor profile") =>
+    th
+      ? "ท่านเปิดดูทุกรายการที่ตรงกับตัวกรองแล้ว คลิก “ยังไม่ได้ดู” อีกครั้งเพื่อดูทั้งหมด"
+      : `You have opened every ${noun} that matches. Click “Not viewed yet” again to see them all.`,
+};

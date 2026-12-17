@@ -186,3 +186,22 @@ article.standard-card .standard-card-body > .standard-card-figures::before { con
 .standard-card-stats:focus-visible .standard-card-stats-tip { opacity:1; }
 @media (hover:hover) { .standard-card-stats:hover .standard-card-stats-tip { opacity:1; } }
 @media (prefers-reduced-motion:reduce) { .standard-card-stats-tip { transition:none; } }
+
+/* Already opened by this person, no NDA: grey text and grey Required NDA / green badge pills. */
+:root { --standard-viewed:#A3A9B4; --standard-viewed-pill-bg:#F3F4F6; --standard-viewed-pill-edge:#E5E7EB; --standard-viewed-pill-ink:#9CA3AF; }
+.dark { --standard-viewed:#6B7487; --standard-viewed-pill-bg:var(--muted); --standard-viewed-pill-edge:var(--border); --standard-viewed-pill-ink:#6B7487; }
+.standard-card-viewed .standard-card-body,.standard-card-viewed .standard-card-body * { color:var(--standard-viewed) !important; }
+.standard-card-viewed .standard-card-fit { background:transparent; }
+.standard-card-viewed .standard-card-status-hidden.standard-card-status-nda,.standard-card-viewed .standard-card-badge { background:var(--standard-viewed-pill-bg); border-color:var(--standard-viewed-pill-edge); color:var(--standard-viewed-pill-ink); }
+.browse-row-viewed .browse-row-text,.browse-row-viewed .browse-row-text * { color:var(--standard-viewed) !important; }
+.browse-row-viewed .browse-row-nda > span { background:var(--standard-viewed-pill-bg) !important; border-color:var(--standard-viewed-pill-edge) !important; color:var(--standard-viewed-pill-ink) !important; }
+.browse-row-nda { display:contents; }
+
+/* The count line with its "Not viewed yet" chip. */
+.browse-count-line { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; }
+.not-viewed-chip { display:inline-flex; align-items:center; gap:7px; height:32px; padding:0 12px; border:1px solid #E5E7EB; border-radius:999px; background:#FFFFFF; color:#374151; font-size:13px; font-weight:600; white-space:nowrap; cursor:pointer; }
+.not-viewed-chip em { display:inline-grid; place-items:center; min-width:20px; height:20px; padding:0 6px; border-radius:999px; background:#EEF0FF; color:#4338CA; font-size:12px; font-style:normal; font-weight:700; }
+.not-viewed-chip[aria-pressed="true"] { background:#1E2A4A; border-color:#1E2A4A; color:#FFFFFF; }
+.not-viewed-chip[aria-pressed="true"] em { background:rgba(255,255,255,.2); color:#FFFFFF; }
+.not-viewed-chip:focus-visible { outline:2px solid var(--ring); outline-offset:2px; }
+.dark .not-viewed-chip:not([aria-pressed="true"]) { background:var(--card); border-color:var(--border); color:var(--foreground); }

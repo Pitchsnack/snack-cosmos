@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
+  NOT_VIEWED,
+  keepsOpens,
+  lastOpens,
+  notViewedYet,
+  viewedDay,
+  viewedWords,
+  withoutPeople,
   countFirmStats,
   countInvestorStats,
   countListingStats,
@@ -104,5 +111,48 @@ describe("Investor and listing card pills (17 Dec, second brief)", () => {
         { views: 1234, connected: 1234 },
       ])
         expect(width - 10 - statsReserve(stats)).toBeGreaterThanOrEqual(140);
+  });
+});
+
+describe("Opened cards turn grey, and the Not viewed yet chip", () => {
+  const opens = { tracked: true, opens: { a: "2026-12-12", c: "2026-12-09" } };
+  const nda = (id: string) => id === "c" || id === "d";
+  it("greys a card this person opened only while there is no NDA", () => {
+    expect(viewedDay(opens, "a", false)).toBe("2026-12-12");
+    expect(viewedDay(opens, "c", true)).toBeUndefined();
+    expect(viewedDay(opens, "b", false)).toBeUndefined();
+  });
+  it("keeps the card open in the panel in colour, and greys nothing for Admin", () => {
+    expect(viewedDay(opens, "a", false, true)).toBeUndefined();
+    expect(viewedDay({ tracked: false, opens: opens.opens }, "a", false)).toBeUndefined();
+  });
+  it("the chip counts cards not opened and without an NDA", () => {
+    const items = ["a", "b", "c", "d", "e"].map((id) => ({ id }));
+    expect(notViewedYet(items, opens, nda).map((x) => x.id)).toEqual(["b", "e"]);
+    // The card open right now stays in the list until another is picked.
+    expect(notViewedYet(items, opens, nda, "a").map((x) => x.id)).toEqual(["a", "b", "e"]);
+  });
+  it("uses the day the card was last opened", () => {
+    expect(
+      lastOpens([
+        { id: "a", day: "2026-12-01" },
+        { id: "a", day: "2026-12-12" },
+        { id: "b", day: "2026-11-30" },
+      ]),
+    ).toEqual({ a: "2026-12-12", b: "2026-11-30" });
+  });
+  it("ends the screen-reader label with the date, in English and Thai", () => {
+    expect(viewedWords("2026-12-12", "en")).toBe("Viewed 12 Dec");
+    expect(viewedWords("2026-12-12", "th")).toBe("ดูแล้ว 12 ธ.ค.");
+    expect(NOT_VIEWED.chip(false)).toBe("Not viewed yet");
+    expect(NOT_VIEWED.chip(true)).toBe("ยังไม่ได้ดู");
+  });
+  it("keeps a Control person's own opens but not Admin's, and never counts either on the pill", () => {
+    expect(keepsOpens("listing", "admin", true)).toBe(true);
+    expect(keepsOpens("listing", "admin", false)).toBe(false);
+    expect(keepsOpens("investor", "seller", false)).toBe(true);
+    expect(keepsOpens("investor", "buyer", false)).toBe(false);
+    const rows = [{ user_id: "ctl" }, { user_id: "u1" }];
+    expect(withoutPeople(rows, new Set(["ctl"]))).toEqual([{ user_id: "u1" }]);
   });
 });

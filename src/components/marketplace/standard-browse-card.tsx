@@ -9,10 +9,10 @@ import { LAST_LOGIN_LABEL, type LastLoginStep } from '@/lib/last-login';
 import { cardValue } from '@/lib/marketplace-contacts';
 import { OWNER_STATUS_LABEL, type OwnerStatus } from '@/lib/owner-status';
 import { CardStatsPill } from '@/components/marketplace/card-stats-pill';
-import { statsReserve, type CardStats } from '@/lib/card-stats';
+import { statsReserve, viewedWords, type CardStats } from '@/lib/card-stats';
 
 export type StandardFigure = { label: string; value?: string | null; second?: string | null; /** Replaces the value text (e.g. a value with a "+n" badge). */ node?: ReactNode };
-export function StandardBrowseCard({ title, subtitle, refNo, place, description, cover, status = 'hidden', hideStatus, newDays, managed, topRight, badges, figures, fit, focusRow, descriptionContent, afterName, beforeName, figureLabel, footerDate, textRow, more, selected, onOpen, className, sourceType, tag, lastLogin, lastLoginTooltip, hideRef, subtitleContent, titleContent, defaultExpanded, style, ownerStatus, ownerStatusOnCover = true, ndaBadges, stats }: {
+export function StandardBrowseCard({ title, subtitle, refNo, place, description, cover, status = 'hidden', hideStatus, newDays, managed, topRight, badges, figures, fit, focusRow, descriptionContent, afterName, beforeName, figureLabel, footerDate, textRow, more, selected, onOpen, className, sourceType, tag, lastLogin, lastLoginTooltip, hideRef, subtitleContent, titleContent, defaultExpanded, style, ownerStatus, ownerStatusOnCover = true, ndaBadges, stats, viewed }: {
   title: string; subtitle?: string; refNo: string; place?: string | null; description?: string | null;
   cover: (children: ReactNode) => ReactNode; status?: CardNdaStatus; newDays?: number | null; managed?: boolean;
   topRight?: ReactNode; badges?: { label: string; financial?: boolean }[]; figures: StandardFigure[];
@@ -34,6 +34,8 @@ export function StandardBrowseCard({ title, subtitle, refNo, place, description,
   ndaBadges?: boolean;
   /** Browse pages only: the views and connected pill at the cover's bottom right. */
   stats?: CardStats;
+  /** Browse pages only: the day this person last opened the card (no NDA). Greys the text and the cover's NDA and green pills. */
+  viewed?: string | undefined;
 }) {
   const { t, language } = useTranslation();
   const [expanded, setExpanded] = useState(!!defaultExpanded);
@@ -79,7 +81,7 @@ export function StandardBrowseCard({ title, subtitle, refNo, place, description,
   return <article ref={article} data-standard-card data-expanded={expanded} data-owner-status={ownerStatus} data-connect-source={refNo} data-connect-type={sourceType}
     onClick={openFromCard}
     style={style}
-    className={cn('standard-card', onOpen && 'standard-card-clickable', expanded && 'standard-card-open', selected && 'standard-card-selected', className)}>
+    className={cn('standard-card', onOpen && 'standard-card-clickable', expanded && 'standard-card-open', selected && 'standard-card-selected', viewed && 'standard-card-viewed', className)}>
     <div className="standard-card-cover" data-connect-cover={refNo} data-connect-type={sourceType}>
       {cover(<>
         <div ref={coverFit.box} className="pointer-events-none absolute inset-x-0 top-0 h-0" />
@@ -101,7 +103,7 @@ export function StandardBrowseCard({ title, subtitle, refNo, place, description,
       {beforeName}
       <div ref={nameRow} className={cn('standard-card-name', subtitle && 'standard-card-private-name')}>
         <h3 ref={titleRef} title={title} data-card-title>{titleContent ?? title}</h3>
-        {onOpen && <Button variant="unstyled" size="unstyled" onClick={onOpen} aria-label={title} className="standard-card-title-link" />}
+        {onOpen && <Button variant="unstyled" size="unstyled" onClick={onOpen} aria-label={viewed ? `${title}, ${viewedWords(viewed, language)}` : title} className="standard-card-title-link" />}
         {subtitle && <p className="standard-card-subtitle" title={subtitle}>{subtitleContent ?? subtitle}</p>}
       </div>
       {afterName && <div className="standard-card-after-name">{afterName}</div>}
