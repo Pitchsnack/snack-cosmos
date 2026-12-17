@@ -7,6 +7,14 @@ import { PrivateInvestorPanel } from "@/components/marketplace/private-investor-
 import { InvestorBrowseListRow } from "@/components/marketplace/browse-list-rows";
 import { ConnectButton } from "@/components/marketplace/connect-invite";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
+import {
+  POPUP_ACTS,
+  POPUP_FILL,
+  POPUP_HEAD,
+  POPUP_LEFT,
+  POPUP_NAME,
+  PopupClose,
+} from "@/components/marketplace/popup-close";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Briefcase, ChevronDown, Lock, Star } from "lucide-react";
 import {
@@ -233,7 +241,10 @@ export function InvestorDetail({
   match,
   header,
   lead,
+  close,
 }: {
+  /** Pop-up only: the close button, placed last in the header row. */
+  close?: React.ReactNode;
   /** Favourites: replaces the header row. */
   header?: React.ReactNode;
   /** Favourites: first line of the body (the view line); also drops the locked box. */
@@ -284,15 +295,22 @@ export function InvestorDetail({
   return (
     <>
       {header ?? (
-        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border px-5 py-3">
-          <div className="flex min-w-0 items-center gap-2.5">
+        <div
+          className={
+            close
+              ? POPUP_HEAD
+              : "flex shrink-0 items-center justify-between gap-3 border-b border-border px-5 py-3"
+          }
+        >
+          <div className={cn("flex min-w-0 items-center gap-2.5", close && POPUP_LEFT)}>
             {pill}
-            <span className="min-w-0 truncate text-sm font-semibold">
+            <span className={cn("min-w-0 truncate text-sm font-semibold", close && POPUP_NAME)}>
               {i.codeName} · {i.refNo}
             </span>
             {!ndaApproved && !i.name && <NameAfterNdaPill />}
           </div>
           {actions ?? <StarBtn saved={saved} onClick={onSave} />}
+          {close}
         </div>
       )}
       <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-5">
@@ -408,11 +426,12 @@ export function InvestorBrowse() {
       />
     );
   };
-  const privatePanel = (id: string) => {
+  const privatePanel = (id: string, close?: React.ReactNode) => {
     const fav = favOf(id);
     return fav && viewOf(id) === "private" ? (
-      <div className="min-h-0 flex-1 overflow-y-auto p-5 pr-12">
+      <div className="relative min-h-0 flex-1 overflow-y-auto p-5 pr-12">
         <PrivateInvestorPanel f={fav} />
+        {close}
       </div>
     ) : null;
   };
@@ -721,17 +740,21 @@ export function InvestorBrowse() {
       )}
       {!isLoading && view !== "split" && pager()}
       <Dialog open={!!modal} onOpenChange={(o) => !o && setModalId(null)}>
-        <DialogContent className="max-h-[88vh] overflow-y-auto p-0 sm:max-w-[820px]">
+        <DialogContent className="max-h-[88vh] overflow-y-auto p-0 sm:max-w-[820px] [&>button]:hidden">
           {modal &&
-            (privatePanel(modal.id) ?? (
+            (privatePanel(
+              modal.id,
+              <PopupClose className="absolute right-[14px] top-3 max-sm:mt-0 sm:ml-0" />,
+            ) ?? (
               <InvestorDetail
                 key={modal.id}
                 i={modal}
                 match={matches[modal.id]}
                 saved={savedIds.has(modal.id)}
                 onSave={() => toggleSave(modal.id)}
+                close={<PopupClose />}
                 actions={
-                  <div className="flex shrink-0 gap-2">
+                  <div className={cn(POPUP_ACTS, POPUP_FILL)}>
                     <StarBtn saved={savedIds.has(modal.id)} onClick={() => toggleSave(modal.id)} />
                     <ConnectButton big investorId={modal.id} investorRef={modal.refNo} />
                   </div>

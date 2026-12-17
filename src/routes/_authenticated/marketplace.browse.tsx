@@ -26,6 +26,14 @@ import {
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
+import {
+  POPUP_ACTS,
+  POPUP_FILL,
+  POPUP_HEAD,
+  POPUP_LEFT,
+  POPUP_NAME,
+  PopupClose,
+} from "@/components/marketplace/popup-close";
 import { ViewToggle } from "@/components/shared/view-toggle";
 import { usePersistentView } from "@/hooks/use-persistent-view";
 import { useHasSession } from "@/hooks/use-has-session";
@@ -208,10 +216,11 @@ function BrowseListingsPage({
       />
     );
   };
-  const privatePanel = (id: string) => {
+  const privatePanel = (id: string, close?: React.ReactNode) => {
     const fav = favOf(id);
     return fav && viewOf(id) === "private" ? (
       <PrivateListingPanel
+        close={close}
         f={fav}
         code={[fav.listing.codeName, fav.listing.refNo].filter(Boolean).join(" · ")}
       />
@@ -525,11 +534,12 @@ function BrowseListingsPage({
       )}
 
       <Dialog open={!!modalId} onOpenChange={(o) => !o && setModalId(null)}>
-        <DialogContent className="max-h-[88vh] overflow-y-auto sm:max-w-[820px]">
+        <DialogContent className="max-h-[88vh] overflow-y-auto sm:max-w-[820px] [&>button]:hidden">
           {modal && (
             <div className="-m-6 flex flex-col">
-              {(!ownOnly && privatePanel(modal.id)) || (
+              {(!ownOnly && privatePanel(modal.id, <PopupClose />)) || (
                 <BrowsePanel
+                  close={<PopupClose />}
                   match={buyer ? matches[modal.id] : undefined}
                   t={modal}
                   ownOnly={!!ownOnly}
@@ -558,7 +568,10 @@ function BrowsePanel({
   onRequested,
   match,
   invited,
+  close,
 }: {
+  /** Pop-up only: the close button, placed last in the header row. */
+  close?: React.ReactNode;
   invited?: boolean;
   match?: string[];
   t: Teaser;
@@ -590,41 +603,54 @@ function BrowsePanel({
         .toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })
         .replace("Sept", "Sep")
     : null;
+  const right = ownOnly ? (
+    <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[11px] font-semibold text-muted-foreground">
+      {tr("Buyer preview")}
+    </span>
+  ) : nda === "requested" ? (
+    <Button asChild variant="outline" size="sm" className="shrink-0">
+      <Link to="/marketplace/favourites" search={{ id: t.id }}>
+        <Star className="mr-1.5 h-4 w-4" />
+        {tr("Open in My watchlist")}
+      </Link>
+    </Button>
+  ) : nda === "approved" ? (
+    <Button asChild size="sm" className="shrink-0">
+      <Link to="/marketplace/favourites" search={{ id: t.id }}>
+        <LockOpen className="mr-1.5 h-4 w-4" />
+        {tr("Open private view")}
+      </Link>
+    </Button>
+  ) : (
+    <div
+      className={cn(
+        "flex shrink-0 gap-2",
+        close && "max-sm:[&>:last-child]:flex-1 max-sm:[&>:last-child]:justify-center",
+      )}
+    >
+      <SaveButton saved={saved} onClick={onToggleSave} />
+      <NdaButton listingId={t.id} onRequested={onRequested} />
+    </div>
+  );
   return (
     <>
-      <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border px-5 py-3 pr-12">
-        <div className="flex min-w-0 items-center gap-2">
-          <span className="min-w-0 truncate text-sm font-semibold">
+      <div
+        className={
+          close
+            ? POPUP_HEAD
+            : "flex shrink-0 items-center justify-between gap-3 border-b border-border px-5 py-3 pr-12"
+        }
+      >
+        <div className={cn("flex min-w-0 items-center gap-2", close && POPUP_LEFT)}>
+          <span className={cn("min-w-0 truncate text-sm font-semibold", close && POPUP_NAME)}>
             {[t.listing.codeName, t.listing.refNo].filter(Boolean).join(" · ")}
           </span>
           {nda === "requested" && <NdaRequestedBadge />}
           {nda === "approved" && <NdaApprovedBadge />}
           {!nda && invited && <InvitedYouChip />}
         </div>
-        {ownOnly ? (
-          <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[11px] font-semibold text-muted-foreground">
-            {tr("Buyer preview")}
-          </span>
-        ) : nda === "requested" ? (
-          <Button asChild variant="outline" size="sm" className="shrink-0">
-            <Link to="/marketplace/favourites" search={{ id: t.id }}>
-              <Star className="mr-1.5 h-4 w-4" />
-              {tr("Open in My watchlist")}
-            </Link>
-          </Button>
-        ) : nda === "approved" ? (
-          <Button asChild size="sm" className="shrink-0">
-            <Link to="/marketplace/favourites" search={{ id: t.id }}>
-              <LockOpen className="mr-1.5 h-4 w-4" />
-              {tr("Open private view")}
-            </Link>
-          </Button>
-        ) : (
-          <div className="flex shrink-0 gap-2">
-            <SaveButton saved={saved} onClick={onToggleSave} />
-            <NdaButton listingId={t.id} onRequested={onRequested} />
-          </div>
-        )}
+        {close ? <div className={cn(POPUP_ACTS, !ownOnly && POPUP_FILL)}>{right}</div> : right}
+        {close}
       </div>
       <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-5">
         {nda === "requested" && (

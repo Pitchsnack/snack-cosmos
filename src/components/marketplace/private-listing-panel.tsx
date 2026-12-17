@@ -1,4 +1,5 @@
-import {useEffect,useState} from 'react';
+import {useEffect,useState,type ReactNode} from 'react';
+import {POPUP_HEAD} from '@/components/marketplace/popup-close';
 import {Link} from '@tanstack/react-router';
 import {BadgeCheck,ExternalLink,LockOpen} from 'lucide-react';
 import {Button} from '@/components/ui/button';
@@ -28,7 +29,7 @@ function ApprovedBadge() {
   );
 }
 
-export function PrivateListingPanel({ f, code, embedded=false }: { f: Favourite; code: string; embedded?:boolean }) {
+export function PrivateListingPanel({ f, code, embedded=false, close }: { f: Favourite; code: string; embedded?:boolean; /** Pop-up only: the close button, placed last in the header row. */ close?: ReactNode }) {
   const { t } = useTranslation();
   const p = f.priv;
   const logo = useMediaUrl(p?.logoPath??null);
@@ -45,8 +46,8 @@ export function PrivateListingPanel({ f, code, embedded=false }: { f: Favourite;
   );
   return (
     <>
-      {!embedded&&<div className="flex items-center justify-between gap-3 border-b border-border px-5 py-3 pr-12">
-        <div className="flex min-w-0 items-center gap-3">
+      {!embedded&&<div className={close ? POPUP_HEAD : "flex items-center justify-between gap-3 border-b border-border px-5 py-3 pr-12"}>
+        <div className={cn("flex min-w-0 items-center gap-3", close && "sm:flex-1")}>
           <div className="grid h-[46px] w-[46px] flex-none place-items-center overflow-hidden rounded-[10px] border border-border bg-card text-[13px] font-bold">
             {logo ? <img src={logo} alt="" className="h-full w-full object-contain" /> : ini}
           </div>
@@ -59,7 +60,8 @@ export function PrivateListingPanel({ f, code, embedded=false }: { f: Favourite;
             </div>
           </div>
         </div>
-        <Button asChild size="sm" className="flex-none"><Link to="/marketplace/pipeline">{t("Open full profile")}</Link></Button>
+        <Button asChild size="sm" className={cn("flex-none", close && "max-sm:order-3 max-sm:col-span-2 sm:ml-3")}><Link to="/marketplace/pipeline">{t("Open full profile")}</Link></Button>
+        {close}
       </div>
       }
       <div className="space-y-5 overflow-y-auto p-5">
