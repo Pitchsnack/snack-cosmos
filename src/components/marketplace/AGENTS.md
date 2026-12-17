@@ -1,1 +1,2 @@
 - Browse card covers: list server fns attach card-sized coverUrl via lib/cover-urls.server.ts (long-lived signed, reused), mirroring resolveCover/resolveInvestorCover; closed cards get no picture.
+- Browse investors/listings/advisors List views use browse-list-view.tsx rows fed by the same DTOs as Grid/Split (private parts only from the approved-NDA readers); My Company keeps browse-list-rows.tsx, so the two row sets change independently.

@@ -8,7 +8,12 @@ import { notViewedYet, viewedDay } from "@/lib/card-stats";
 import { FavViewCard, type FavView } from "@/components/marketplace/fav-view-card";
 import { PrivateListingPanel } from "@/components/marketplace/private-listing-panel";
 import { listFavourites } from "@/lib/favourites.functions";
-import { ListingBrowseListRow } from "@/components/marketplace/browse-list-rows";
+import {
+  BrowseListHead,
+  BrowseListRows,
+  ListingListRow,
+} from "@/components/marketplace/browse-list-view";
+import { listingListHeadings } from "@/lib/browse-list";
 import { PRICE_BANDS, bandInText } from "@/lib/asking-price";
 import { LISTING_REVENUE_RANGES, inRevenueRange } from "@/lib/revenue-range";
 import { useEffect, useMemo, useState } from "react";
@@ -560,22 +565,27 @@ function BrowseListingsPage({
           )}
         </div>
       ) : (
-        <div className="space-y-2">
-          {items.map((item) => (
-            <div key={item.id} data-flight-src={item.id}>
-              <ListingBrowseListRow
-                l={item.listing}
-                deal={item}
-                nda={ndaOf(item.id)}
-                tag={tagOf(item.id)}
-                viewed={greyDay(item.id)}
-                star={star(item.id)}
-                onOpen={() => setModalId(item.id)}
-              />
-            </div>
-          ))}
-          {!hasFilter &&
-            pagedClosed.map((c) => <ClosedListingCard key={c.id} c={c} star={star(c.id)} />)}
+        <div>
+          <BrowseListHead kind="listing" headings={listingListHeadings(th, t)} />
+          <BrowseListRows>
+            {items.map((item) => (
+              <div key={item.id} data-flight-src={item.id}>
+                <ListingListRow
+                  l={item.listing}
+                  deal={item}
+                  nda={ndaOf(item.id)}
+                  priv={favOf(item.id)?.priv}
+                  tag={tagOf(item.id)}
+                  viewed={greyDay(item.id)}
+                  star={star(item.id)}
+                  request={<NdaButton listingId={item.id} onRequested={onRequested} />}
+                  onOpen={() => setModalId(item.id)}
+                />
+              </div>
+            ))}
+            {!hasFilter &&
+              pagedClosed.map((c) => <ClosedListingCard key={c.id} c={c} star={star(c.id)} />)}
+          </BrowseListRows>
         </div>
       )}
 

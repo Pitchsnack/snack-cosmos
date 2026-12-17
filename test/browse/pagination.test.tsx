@@ -628,6 +628,15 @@ vi.mock("@/components/marketplace/browse-header", () => ({
   useBrowseMatches: () => ({}),
   useDismissedHints: () => ({ ready: false, has: () => true }),
 }));
+vi.mock("@/components/marketplace/browse-list-view", () => ({
+  BrowseListHead: (props: Record<string, unknown>) => <div data-name="BrowseListHead" {...props} />,
+  BrowseListRows: (props: { children?: React.ReactNode }) => <div>{props.children}</div>,
+  ListingListRow: (props: Record<string, unknown>) => <div data-name="ListingListRow" {...props} />,
+  InvestorListRow: (props: Record<string, unknown>) => (
+    <div data-name="InvestorListRow" {...props} />
+  ),
+  FirmListView: (props: Record<string, unknown>) => <div data-name="FirmListView" {...props} />,
+}));
 vi.mock("@/components/marketplace/browse-list-rows", () => ({
   ListingBrowseListRow: (props: Record<string, unknown>) => (
     <div data-name="ListingBrowseListRow" {...props} />

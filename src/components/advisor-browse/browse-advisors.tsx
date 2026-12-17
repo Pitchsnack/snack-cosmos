@@ -4,7 +4,7 @@ import {
   BrowsePagination,
 } from "@/components/shared/browse-pagination";
 import { useBrowsePagination, usePageSelection } from "@/hooks/use-browse-pagination";
-import { FirmBrowseList } from "@/components/marketplace/browse-list-rows";
+import { FirmListView } from "@/components/marketplace/browse-list-view";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -1239,7 +1239,7 @@ export function BrowseAdvisorsPage({
             )}
           </div>
         ) : (
-          <FirmBrowseList
+          <FirmListView
             items={pageItems}
             ratings={stat}
             action={(f) => action(f)}

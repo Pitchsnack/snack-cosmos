@@ -52,7 +52,7 @@ function counterText(tr: (en: string, th: string) => string, left: unknown, tota
 }
 
 /** Connect, or the chip for what's already open with this investor. */
-export function ConnectButton({ investorId, investorRef, big }: { investorId: string; investorRef: string; big?: boolean }) {
+export function ConnectButton({ investorId, investorRef, big, row }: { investorId: string; investorRef: string; big?: boolean; /** List row: the NDA pill already sits in the row, so only the button shows. */ row?: boolean }) {
   const tr = useTr();
   const day = useDay();
   const { data: strip } = usePlanStrip();
@@ -73,7 +73,7 @@ export function ConnectButton({ investorId, investorRef, big }: { investorId: st
     const approved = s.kind === "approved";
     return (
       <span className="flex shrink-0 items-center gap-2">
-        <Chip big={big} tone={approved ? "green" : "blue"} icon={approved ? Check : Inbox}>{approved ? tr("NDA approved", "อนุมัติ NDA แล้ว") : tr("They requested an NDA", "ขอ NDA กับท่านแล้ว")}</Chip>
+        {!row && <Chip big={big} tone={approved ? "green" : "blue"} icon={approved ? Check : Inbox}>{approved ? tr("NDA approved", "อนุมัติ NDA แล้ว") : tr("They requested an NDA", "ขอ NDA กับท่านแล้ว")}</Chip>}
         {approved || !s.pipelineId ? (
           <Link to="/marketplace/pipeline" onClick={(e) => e.stopPropagation()} className={cn("inline-flex items-center rounded-[10px] font-semibold", h, NAVY)}>
             {approved ? tr("Open in Pipeline", "เปิดใน Pipeline") : tr("Review investor", "ตรวจสอบนักลงทุน")}

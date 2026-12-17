@@ -7,7 +7,12 @@ import { notViewedYet, viewedDay } from "@/lib/card-stats";
 import { cardNdaStatus } from "@/lib/standard-card";
 import { FavViewCard, type FavView } from "@/components/marketplace/fav-view-card";
 import { PrivateInvestorPanel } from "@/components/marketplace/private-investor-panel";
-import { InvestorBrowseListRow } from "@/components/marketplace/browse-list-rows";
+import {
+  BrowseListHead,
+  BrowseListRows,
+  InvestorListRow,
+} from "@/components/marketplace/browse-list-view";
+import { investorListHeadings } from "@/lib/browse-list";
 import { ConnectButton } from "@/components/marketplace/connect-invite";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import {
@@ -501,7 +506,8 @@ export function InvestorBrowse() {
     const x = { ...f, ...o };
     return base(i) && matchAum(i, x.aum) && matchTicket(i, x.ticket) && matchRevenue(i, x.revenue);
   };
-  const th = useTranslation().language === "th";
+  const { t, language } = useTranslation();
+  const th = language === "th";
   const matching = all.filter((i) => passes(i));
   const notViewed = notViewedYet(matching, opens, hasNda);
   // The chip keeps the card that is open right now in the list until another is picked.
@@ -761,17 +767,22 @@ export function InvestorBrowse() {
       ) : items.length === 0 ? (
         empty
       ) : (
-        <div className="space-y-2">
-          {items.map((i) => (
-            <InvestorBrowseListRow
-              key={i.id}
-              i={cardInvestor(i)}
-              tag={tagOf(i.id)}
-              viewed={greyDay(i.id)}
-              star={<StarBtn saved={savedIds.has(i.id)} onClick={() => toggleSave(i.id)} />}
-              onOpen={() => setModalId(i.id)}
-            />
-          ))}
+        <div>
+          <BrowseListHead kind="investor" headings={investorListHeadings(th, t)} />
+          <BrowseListRows>
+            {items.map((i) => (
+              <InvestorListRow
+                key={i.id}
+                i={cardInvestor(i)}
+                priv={favOf(i.id)?.priv}
+                tag={tagOf(i.id)}
+                viewed={greyDay(i.id)}
+                connect={<ConnectButton row investorId={i.id} investorRef={i.refNo} />}
+                star={<StarBtn saved={savedIds.has(i.id)} onClick={() => toggleSave(i.id)} />}
+                onOpen={() => setModalId(i.id)}
+              />
+            ))}
+          </BrowseListRows>
         </div>
       )}
       {!isLoading && view !== "split" && pager()}
