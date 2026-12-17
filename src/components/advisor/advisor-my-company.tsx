@@ -37,7 +37,6 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { ViewToggle, type ViewMode } from "@/components/shared/view-toggle";
 import { useHasSession } from "@/hooks/use-has-session";
 import { Group, Ring, Row } from "@/components/my-business/my-business-profiles";
-import { StatusPill } from "@/components/marketplace/buyer-browse-card";
 import { FirmCard, FirmLogo, ServiceChip, Stars, VerifiedAdvisorChip } from "@/components/advisor/advisor-firm-card";
 import { myFirmViews } from "@/lib/advisor-enquiries.functions";
 import { applyAddCheck } from "@/lib/add-company-check.functions";
@@ -453,15 +452,8 @@ export function FirmPanel({ f, client, views, onDeletedDraft }: { f: AdvisorFirm
       </div>
 
       {inSetup && !client ? (
-        <div className="space-y-5 p-5">
+        <div className="p-5">
           <SetupBanner f={f} onOpen={openSetup} />
-          <div className="rounded-[14px] bg-[#EEF0F4] p-3.5 dark:bg-muted/50">
-            <div className="mb-3 flex items-center justify-between gap-2">
-              <span className="text-[11px] font-bold uppercase tracking-[.08em] text-[#6B7280]">{setupText("Your card in Browse advisors")}</span>
-              <StatusPill status="draft">{setupText("Draft · not published")}</StatusPill>
-            </div>
-            <FirmCard f={f} wide />
-          </div>
         </div>
       ) : <>
 
