@@ -10,6 +10,7 @@ import { PrivateListingPanel } from "@/components/marketplace/private-listing-pa
 import { listFavourites } from "@/lib/favourites.functions";
 import { ListingBrowseListRow } from "@/components/marketplace/browse-list-rows";
 import { PRICE_BANDS, bandInText } from "@/lib/asking-price";
+import { LISTING_REVENUE_RANGES, inRevenueRange } from "@/lib/revenue-range";
 import { useEffect, useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -260,6 +261,7 @@ function BrowseListingsPage({
   const [sector, setSector] = useState("all");
   const [deal, setDeal] = useState("all");
   const [price, setPrice] = useState("all");
+  const [revenue, setRevenue] = useState("all");
   const [selected, setSelected] = useState<string | null>(null);
   const [modalId, setModalId] = useState<string | null>(null);
   const [expandedId, setExpandedId] = useState<string | null>(null);
@@ -283,6 +285,8 @@ function BrowseListingsPage({
       if (deal !== "all" && t.dealType !== deal) return false;
       // The range comes from the server; listings without a price show only with Any asking price.
       if (price !== "all" && t.priceBand?.key !== price) return false;
+      // Only the public range the card shows is matched; "Not stated" shows only with Any revenue.
+      if (!inRevenueRange(l.revenueBand, revenue)) return false;
       if (!needle) return true;
       return [
         l.codeName,
@@ -297,9 +301,10 @@ function BrowseListingsPage({
         .filter(Boolean)
         .some((v) => String(v).toLowerCase().includes(needle));
     });
-  }, [teasers, q, sector, deal, price]);
+  }, [teasers, q, sector, deal, price, revenue]);
 
-  const hasFilter = !!q || sector !== "all" || deal !== "all" || price !== "all";
+  const hasFilter =
+    !!q || sector !== "all" || deal !== "all" || price !== "all" || revenue !== "all";
   const chip = buyer && !directId && opens.tracked;
   const notViewed = notViewedYet(filteredItems, opens, hasNda);
   // The chip keeps the listing that is open right now in the list until another is picked.
@@ -309,7 +314,7 @@ function BrowseListingsPage({
       : filteredItems;
   const paging = useBrowsePagination<Teaser | ClosedTeaser>(
     [...shownItems, ...(!hasFilter && !ownOnly && !(chip && onlyNew) ? closedItems : [])],
-    [q, sector, deal, price, view, onlyNew],
+    [q, sector, deal, price, revenue, view, onlyNew],
     !ownOnly,
     !isLoading && data !== undefined,
   );
@@ -326,7 +331,7 @@ function BrowseListingsPage({
   const splitFixed = wide && (ownOnly || view === "split") && !isLoading && items.length > 0;
   useEffect(() => {
     listRef.current?.scrollTo({ top: 0 });
-  }, [q, sector, deal, price, paging.page, listRef]);
+  }, [q, sector, deal, price, revenue, paging.page, listRef]);
   // Opening a listing (Split panel, pop-up or its own page) records the person once; the server skips Admin.
   // Split showing its first listing by itself is not an open: only a listing the person picked counts.
   useRecordCardView(
@@ -385,8 +390,10 @@ function BrowseListingsPage({
               setSector("all");
               setDeal("all");
               setPrice("all");
+              setRevenue("all");
             }}
-            count={
+            count={null}
+            subtitleCount={
               <div className="browse-count-line">
                 <div ref={paging.countRef} className="browse-paging-count">
                   <BrowseCount {...paging} th={th} noun={th ? "รายการ" : "listings"} />
@@ -423,6 +430,19 @@ function BrowseListingsPage({
                     value: b.key,
                     label: th ? `ราคา ${b.th}` : `Price ${bandInText(b.label)}`,
                   }))}
+                />
+                <FilterPill
+                  label={th ? "ทุกช่วงรายได้" : "Any revenue"}
+                  value={revenue}
+                  onChange={setRevenue}
+                  options={LISTING_REVENUE_RANGES}
+                  heading={th ? "รายได้บริษัท" : "Company revenue"}
+                  note={
+                    th
+                      ? "แสดงประกาศที่มีรายได้อยู่ในช่วงที่ท่านเลือก"
+                      : "Shows listings whose revenue is in the range you pick."
+                  }
+                  align="end"
                 />
               </>
             }

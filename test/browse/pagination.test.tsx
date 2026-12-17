@@ -1791,6 +1791,33 @@ for (const view of ["grid", "split", "list"]) {
   });
 }
 
+for (const view of ["grid", "split", "list"]) {
+  it(`Browse listings ${view}: the count sits under the title and Any revenue ends the filter row`, async () => {
+    state.persona = "buyer";
+    state.view = view;
+    await act(async () => {
+      tree = create(<BuyerBrowse />);
+    });
+    const header = control("BrowseHeader");
+    if (!header) throw new Error("Header missing");
+    expect(header.props.count).toBeNull();
+    expect(React.isValidElement(header.props.subtitleCount)).toBe(true);
+    const pills = root()
+      .findAllByType("div")
+      .filter((x) => x.props["data-name"] === "FilterPill");
+    const last = pills[pills.length - 1];
+    if (!last) throw new Error("Filter missing");
+    expect(pills.map((x) => x.props.label).slice(-2)).toEqual(["Any asking price", "Any revenue"]);
+    expect(last.props.heading).toBe("Company revenue");
+    expect(last.props.options).toHaveLength(6);
+    // The fixture listings state no revenue, so they show only with Any revenue.
+    await act(async () => last.props.onChange(last.props.options[1].value));
+    expect(header.findByType(BrowseCount).props.total).toBe(0);
+    await act(async () => last.props.onChange("all"));
+    expect(header.findByType(BrowseCount).props.total).toBe(61);
+  });
+}
+
 for (const view of ["grid", "list"]) {
   it(`Browse marketplace ${view}: opening a page-two item retains that item's panel`, async () => {
     state.view = view;

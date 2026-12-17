@@ -18,15 +18,8 @@ export const SELLER_RELATIONS: { value: SellerRelation; label: [string, string];
   { value: "agent", label: ["Authorized representative (agent)", "ผู้แทนที่ได้รับมอบอำนาจ (ตัวแทน)"], hint: ["I am acting on behalf of the business owner as authorised", "ฉันดำเนินการแทนเจ้าของกิจการตามที่ได้รับมอบหมาย"] },
 ];
 
-/** Stored exactly as selected (THB bands) — never converted. */
-export const THB_REVENUE_BANDS: string[] = [
-  "Below ฿50M",
-  "฿50M – 100M",
-  "฿100M – 250M",
-  "฿250M – 500M",
-  "฿500M – 1B",
-  "฿1B +",
-];
+/** Stored exactly as selected (THB bands) — never converted. The list lives with the Browse filter that shares it. */
+export { THB_REVENUE_BANDS } from "./revenue-range";
 /** Older answers were saved with the Thai wording for the lowest band. */
 export const normRevBand = (v: string | null | undefined): string => {
   const t = (v ?? "").trim();

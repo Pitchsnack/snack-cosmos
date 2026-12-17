@@ -38,3 +38,31 @@
     margin-left: 0;
   }
 }
+
+/* A filter menu's optional heading and one-line explanation. */
+.filter-pill-head {
+  margin: 0 0 6px;
+  padding: 8px 10px 10px;
+  border-bottom: 1px solid #f0f1f4;
+}
+.filter-pill-head b {
+  display: block;
+  color: #151a28;
+  font-size: 13px;
+  font-weight: 700;
+}
+.filter-pill-head p {
+  margin-top: 2px;
+  color: #5f6672;
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+.dark .filter-pill-head {
+  border-bottom-color: var(--border);
+}
+.dark .filter-pill-head b {
+  color: var(--foreground);
+}
+.dark .filter-pill-head p {
+  color: var(--muted-foreground);
+}

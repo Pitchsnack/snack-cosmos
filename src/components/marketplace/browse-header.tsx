@@ -107,8 +107,10 @@ export function PlanEndedBar() {
 
 /* ── Filter pill (single choice) ────────────────────────────────────────────── */
 
-export function FilterPill({ label, value, options, onChange, allValue = "all" }: {
+export function FilterPill({ label, value, options, onChange, allValue = "all", heading, note, align = "start" }: {
   label: string; value: string; options: { value: string; label: string }[]; onChange: (v: string) => void; allValue?: string;
+  /** Optional heading and one line above the options; the options are then at least 44px high. */
+  heading?: string; note?: string; align?: "start" | "end";
 }) {
   const [open, setOpen] = useState(false);
   const on = value !== allValue && value !== "";
@@ -120,12 +122,18 @@ export function FilterPill({ label, value, options, onChange, allValue = "all" }
           <span className="truncate">{on ? cur?.label ?? value : label}</span><ChevronDown className="h-3.5 w-3.5 shrink-0" />
         </button>
       </PopoverTrigger>
-      <PopoverContent align="start" sideOffset={6} collisionPadding={16} className="max-h-[min(420px,calc(100vh-150px))] w-[260px] max-w-[calc(100vw-32px)] overflow-y-auto rounded-[12px] p-1.5 shadow-lg">
-        <div role="listbox">
+      <PopoverContent align={align} sideOffset={6} collisionPadding={16} className="max-h-[min(420px,calc(100vh-150px))] w-[260px] max-w-[calc(100vw-32px)] overflow-y-auto rounded-[12px] p-1.5 shadow-lg">
+        {heading && (
+          <div className="filter-pill-head">
+            <b>{heading}</b>
+            {note && <p>{note}</p>}
+          </div>
+        )}
+        <div role="listbox" aria-label={heading ?? label}>
           {[{ value: allValue, label }, ...options.filter((o) => o.value !== allValue)].map((o) => (
             <button key={o.value || "any"} type="button" role="option" aria-selected={o.value === value}
               onClick={() => { onChange(o.value); setOpen(false); }}
-              className="flex w-full items-center gap-2 rounded-[8px] px-2.5 py-2 text-left text-[13px] hover:bg-muted">
+              className={cn("flex w-full items-center gap-2 rounded-[8px] px-2.5 py-2 text-left text-[13px] hover:bg-muted", heading && "min-h-[44px]")}>
               <Check className={cn("h-3.5 w-3.5 shrink-0", o.value === value ? "opacity-100" : "opacity-0")} />{o.label}
             </button>
           ))}
