@@ -198,7 +198,7 @@ describe("Seller My Company List row", () => {
   it("leaves a figure that isn't given blank", () => {
     const m = html(
       <OwnerListingRow
-        l={listing({ revenueBand: null } as Partial<PublicListing>)}
+        l={listing({ revenueBand: null, sector: null } as Partial<PublicListing>)}
         name="Siam Box"
         status="draft"
         onOpen={() => {}}
