@@ -6,7 +6,6 @@ import {
   notViewedYet,
   viewedDay,
   viewedWords,
-  withoutPeople,
   countFirmStats,
   countInvestorStats,
   countListingStats,
@@ -147,12 +146,10 @@ describe("Opened cards turn grey, and the Not viewed yet chip", () => {
     expect(NOT_VIEWED.chip(false)).toBe("Not viewed yet");
     expect(NOT_VIEWED.chip(true)).toBe("ยังไม่ได้ดู");
   });
-  it("keeps a Control person's own opens but not Admin's, and never counts either on the pill", () => {
+  it("records a Control person's opens on both pages, but not other Admin accounts'", () => {
     expect(keepsOpens("listing", "admin", true)).toBe(true);
     expect(keepsOpens("listing", "admin", false)).toBe(false);
     expect(keepsOpens("investor", "seller", false)).toBe(true);
     expect(keepsOpens("investor", "buyer", false)).toBe(false);
-    const rows = [{ user_id: "ctl" }, { user_id: "u1" }];
-    expect(withoutPeople(rows, new Set(["ctl"]))).toEqual([{ user_id: "u1" }]);
   });
 });

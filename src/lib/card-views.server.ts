@@ -7,7 +7,6 @@ import {
   countInvestorStats,
   countListingStats,
   lastOpens,
-  withoutPeople,
   type CardStats,
   type CardViewKind,
 } from "@/lib/card-stats";
@@ -64,29 +63,7 @@ async function liveListings(sb: Sb, only?: string) {
   return (data ?? []).map((r) => r.id);
 }
 
-/** Admin and Control accounts: their opens never count on the pill. */
-async function staffIds(sb: Sb): Promise<Set<string>> {
-  const [admins, roles] = await Promise.all([
-    sb.from("users").select("id").eq("account_role", "admin").limit(1000),
-    sb.from("roles").select("id").eq("role_code", "CONTROL"),
-  ]);
-  if (admins.error) throw new Error(admins.error.message);
-  if (roles.error) throw new Error(roles.error.message);
-  const out = new Set((admins.data ?? []).map((u) => u.id));
-  const roleIds = (roles.data ?? []).map((r) => r.id);
-  if (roleIds.length) {
-    const { data, error } = await sb
-      .from("user_roles")
-      .select("user_id")
-      .in("role_id", roleIds)
-      .limit(1000);
-    if (error) throw new Error(error.message);
-    for (const r of data ?? []) out.add(r.user_id);
-  }
-  return out;
-}
-
-/** Whether this person is a Control account (their own opens are kept, never counted). */
+/** Whether this person is a Control account (their opens are recorded and counted like anyone's). */
 export async function isControl(sb: Sb, userId: string): Promise<boolean> {
   const { data } = await sb.rpc("is_control", { _user_id: userId });
   return !!data;
@@ -130,7 +107,7 @@ export async function browseCardStats(
   if (kind === "investor") {
     const ids = [...new Set((await liveInvestors(sb)).map((b) => b.investor_id))];
     if (!ids.length) return {};
-    const [views, invitations, staff] = await Promise.all([
+    const [views, invitations] = await Promise.all([
       pages((a, b) =>
         sb
           .from("investor_profile_views")
@@ -143,13 +120,12 @@ export async function browseCardStats(
       pages((a, b) =>
         sb.from("listing_invitations").select("investor_id, startup_id").order("id").range(a, b),
       ),
-      staffIds(sb),
     ]);
-    return countInvestorStats(ids, withoutPeople(views, staff), invitations);
+    return countInvestorStats(ids, views, invitations);
   }
   const ids = await liveListings(sb);
   if (!ids.length) return {};
-  const [views, deals, profiles, staff] = await Promise.all([
+  const [views, deals, profiles] = await Promise.all([
     pages((a, b) =>
       sb
         .from("listing_views")
@@ -174,11 +150,10 @@ export async function browseCardStats(
         .order("id")
         .range(a, b),
     ),
-    staffIds(sb),
   ]);
   const primaryProfile: Record<string, string> = {};
   for (const b of profiles) if (b.investor_id) primaryProfile[b.user_id] = b.investor_id;
-  return countListingStats(ids, withoutPeople(views, staff), deals, primaryProfile);
+  return countListingStats(ids, views, deals, primaryProfile);
 }
 
 /**

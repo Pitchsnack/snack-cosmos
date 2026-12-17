@@ -40,7 +40,7 @@ export type CardViewKind = "investor" | "listing";
 
 /**
  * Whose opens are recorded: sellers on Browse investors, buyers on Browse listings.
- * Admin (Control included) is never recorded, and no other role opens these pages.
+ * Admin is never recorded here; a Control person is added by keepsOpens.
  */
 export function recordsView(kind: CardViewKind, role: string | null | undefined): boolean {
   return kind === "investor" ? role === "seller" : role === "buyer";
@@ -114,8 +114,8 @@ export type CardOpens = { tracked: boolean; opens: Record<string, string> };
 export const NO_OPENS: CardOpens = { tracked: false, opens: {} };
 
 /**
- * Whose opens are kept: the people counted on the pill, plus each Control person
- * (kept for their own grey cards only; never added to the pill's number).
+ * Whose opens are recorded and counted on the pill: sellers on Browse investors, buyers
+ * on Browse listings, and each Control person on both. Other Admin accounts never.
  */
 export function keepsOpens(
   kind: CardViewKind,
@@ -133,11 +133,6 @@ export function lastOpens(rows: { id: string; day: string }[]): Record<string, s
     if (!had || r.day > had) out[r.id] = r.day;
   }
   return out;
-}
-
-/** View rows without the given people (Admin and Control never count on the pill). */
-export function withoutPeople<T extends { user_id: string }>(rows: T[], skip: Set<string>): T[] {
-  return skip.size ? rows.filter((r) => !skip.has(r.user_id)) : rows;
 }
 
 /**

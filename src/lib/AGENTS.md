@@ -24,4 +24,4 @@
 
 - Contact deep links select only authorized Contacts DTOs by role and organisation; the shared stored team-contact query supplies the read-only PitchSnack row across role/Admin pages, so links never grant access or duplicate editable contact state.
 
-- Browse card pills: listing_views/investor_profile_views have RLS on with no client policies; card-views.functions.ts alone records opens (role decided server-side, non-Control Admin never) and returns only {views, connected} per card, so Browse DTOs and other card hosts stay unchanged. getMyCardOpens returns only the caller's own opens; a Control person's opens are kept for their own grey cards and filtered out of every pill count (staffIds), so counts never include staff.
+- Browse card pills: listing_views/investor_profile_views have RLS on with no client policies; card-views.functions.ts alone records opens (role decided server-side, non-Control Admin never) and returns only {views, connected} per card, so Browse DTOs and other card hosts stay unchanged. getMyCardOpens returns only the caller's own opens; Control opens are recorded and counted like any person's, other Admin accounts never.

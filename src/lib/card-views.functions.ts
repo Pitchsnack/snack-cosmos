@@ -40,7 +40,7 @@ export const getMyCardOpens = createServerFn({ method: "GET" })
 
 /**
  * A card was opened (Split panel, pop-up or the listing's own page). Admin is never
- * recorded; a Control person's open is kept for their own grey cards but never counted.
+ * recorded, except a Control person, whose opens are recorded and counted like anyone's.
  */
 export const recordBrowseCardView = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -54,5 +54,5 @@ export const recordBrowseCardView = createServerFn({ method: "POST" })
     const control = !counts && role === "admin" && (await isControl(sb, context.userId));
     if (!keepsOpens(data.kind, role, control)) return { counted: false, recorded: false };
     const r = await recordCardView(sb, data.kind, data.id, context.userId);
-    return { counted: counts && r.first, recorded: r.recorded };
+    return { counted: r.first, recorded: r.recorded };
   });
