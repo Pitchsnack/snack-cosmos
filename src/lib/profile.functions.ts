@@ -71,3 +71,20 @@ export const getMyActivity = createServerFn({ method: "GET" })
     // NDA workflow not built yet — no approved NDAs can exist.
     return { dealsClosed, ndas: 0, memberSince: (user?.created_at as string | null) ?? null };
   });
+
+/** My Profile › Company part: the caller's own business only (Control: the picked client). */
+export const getMyProfileCompany = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ startupId: z.string().uuid().nullable().optional() }).parse(d ?? {}))
+  .handler(async ({ context, data }) => {
+    const { loadMyProfileCompany } = await import("./my-profile-company.server");
+    return loadMyProfileCompany(context.userId, data.startupId ?? null);
+  });
+
+export const saveMyCompanyWebsite = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ startupId: z.string().uuid(), website: z.string().max(2048).nullable() }).parse(d))
+  .handler(async ({ context, data }) => {
+    const { saveMyProfileCompanyWebsite } = await import("./my-profile-company.server");
+    return saveMyProfileCompanyWebsite(context.supabase, context.userId, data.startupId, data.website);
+  });
