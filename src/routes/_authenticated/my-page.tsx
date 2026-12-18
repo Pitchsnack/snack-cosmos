@@ -2,36 +2,74 @@ import { BuyerVerificationCard } from "@/components/marketplace/buyer-verificati
 import { useState } from "react";
 import { useTr } from "@/components/common/edit-info-popup";
 import { setupText, useTranslation } from "@/i18n/language";
-import { websiteToSave, type ProfileCompany, type ProfileCompanyResult } from "@/lib/my-profile-company";
+import {
+  websiteToSave,
+  type ProfileCompany,
+  type ProfileCompanyResult,
+} from "@/lib/my-profile-company";
 import { PlanBadge } from "@/components/plan-badge";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import {
-  Mail, Phone, Building2, MapPin, Globe, Linkedin, Pencil, Lock, Crown,
-  Handshake, FileCheck, Calendar, Info, BadgeCheck,
+  Mail,
+  Phone,
+  Building2,
+  MapPin,
+  Globe,
+  Linkedin,
+  Pencil,
+  Lock,
+  Crown,
+  Handshake,
+  FileCheck,
+  Calendar,
+  Info,
+  BadgeCheck,
 } from "lucide-react";
 
 import { useSessionContext } from "@/hooks/use-session-context";
 import { usePersona } from "@/hooks/use-marketplace";
-import { getMyActivity, getMyProfileCompany, saveMyCompanyWebsite, saveMyProfile } from "@/lib/profile.functions";
+import {
+  getMyActivity,
+  getMyProfileCompany,
+  saveMyCompanyWebsite,
+  saveMyProfile,
+} from "@/lib/profile.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
-  Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
 } from "@/components/ui/dialog";
 
 export const Route = createFileRoute("/_authenticated/my-page")({
   head: () => ({
     meta: [
       { title: "My Profile — Pitch Snack" },
-      { name: "description", content: "What buyers and sellers see about you, and who can see your contact details." },
+      {
+        name: "description",
+        content: "What buyers and sellers see about you, and who can see your contact details.",
+      },
       { property: "og:title", content: "My Profile — Pitch Snack" },
-      { property: "og:description", content: "What buyers and sellers see about you, and who can see your contact details." },
+      {
+        property: "og:description",
+        content: "What buyers and sellers see about you, and who can see your contact details.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -63,23 +101,40 @@ function MyPage() {
     placeholderData: (prev) => prev,
   });
   const activityFn = useServerFn(getMyActivity);
-  const { data: activity } = useQuery({ queryKey: ["my-activity"], queryFn: () => activityFn(), enabled: !!u });
+  const { data: activity } = useQuery({
+    queryKey: ["my-activity"],
+    queryFn: () => activityFn(),
+    enabled: !!u,
+  });
   const [editing, setEditing] = useState<null | "profile" | "background">(null);
 
   const name = [u?.firstName, u?.lastName].filter(Boolean).join(" ") || u?.email || "";
-  const initials = ((u?.firstName?.[0] ?? "") + (u?.lastName?.[0] ?? "") || u?.email?.[0] || "?").toUpperCase().slice(0, 2);
+  const initials = ((u?.firstName?.[0] ?? "") + (u?.lastName?.[0] ?? "") || u?.email?.[0] || "?")
+    .toUpperCase()
+    .slice(0, 2);
   const location = [u?.city, u?.country].filter(Boolean).join(", ");
   const titleLine = [u?.title, seller ? null : u?.organisation].filter(Boolean);
   const memberSince = activity?.memberSince
-    ? new Date(activity.memberSince).toLocaleDateString("en-GB", { month: "short", year: "numeric" })
+    ? new Date(activity.memberSince).toLocaleDateString("en-GB", {
+        month: "short",
+        year: "numeric",
+      })
     : "—";
 
-  const contacts: Array<{ icon: typeof Mail; label: string; value: string | null | undefined; link?: boolean; nda?: boolean }> = [
+  const contacts: Array<{
+    icon: typeof Mail;
+    label: string;
+    value: string | null | undefined;
+    link?: boolean;
+    nda?: boolean;
+  }> = [
     { icon: MapPin, label: "Location", value: location },
-    ...(seller ? [] : [
-      { icon: Globe, label: "Website", value: u?.website, link: true },
-      { icon: Linkedin, label: "LinkedIn", value: u?.linkedin, link: true },
-    ]),
+    ...(seller
+      ? []
+      : [
+          { icon: Globe, label: "Website", value: u?.website, link: true },
+          { icon: Linkedin, label: "LinkedIn", value: u?.linkedin, link: true },
+        ]),
     { icon: Mail, label: "Email", value: u?.email, nda: true },
     { icon: Phone, label: "Phone", value: u?.phone, nda: true },
     // Sellers: Location · Email · Phone share the first row; the company's name and website are in the Company part.
@@ -116,7 +171,13 @@ function MyPage() {
                 <div className="text-[22px] font-bold tracking-[-0.01em]">
                   {name}
                   {u?.planInfo && u.accountRole !== "admin" && (
-                    <span className="ml-1.5 inline-flex align-[3px]"><PlanBadge name={u.planInfo.name} style={u.planInfo.badgeStyle} ended={u.planInfo.ended} /></span>
+                    <span className="ml-1.5 inline-flex align-[3px]">
+                      <PlanBadge
+                        name={u.planInfo.name}
+                        style={u.planInfo.badgeStyle}
+                        ended={u.planInfo.ended}
+                      />
+                    </span>
                   )}
                 </div>
                 {(titleLine.length > 0 || u?.verified) && (
@@ -144,36 +205,45 @@ function MyPage() {
                 <Pencil className="h-3.5 w-3.5" /> Edit profile
               </Button>
             </div>
-            {u?.bio && <p className="mt-2.5 max-w-[640px] text-sm leading-relaxed text-[#6b7280]">{u.bio}</p>}
-            <div className="mt-[18px] grid gap-x-6 gap-y-3 border-t border-[#E6E8EC] pt-[18px] min-[721px]:grid-cols-2 min-[1025px]:grid-cols-3">
-              {contacts.filter((c) => c.value).map((c) => (
-                <div key={c.label} className="flex min-w-0 items-start gap-2.5">
-                  <div className="grid h-[30px] w-[30px] shrink-0 place-items-center rounded-lg bg-[#f3f4f6] text-[#4b5563]">
-                    <c.icon className="h-4 w-4" />
-                  </div>
-                  <div className="min-w-0">
-                    <div className="text-[11.5px] text-[#6b7280]">
-                      {c.label}
-                      {c.nda && (
-                        <span className="ml-1.5 inline-flex items-center gap-1 rounded-full bg-[#FEF3C7] px-[7px] py-0.5 text-[10.5px] font-semibold text-[#92400E]">
-                          <Lock className="h-2.5 w-2.5" /> After NDA
-                        </span>
-                      )}
-                    </div>
-                    <div className="truncate text-[13.5px] font-semibold">
-                      {c.link ? (
-                        <a href={href(c.value!)} target="_blank" rel="noreferrer" className="text-[#4338ca]">
-                          {c.value!.replace(/^https?:\/\//i, "")}
-                        </a>
-                      ) : c.value}
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-            {seller && (
-              <CompanyPart data={companyData} onPick={setPickedCompany} />
+            {u?.bio && (
+              <p className="mt-2.5 max-w-[640px] text-sm leading-relaxed text-[#6b7280]">{u.bio}</p>
             )}
+            <div className="mt-[18px] grid gap-x-6 gap-y-3 border-t border-[#E6E8EC] pt-[18px] min-[721px]:grid-cols-2 min-[1025px]:grid-cols-3">
+              {contacts
+                .filter((c) => c.value)
+                .map((c) => (
+                  <div key={c.label} className="flex min-w-0 items-start gap-2.5">
+                    <div className="grid h-[30px] w-[30px] shrink-0 place-items-center rounded-lg bg-[#f3f4f6] text-[#4b5563]">
+                      <c.icon className="h-4 w-4" />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-[11.5px] text-[#6b7280]">
+                        {c.label}
+                        {c.nda && (
+                          <span className="ml-1.5 inline-flex items-center gap-1 rounded-full bg-[#FEF3C7] px-[7px] py-0.5 text-[10.5px] font-semibold text-[#92400E]">
+                            <Lock className="h-2.5 w-2.5" /> After NDA
+                          </span>
+                        )}
+                      </div>
+                      <div className="truncate text-[13.5px] font-semibold">
+                        {c.link ? (
+                          <a
+                            href={href(c.value!)}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="text-[#4338ca]"
+                          >
+                            {c.value!.replace(/^https?:\/\//i, "")}
+                          </a>
+                        ) : (
+                          c.value
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+            </div>
+            {seller && <CompanyPart data={companyData} onPick={setPickedCompany} />}
           </div>
         </div>
       </div>
@@ -183,9 +253,25 @@ function MyPage() {
         <div className="absolute -top-[18px] right-0.5 flex items-center gap-1 text-[11px] text-[#9CA3AF]">
           <Lock className="h-3 w-3" /> Tracked by Pitch Snack
         </div>
-        <Tile icon={Handshake} tint="bg-[#e8f6ee] text-[#16a34a]" value={String(activity?.dealsClosed ?? 0)} label="Deals closed on Pitch Snack" />
-        <Tile icon={FileCheck} tint="bg-[#eef0ff] text-[#4338ca]" value={String(activity?.ndas ?? 0)} label={buyer ? "NDAs signed" : "NDAs approved"} />
-        <Tile icon={Calendar} tint="bg-[#f3f4f6] text-[#4b5563]" value={memberSince} label="Member since" date />
+        <Tile
+          icon={Handshake}
+          tint="bg-[#e8f6ee] text-[#16a34a]"
+          value={String(activity?.dealsClosed ?? 0)}
+          label="Deals closed on Pitch Snack"
+        />
+        <Tile
+          icon={FileCheck}
+          tint="bg-[#eef0ff] text-[#4338ca]"
+          value={String(activity?.ndas ?? 0)}
+          label={buyer ? "NDAs signed" : "NDAs approved"}
+        />
+        <Tile
+          icon={Calendar}
+          tint="bg-[#f3f4f6] text-[#4b5563]"
+          value={memberSince}
+          label="Member since"
+          date
+        />
       </div>
 
       {buyer && <BuyerVerificationCard />}
@@ -193,7 +279,12 @@ function MyPage() {
         <div className="mt-4 rounded-[14px] border border-[#E6E8EC] bg-white shadow-[0_1px_2px_rgba(16,24,40,.04)]">
           <div className="flex items-center justify-between border-b border-[#E6E8EC] px-5 py-4">
             <h3 className="text-[15px] font-bold">Buyer background</h3>
-            <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setEditing("background")}>
+            <Button
+              variant="outline"
+              size="sm"
+              className="gap-1.5"
+              onClick={() => setEditing("background")}
+            >
               <Pencil className="h-3.5 w-3.5" /> Edit
             </Button>
           </div>
@@ -201,32 +292,49 @@ function MyPage() {
             {background.filter(([, v]) => v).length === 0 && (
               <p className="py-3 text-[13.5px] text-[#6b7280]">Nothing added yet.</p>
             )}
-            {background.filter(([, v]) => v).map(([l, v]) => (
-              <div key={l} className="flex justify-between gap-4 border-b border-[#f0f1f3] py-3 text-[13.5px] last:border-0">
-                <span className="text-[#6b7280]">{l}</span>
-                <b className="text-right font-semibold">{v}</b>
-              </div>
-            ))}
+            {background
+              .filter(([, v]) => v)
+              .map(([l, v]) => (
+                <div
+                  key={l}
+                  className="flex justify-between gap-4 border-b border-[#f0f1f3] py-3 text-[13.5px] last:border-0"
+                >
+                  <span className="text-[#6b7280]">{l}</span>
+                  <b className="text-right font-semibold">{v}</b>
+                </div>
+              ))}
           </div>
           <div className="flex gap-2 px-5 py-3.5 text-[12.5px] leading-relaxed text-[#6b7280]">
             <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-            Shown to sellers when you request an NDA. Deal criteria (ticket size, stake, regions) live in My Mandate.
+            Shown to sellers when you request an NDA. Deal criteria (ticket size, stake, regions)
+            live in My Mandate.
           </div>
         </div>
       )}
 
       <div className="mt-5 flex items-start gap-1.5 text-[11.5px] text-[#9CA3AF]">
         <Info className="mt-0.5 h-3 w-3 shrink-0" />
-        {seller
-          ? tr(
-              "Name, title, location and LinkedIn are visible to everyone. Your company details, email and phone are shared only after an NDA, at Exchange contact.",
-              "ชื่อ ตำแหน่ง ที่ตั้ง และ LinkedIn ทุกคนเห็นได้ ข้อมูลบริษัท อีเมล และโทรศัพท์ของท่านจะแชร์หลัง NDA เท่านั้น ที่ขั้นแลกเปลี่ยนข้อมูลติดต่อ",
-            )
-          : <>Name, title, organisation, location, website and LinkedIn are visible to {buyer ? "sellers" : "everyone"}. Email and phone are shared only after an NDA, at Exchange contact.</>}
+        {seller ? (
+          tr(
+            "Name, title, location and LinkedIn are visible to everyone. Your company details, email and phone are shared only after an NDA, at Exchange contact.",
+            "ชื่อ ตำแหน่ง ที่ตั้ง และ LinkedIn ทุกคนเห็นได้ ข้อมูลบริษัท อีเมล และโทรศัพท์ของท่านจะแชร์หลัง NDA เท่านั้น ที่ขั้นแลกเปลี่ยนข้อมูลติดต่อ",
+          )
+        ) : (
+          <>
+            Name, title, organisation, location, website and LinkedIn are visible to{" "}
+            {buyer ? "sellers" : "everyone"}. Email and phone are shared only after an NDA, at
+            Exchange contact.
+          </>
+        )}
       </div>
 
       {editing && u && (
-        <EditDialog mode={editing} user={u} onClose={() => setEditing(null)} {...(seller ? { company: companyData?.company ?? null } : {})} />
+        <EditDialog
+          mode={editing}
+          user={u}
+          onClose={() => setEditing(null)}
+          {...(seller ? { company: companyData?.company ?? null } : {})}
+        />
       )}
     </div>
   );
@@ -248,23 +356,44 @@ function useCompanyFields(c: ProfileCompany | null | undefined) {
   const th = language === "th";
   return {
     name: { label: tr("Company name", "ชื่อบริษัท"), value: (th ? c?.nameTh : c?.name) ?? null },
-    reg: { label: tr("Registration number", "เลขทะเบียนนิติบุคคล"), value: c?.registrationNumber ?? null },
-    year: { label: tr("Year founded", "ปีที่ก่อตั้ง"), value: c?.yearFounded ? String(c.yearFounded) : null },
+    reg: {
+      label: tr("Registration number", "เลขทะเบียนนิติบุคคล"),
+      value: c?.registrationNumber ?? null,
+    },
+    year: {
+      label: tr("Year founded", "ปีที่ก่อตั้ง"),
+      value: c?.yearFounded ? String(c.yearFounded) : null,
+    },
     address: { label: tr("Address", "ที่อยู่"), value: (th ? c?.addressTh : c?.address) ?? null },
-    type: { label: tr("Company type", "ประเภทบริษัท"), value: c?.companyType ? setupText(c.companyType) : null },
+    type: {
+      label: tr("Company type", "ประเภทบริษัท"),
+      value: c?.companyType ? setupText(c.companyType) : null,
+    },
     notAdded: tr("Not added", "ยังไม่ได้เพิ่ม"),
   };
 }
 
-function CompanyPart({ data, onPick }: { data: ProfileCompanyResult | undefined; onPick: (id: string) => void }) {
+function CompanyPart({
+  data,
+  onPick,
+}: {
+  data: ProfileCompanyResult | undefined;
+  onPick: (id: string) => void;
+}) {
   const tr = useTr();
   const c = data?.company ?? null;
   const f = useCompanyFields(c);
   const companies = data?.companies ?? [];
   const locked = (x: { label: string; value: string | null }, wide = false) => (
-    <div className={`min-w-0 cursor-default select-text rounded-[10px] border border-[#E5E7EB] bg-[#F3F4F6] px-3 py-[9px] ${wide ? "min-[860px]:col-span-2" : ""}`}>
-      <div className="flex items-center gap-[5px] text-[12.5px] text-[#9CA3AF]"><Lock className="h-3 w-3 shrink-0" /> {x.label}</div>
-      <div className="break-words text-[15px] font-semibold text-[#6B7280]">{x.value || f.notAdded}</div>
+    <div
+      className={`min-w-0 cursor-default select-text rounded-[10px] border border-[#E5E7EB] bg-[#F3F4F6] px-3 py-[9px] ${wide ? "min-[860px]:col-span-2" : ""}`}
+    >
+      <div className="flex items-center gap-[5px] text-[12.5px] text-[#9CA3AF]">
+        <Lock className="h-3 w-3 shrink-0" /> {x.label}
+      </div>
+      <div className="break-words text-[15px] font-semibold text-[#6B7280]">
+        {x.value || f.notAdded}
+      </div>
     </div>
   );
   return (
@@ -274,11 +403,18 @@ function CompanyPart({ data, onPick }: { data: ProfileCompanyResult | undefined;
         <RegisteredTag />
         {companies.length > 1 && c && (
           <Select value={c.id} onValueChange={onPick}>
-            <SelectTrigger aria-label={tr("Company", "บริษัท")} className="ml-auto h-8 w-auto max-w-[260px] gap-2 text-[13px]">
+            <SelectTrigger
+              aria-label={tr("Company", "บริษัท")}
+              className="ml-auto h-8 w-auto max-w-[260px] gap-2 text-[13px]"
+            >
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {companies.map((o) => <SelectItem key={o.id} value={o.id}>{o.label}</SelectItem>)}
+              {companies.map((o) => (
+                <SelectItem key={o.id} value={o.id}>
+                  {o.label}
+                </SelectItem>
+              ))}
             </SelectContent>
           </Select>
         )}
@@ -290,30 +426,59 @@ function CompanyPart({ data, onPick }: { data: ProfileCompanyResult | undefined;
         {locked(f.address, true)}
         {locked(f.type)}
         <div className="min-w-0 rounded-[10px] border border-[#E5E7EB] bg-white px-3 py-[9px]">
-          <div className="flex items-center gap-[5px] text-[12.5px] text-[#6B7280]"><Globe className="h-3 w-3 shrink-0" /> {tr("Website", "เว็บไซต์")}</div>
+          <div className="flex items-center gap-[5px] text-[12.5px] text-[#6B7280]">
+            <Globe className="h-3 w-3 shrink-0" /> {tr("Website", "เว็บไซต์")}
+          </div>
           <div className="break-words text-[15px] font-semibold">
             {c?.website ? (
-              <a href={href(c.website)} target="_blank" rel="noreferrer" className="text-[#4338ca]">{c.website.replace(/^https?:\/\//i, "")}</a>
-            ) : <span className="text-[#6B7280]">{f.notAdded}</span>}
+              <a href={href(c.website)} target="_blank" rel="noreferrer" className="text-[#4338ca]">
+                {c.website.replace(/^https?:\/\//i, "")}
+              </a>
+            ) : (
+              <span className="text-[#6B7280]">{f.notAdded}</span>
+            )}
           </div>
         </div>
       </div>
       <p className="mt-[10px] flex items-start gap-1.5 text-[12.5px] text-[#6B7280]">
         <Lock className="mt-[2px] h-[13px] w-[13px] shrink-0" />
-        {tr("From the company register. Only the website can be changed, in Edit profile.", "ข้อมูลจากระบบทะเบียนนิติบุคคล แก้ไขได้เฉพาะเว็บไซต์ ในแก้ไขโปรไฟล์")}
+        {tr(
+          "From the company register. Only the website can be changed, in Edit profile.",
+          "ข้อมูลจากระบบทะเบียนนิติบุคคล แก้ไขได้เฉพาะเว็บไซต์ ในแก้ไขโปรไฟล์",
+        )}
       </p>
     </section>
   );
 }
 
-function Tile({ icon: Icon, tint, value, label, date }: { icon: typeof Mail; tint: string; value: string; label: string; date?: boolean }) {
+function Tile({
+  icon: Icon,
+  tint,
+  value,
+  label,
+  date,
+}: {
+  icon: typeof Mail;
+  tint: string;
+  value: string;
+  label: string;
+  date?: boolean;
+}) {
   return (
     <div className="flex items-center gap-3 rounded-xl border border-[#E6E8EC] bg-white px-4 py-3.5">
       <div className={`grid h-9 w-9 shrink-0 place-items-center rounded-[10px] ${tint}`}>
         <Icon className="h-[18px] w-[18px]" />
       </div>
       <div>
-        <b className={date ? "block py-[3px] text-[15px] font-semibold" : "block text-xl leading-tight tracking-[-0.01em]"}>{value}</b>
+        <b
+          className={
+            date
+              ? "block py-[3px] text-[15px] font-semibold"
+              : "block text-xl leading-tight tracking-[-0.01em]"
+          }
+        >
+          {value}
+        </b>
         <small className="mt-0.5 block text-xs text-[#6b7280]">{label}</small>
       </div>
     </div>
@@ -323,25 +488,55 @@ function Tile({ icon: Icon, tint, value, label, date }: { icon: typeof Mail; tin
 type U = NonNullable<NonNullable<ReturnType<typeof useSessionContext>["data"]>["user"]>;
 
 const PROFILE_FIELDS: Array<[keyof U, string, boolean?]> = [
-  ["firstName", "First name"], ["lastName", "Last name"], ["title", "Title"],
-  ["organisation", "Organisation"], ["city", "City"], ["country", "Country"],
-  ["website", "Website"], ["linkedin", "LinkedIn"], ["phone", "Phone"], ["bio", "Bio", true],
+  ["firstName", "First name"],
+  ["lastName", "Last name"],
+  ["title", "Title"],
+  ["organisation", "Organisation"],
+  ["city", "City"],
+  ["country", "Country"],
+  ["website", "Website"],
+  ["linkedin", "LinkedIn"],
+  ["phone", "Phone"],
+  ["bio", "Bio", true],
 ];
 const BACKGROUND_FIELDS: Array<[keyof U, string]> = [
-  ["industryFocus", "Industry focus"], ["functionalExpertise", "Functional expertise"],
-  ["buyerType", "Buyer type (e.g. Family office, PE, Corporate)"], ["experience", "Experience (e.g. 20+ years)"],
+  ["industryFocus", "Industry focus"],
+  ["functionalExpertise", "Functional expertise"],
+  ["buyerType", "Buyer type (e.g. Family office, PE, Corporate)"],
+  ["experience", "Experience (e.g. 20+ years)"],
 ];
 
 /** Sellers: no Organisation or personal Website; Title sits beside City as in the brief. */
 const SELLER_PROFILE_FIELDS: Array<[keyof U, string, boolean?]> = [
-  ["firstName", "First name"], ["lastName", "Last name"], ["title", "Title"], ["city", "City"],
-  ["country", "Country"], ["linkedin", "LinkedIn"], ["phone", "Phone"], ["bio", "Bio", true],
+  ["firstName", "First name"],
+  ["lastName", "Last name"],
+  ["title", "Title"],
+  ["city", "City"],
+  ["country", "Country"],
+  ["linkedin", "LinkedIn"],
+  ["phone", "Phone"],
+  ["bio", "Bio", true],
 ];
 
-function EditDialog({ mode, user, onClose, company }: { mode: "profile" | "background"; user: U; onClose: () => void; company?: ProfileCompany | null }) {
+function EditDialog({
+  mode,
+  user,
+  onClose,
+  company,
+}: {
+  mode: "profile" | "background";
+  user: U;
+  onClose: () => void;
+  company?: ProfileCompany | null;
+}) {
   // `company` is passed (even as null) only for sellers.
   const sellerProfile = mode === "profile" && company !== undefined;
-  const fields = mode === "background" ? BACKGROUND_FIELDS : sellerProfile ? SELLER_PROFILE_FIELDS : PROFILE_FIELDS;
+  const fields =
+    mode === "background"
+      ? BACKGROUND_FIELDS
+      : sellerProfile
+        ? SELLER_PROFILE_FIELDS
+        : PROFILE_FIELDS;
   const tr = useTr();
   const f = useCompanyFields(company);
   const [website, setWebsite] = useState(company?.website ?? "");
@@ -393,11 +588,24 @@ function EditDialog({ mode, user, onClose, company }: { mode: "profile" | "backg
           )}
           {fields.map(([k, label, long]) => (
             <div key={k} className={long || mode === "background" ? "sm:col-span-2" : ""}>
-              <Label className="text-xs" htmlFor={`f-${k}`}>{label}</Label>
+              <Label className="text-xs" htmlFor={`f-${k}`}>
+                {label}
+              </Label>
               {long ? (
-                <Textarea id={`f-${k}`} className="mt-1" rows={3} value={form[k]} onChange={(e) => setForm({ ...form, [k]: e.target.value })} />
+                <Textarea
+                  id={`f-${k}`}
+                  className="mt-1"
+                  rows={3}
+                  value={form[k]}
+                  onChange={(e) => setForm({ ...form, [k]: e.target.value })}
+                />
               ) : (
-                <Input id={`f-${k}`} className="mt-1" value={form[k]} onChange={(e) => setForm({ ...form, [k]: e.target.value })} />
+                <Input
+                  id={`f-${k}`}
+                  className="mt-1"
+                  value={form[k]}
+                  onChange={(e) => setForm({ ...form, [k]: e.target.value })}
+                />
               )}
             </div>
           ))}
@@ -406,28 +614,61 @@ function EditDialog({ mode, user, onClose, company }: { mode: "profile" | "backg
               <div className="mt-1 flex items-center gap-[10px] text-xs font-bold uppercase text-[#6B7280] sm:col-span-2">
                 {tr("Company", "บริษัท")} <RegisteredTag />
               </div>
-              {([[f.name, true], [f.reg, false], [f.year, false], [f.address, true], [f.type, true]] as const).map(([x, wide]) => (
+              {(
+                [
+                  [f.name, true],
+                  [f.reg, false],
+                  [f.year, false],
+                  [f.address, true],
+                  [f.type, true],
+                ] as const
+              ).map(([x, wide]) => (
                 <div key={x.label} className={wide ? "sm:col-span-2" : ""}>
-                  <Label className="flex items-center gap-[5px] text-xs"><Lock className="h-[13px] w-[13px]" /> {x.label}</Label>
-                  <Input disabled readOnly aria-readonly value={x.value || f.notAdded} title={x.value || undefined}
-                    className="mt-1 cursor-not-allowed border-[#E5E7EB] bg-[#F3F4F6] text-[#6B7280] disabled:opacity-100" />
+                  <Label className="flex items-center gap-[5px] text-xs">
+                    <Lock className="h-[13px] w-[13px]" /> {x.label}
+                  </Label>
+                  <Input
+                    disabled
+                    readOnly
+                    aria-readonly
+                    value={x.value || f.notAdded}
+                    title={x.value || undefined}
+                    className="mt-1 cursor-not-allowed border-[#E5E7EB] bg-[#F3F4F6] text-[#6B7280] disabled:opacity-100"
+                  />
                 </div>
               ))}
               <p className="-mt-1 text-[12.5px] text-[#6B7280] sm:col-span-2">
-                {tr("From the company register. You can't change it here.", "ข้อมูลจากระบบทะเบียนนิติบุคคล แก้ไขที่นี่ไม่ได้")}
+                {tr(
+                  "From the company register. You can't change it here.",
+                  "ข้อมูลจากระบบทะเบียนนิติบุคคล แก้ไขที่นี่ไม่ได้",
+                )}
               </p>
               <div className="sm:col-span-2">
-                <Label className="text-xs" htmlFor="f-company-website">{tr("Website", "เว็บไซต์")}</Label>
-                <Input id="f-company-website" className="mt-1" value={website} disabled={!company} maxLength={2048}
-                  onChange={(e) => setWebsite(e.target.value)} />
-                <p className="mt-1 text-[12.5px] text-[#6B7280]">{tr("Buyers see it after an NDA.", "ผู้ซื้อเห็นหลัง NDA")}</p>
+                <Label className="text-xs" htmlFor="f-company-website">
+                  {tr("Website", "เว็บไซต์")}
+                </Label>
+                <Input
+                  id="f-company-website"
+                  className="mt-1"
+                  value={website}
+                  disabled={!company}
+                  maxLength={2048}
+                  onChange={(e) => setWebsite(e.target.value)}
+                />
+                <p className="mt-1 text-[12.5px] text-[#6B7280]">
+                  {tr("Buyers see it after an NDA.", "ผู้ซื้อเห็นหลัง NDA")}
+                </p>
               </div>
             </>
           )}
         </div>
         <DialogFooter>
-          <Button variant="outline" onClick={onClose}>Cancel</Button>
-          <Button onClick={submit} disabled={saving}>{saving ? "Saving…" : "Save"}</Button>
+          <Button variant="outline" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button onClick={submit} disabled={saving}>
+            {saving ? "Saving…" : "Save"}
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
