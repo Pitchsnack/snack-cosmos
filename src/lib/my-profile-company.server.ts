@@ -1,9 +1,12 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- service-client rows are projected to a typed DTO */
 import {
+  projectAdvisorCompany,
+  projectBuyerCompany,
   projectProfileCompany,
   projectControlCompany,
   websiteToSave,
   type ProfileCompanyResult,
+  type ProfileCompanySide,
 } from "./my-profile-company";
 import { controlUserIds, sellerStartupIdsFor } from "./control-clients.server";
 import { scopeStartupIds } from "./workspace-scope.server";
@@ -58,9 +61,59 @@ export async function myProfileCompanyRows(userId: string, client?: any): Promis
   return data ?? [];
 }
 
+const INVESTOR_COLS =
+  "id,investor_name,investor_name_th,registration_no,year_founded,website_url,business_address,address_th," +
+  "address_line1,address_line2,address_city_district,address_province_state,postal_code";
+const FIRM_COLS =
+  "id,name,name_th,registration_no,year_founded,website,address_th," +
+  "addr_unit,addr_street,addr_subdistrict,addr_district,addr_province,addr_postal";
+
+/** The stored company-register facts for a registration number, if any. */
+async function registerInfo(sb: any, registrationNo: unknown) {
+  const reg = typeof registrationNo === "string" ? registrationNo.trim() : "";
+  if (!reg) return null;
+  const { data } = await sb
+    .from("dbd_company_records")
+    .select("data")
+    .eq("registration_number", reg)
+    .maybeSingle();
+  return data?.data?.info ?? null;
+}
+
+/** The buyer's own (primary) investor profile; an Individual Investor has no company. */
+async function myBuyerCompany(sb: any, userId: string) {
+  const { data: bp } = await sb
+    .from("buyer_profiles")
+    .select("investor_id,buyer_relation")
+    .eq("user_id", userId)
+    .eq("is_primary", true)
+    .maybeSingle();
+  if (bp?.buyer_relation === "individual") return { individual: true as const, row: null };
+  if (!bp?.investor_id) return { individual: false as const, row: null };
+  const { data } = await sb
+    .from("investors")
+    .select(INVESTOR_COLS)
+    .eq("id", bp.investor_id)
+    .maybeSingle();
+  return { individual: false as const, row: data ?? null };
+}
+
+/** The advisor's own firm: the first one they made, the first in My Company's order. */
+async function myAdvisorFirm(sb: any, userId: string) {
+  const { data } = await sb
+    .from("advisor_firms")
+    .select(FIRM_COLS)
+    .eq("owner_user_id", userId)
+    .order("created_at")
+    .order("id")
+    .limit(1);
+  return data?.[0] ?? null;
+}
+
 export async function loadMyProfileCompany(
   userId: string,
   wanted?: string | null,
+  side: ProfileCompanySide = "seller",
 ): Promise<ProfileCompanyResult> {
   const sb = await admin();
   if ((await controlUserIds(sb, [userId])).has(userId)) {
@@ -77,6 +130,17 @@ export async function loadMyProfileCompany(
       companies: [],
       company: projectControlCompany(userId, registration.reg_no, data?.data?.info, ownRows[0]),
     };
+  }
+  if (side === "buyer") {
+    const mine = await myBuyerCompany(sb, userId);
+    if (mine.individual) return { companies: [], company: null, individual: true };
+    const info = await registerInfo(sb, mine.row?.registration_no);
+    return { companies: [], company: projectBuyerCompany(mine.row, info) };
+  }
+  if (side === "advisor") {
+    const firm = await myAdvisorFirm(sb, userId);
+    const info = await registerInfo(sb, firm?.registration_no);
+    return { companies: [], company: projectAdvisorCompany(firm, info) };
   }
   const rows = await myProfileCompanyRows(userId, sb);
   const row = rows.find((r) => r.id === wanted) ?? rows[0] ?? null;
@@ -116,5 +180,44 @@ export async function saveMyProfileCompanyWebsite(
     .select("id");
   if (error) throw new Error(error.message);
   if (!data?.length) throw new Error("You can't change this company");
+  return { ok: true as const, website };
+}
+
+/**
+ * Saves the buyer's or advisor's company website: investors.website_url or advisor_firms.website,
+ * the value My Company shows. Only the caller's own company; Control's account company is never a client.
+ */
+export async function saveMyProfileSideWebsite(
+  userId: string,
+  side: "buyer" | "advisor",
+  id: string,
+  raw: string | null,
+) {
+  const website = websiteToSave(raw);
+  const sb = await admin();
+  const refuse = () => new Error("You can't change this company");
+  if ((await controlUserIds(sb, [userId])).has(userId)) throw refuse();
+  if (side === "buyer") {
+    const mine = await myBuyerCompany(sb, userId);
+    if (!mine.row || mine.row.id !== id) throw refuse();
+    const { data, error } = await sb
+      .from("investors")
+      .update({ website_url: website, updated_by: userId })
+      .eq("id", id)
+      .select("id");
+    if (error) throw new Error(error.message);
+    if (!data?.length) throw refuse();
+    return { ok: true as const, website };
+  }
+  const firm = await myAdvisorFirm(sb, userId);
+  if (!firm || firm.id !== id) throw refuse();
+  const { data, error } = await sb
+    .from("advisor_firms")
+    .update({ website })
+    .eq("id", id)
+    .eq("owner_user_id", userId)
+    .select("id");
+  if (error) throw new Error(error.message);
+  if (!data?.length) throw refuse();
   return { ok: true as const, website };
 }

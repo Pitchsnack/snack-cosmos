@@ -6,6 +6,7 @@ import {
   websiteToSave,
   type ProfileCompany,
   type ProfileCompanyResult,
+  type ProfileCompanySide,
 } from "@/lib/my-profile-company";
 import { PlanBadge } from "@/components/plan-badge";
 import { createFileRoute, Link } from "@tanstack/react-router";
@@ -91,15 +92,42 @@ function MyPage() {
   const seller = persona === "seller";
   const tr = useTr();
   const u = session?.user;
+  const advisor = persona === "advisor";
   const companyFn = useServerFn(getMyProfileCompany);
   const control = (session?.roles ?? []).includes("CONTROL");
   const workspaceId = control ? null : (session?.activeWorkspace?.tenantId ?? null);
   const [pickedCompany, setPickedCompany] = useState<string | null>(null);
+  // Admin accounts other than Control keep the page as it was on the Buyer and Advisor tabs.
+  const plainAdmin = u?.accountRole === "admin" && !control;
+  const side: ProfileCompanySide | null = seller
+    ? "seller"
+    : plainAdmin
+      ? null
+      : buyer
+        ? "buyer"
+        : advisor
+          ? "advisor"
+          : null;
   const { data: companyData } = useQuery({
-    queryKey: ["my-profile-company", u?.id ?? null, workspaceId, control ? null : pickedCompany],
-    queryFn: () => companyFn({ data: { startupId: control ? null : pickedCompany } }),
-    enabled: !!u && seller,
+    queryKey: [
+      "my-profile-company",
+      u?.id ?? null,
+      side,
+      workspaceId,
+      control ? null : pickedCompany,
+    ],
+    queryFn: () =>
+      companyFn({
+        data: { startupId: control ? null : pickedCompany, ...(side ? { side } : {}) },
+      }),
+    enabled: !!u && !!side,
   });
+  // An Individual Investor has no company: no Company part, and their own Website stays.
+  const individual = side === "buyer" && companyData?.individual === true;
+  const hasCompany =
+    seller || side === "advisor" || (side === "buyer" && !!companyData && !individual);
+  // Organisation is no longer shown for sellers, buyers or advisors.
+  const noOrganisation = !!side;
   const activityFn = useServerFn(getMyActivity);
   const { data: activity } = useQuery({
     queryKey: ["my-activity"],
@@ -113,7 +141,7 @@ function MyPage() {
     .toUpperCase()
     .slice(0, 2);
   const location = [u?.city, u?.country].filter(Boolean).join(", ");
-  const titleLine = [u?.title, seller ? null : u?.organisation].filter(Boolean);
+  const titleLine = [u?.title, noOrganisation ? null : u?.organisation].filter(Boolean);
   const memberSince = activity?.memberSince
     ? new Date(activity.memberSince).toLocaleDateString("en-GB", {
         month: "short",
@@ -129,7 +157,7 @@ function MyPage() {
     nda?: boolean;
   }> = [
     { icon: MapPin, label: "Location", value: location },
-    ...(seller
+    ...(hasCompany || (side === "buyer" && !individual)
       ? []
       : [
           { icon: Globe, label: "Website", value: u?.website, link: true },
@@ -138,9 +166,11 @@ function MyPage() {
     { icon: Mail, label: "Email", value: u?.email, nda: true },
     { icon: Phone, label: "Phone", value: u?.phone, nda: true },
     // Sellers: Location · Email · Phone share the first row; the company's name and website are in the Company part.
-    ...(seller
+    ...(hasCompany || (side === "buyer" && !individual)
       ? [{ icon: Linkedin, label: "LinkedIn", value: u?.linkedin, link: true }]
-      : [{ icon: Building2, label: "Organisation", value: u?.organisation }]),
+      : noOrganisation
+        ? []
+        : [{ icon: Building2, label: "Organisation", value: u?.organisation }]),
   ];
 
   const background: Array<[string, string | null | undefined]> = [
@@ -243,8 +273,13 @@ function MyPage() {
                   </div>
                 ))}
             </div>
-            {seller && (
-              <CompanyPart data={companyData} onPick={setPickedCompany} control={control} />
+            {hasCompany && (
+              <CompanyPart
+                data={companyData}
+                onPick={setPickedCompany}
+                control={control}
+                showType={seller}
+              />
             )}
           </div>
         </div>
@@ -321,6 +356,21 @@ function MyPage() {
             "Name, title, location and LinkedIn are visible to everyone. Your company details, email and phone are shared only after an NDA, at Exchange contact.",
             "ชื่อ ตำแหน่ง ที่ตั้ง และ LinkedIn ทุกคนเห็นได้ ข้อมูลบริษัท อีเมล และโทรศัพท์ของท่านจะแชร์หลัง NDA เท่านั้น ที่ขั้นแลกเปลี่ยนข้อมูลติดต่อ",
           )
+        ) : side === "advisor" ? (
+          tr(
+            "Name, title, location, LinkedIn, your company details, email and phone are visible to sellers and buyers.",
+            "ชื่อ ตำแหน่ง ที่ตั้ง LinkedIn ข้อมูลบริษัท อีเมล และโทรศัพท์ของท่าน ผู้ขายและผู้ซื้อเห็นได้",
+          )
+        ) : individual ? (
+          tr(
+            "Name, title, location, website and LinkedIn are visible to sellers. Email and phone are shared only after an NDA, at Exchange contact.",
+            "ชื่อ ตำแหน่ง ที่ตั้ง เว็บไซต์ และ LinkedIn ผู้ขายเห็นได้ อีเมลและโทรศัพท์จะแชร์หลัง NDA เท่านั้น ที่ขั้นแลกเปลี่ยนข้อมูลติดต่อ",
+          )
+        ) : side === "buyer" ? (
+          tr(
+            "Name, title, location and LinkedIn are visible to sellers. Your company details, email and phone are shared only after an NDA, at Exchange contact.",
+            "ชื่อ ตำแหน่ง ที่ตั้ง และ LinkedIn ผู้ขายเห็นได้ ข้อมูลบริษัท อีเมล และโทรศัพท์ของท่านจะแชร์หลัง NDA เท่านั้น ที่ขั้นแลกเปลี่ยนข้อมูลติดต่อ",
+          )
         ) : (
           <>
             Name, title, organisation, location, website and LinkedIn are visible to{" "}
@@ -335,7 +385,8 @@ function MyPage() {
           mode={editing}
           user={u}
           onClose={() => setEditing(null)}
-          {...(seller ? { company: companyData?.company ?? null } : {})}
+          {...(hasCompany && side ? { company: companyData?.company ?? null, side } : {})}
+          noOrganisation={noOrganisation}
         />
       )}
     </div>
@@ -379,8 +430,11 @@ function CompanyPart({
   data,
   onPick,
   control,
+  showType,
 }: {
   control: boolean;
+  /** Company type is a seller field; buyers and advisors have none. */
+  showType: boolean;
   data: ProfileCompanyResult | undefined;
   onPick: (id: string) => void;
 }) {
@@ -428,7 +482,7 @@ function CompanyPart({
         {locked(f.reg)}
         {locked(f.year)}
         {locked(f.address, true)}
-        {locked(f.type)}
+        {showType && locked(f.type)}
         <div className="min-w-0 rounded-[10px] border border-[#E5E7EB] bg-white px-3 py-[9px]">
           <div className="flex items-center gap-[5px] text-[12.5px] text-[#6B7280]">
             <Globe className="h-3 w-3 shrink-0" /> {tr("Website", "เว็บไซต์")}
@@ -527,23 +581,31 @@ function EditDialog({
   user,
   onClose,
   company,
+  side = "seller",
+  noOrganisation = false,
 }: {
   mode: "profile" | "background";
   user: U;
   onClose: () => void;
   company?: ProfileCompany | null;
+  side?: ProfileCompanySide;
+  /** An Individual Investor: Organisation leaves, their own Website stays. */
+  noOrganisation?: boolean;
 }) {
-  // `company` is passed (even as null) only for sellers.
+  // `company` is passed (even as null) only for people with a Company part.
   const sellerProfile = mode === "profile" && company !== undefined;
   const fields =
     mode === "background"
       ? BACKGROUND_FIELDS
       : sellerProfile
         ? SELLER_PROFILE_FIELDS
-        : PROFILE_FIELDS;
+        : noOrganisation
+          ? PROFILE_FIELDS.filter(([k]) => k !== "organisation")
+          : PROFILE_FIELDS;
   const tr = useTr();
   const f = useCompanyFields(company);
   const [website, setWebsite] = useState(company?.website ?? "");
+  const saveSide: ProfileCompanySide = company?.kind ?? "seller";
   const saveWebsite = useServerFn(saveMyCompanyWebsite);
   const [form, setForm] = useState<Record<string, string>>(
     Object.fromEntries(fields.map(([k]) => [k, (user[k] as string | null) ?? ""])),
@@ -563,11 +625,23 @@ function EditDialog({
         website.trim() !== (company.website ?? "")
       ) {
         // The business's website: the same value My Company shows and saves.
-        await saveWebsite({ data: { startupId: company.id, website: website.trim() || null } });
+        await saveWebsite({
+          // Where it saves follows whose company it is (Control: its own account company).
+          data: { startupId: company.id, website: website.trim() || null, side: saveSide },
+        });
         await Promise.all([
           qc.invalidateQueries({ queryKey: ["my-profile-company"] }),
-          qc.invalidateQueries({ queryKey: ["startups"] }),
-          qc.invalidateQueries({ queryKey: ["startup", company.id] }),
+          ...(saveSide === "seller"
+            ? [
+                qc.invalidateQueries({ queryKey: ["startups"] }),
+                qc.invalidateQueries({ queryKey: ["startup", company.id] }),
+              ]
+            : saveSide === "buyer"
+              ? [
+                  qc.invalidateQueries({ queryKey: ["buyer-investor"] }),
+                  qc.invalidateQueries({ queryKey: ["buyer-profile"] }),
+                ]
+              : [qc.invalidateQueries({ queryKey: ["advisor-firms"] })]),
         ]);
       }
       await qc.invalidateQueries({ queryKey: ["session-context"] });
@@ -629,7 +703,7 @@ function EditDialog({
                   [f.reg, false],
                   [f.year, false],
                   [f.address, true],
-                  [f.type, true],
+                  ...(side === "seller" ? ([[f.type, true]] as const) : []),
                 ] as const
               ).map(([x, wide]) => (
                 <div key={x.label} className={wide ? "sm:col-span-2" : ""}>
@@ -665,7 +739,14 @@ function EditDialog({
                   onChange={(e) => setWebsite(e.target.value)}
                 />
                 <p className="mt-1 text-[12.5px] text-[#6B7280]">
-                  {tr("Buyers see it after an NDA.", "ผู้ซื้อเห็นหลัง NDA")}
+                  {side === "buyer"
+                    ? tr("Sellers see it after an NDA.", "ผู้ขายเห็นหลัง NDA")
+                    : side === "advisor"
+                      ? tr(
+                          "Sellers and buyers see it on your profile.",
+                          "ผู้ขายและผู้ซื้อเห็นในโปรไฟล์ของท่าน",
+                        )
+                      : tr("Buyers see it after an NDA.", "ผู้ซื้อเห็นหลัง NDA")}
                 </p>
               </div>
             </>

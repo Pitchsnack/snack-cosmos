@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import {
+  projectAdvisorCompany,
+  projectBuyerCompany,
   projectControlCompany,
   projectProfileCompany,
   websiteToSave,
@@ -214,5 +216,201 @@ describe("Control My Profile uses its own account registration, never a client",
       saveMyProfileCompanyWebsite({ from }, "control", "client", "x.co"),
     ).rejects.toThrow("You can't change this company");
     expect(from).not.toHaveBeenCalled();
+  });
+});
+
+describe("Buyer and Advisor My Profile Company part", () => {
+  const info = {
+    legal_name_en: "REGISTERED LIMITED",
+    legal_name_th: "บริษัท จดทะเบียน จำกัด",
+    head_office_address_th: "1 ถนนสีลม",
+    website: "register.example",
+    registration_date: "1999-01-01",
+  };
+  const investor = {
+    id: "inv1",
+    investor_name: "Fund Co",
+    registration_no: "0105555000002",
+    year_founded: 2015,
+    website_url: "fund.co",
+    business_address: "2 Sathorn, Bangkok",
+  };
+  const firm = {
+    id: "firm1",
+    name: "Advisory Co",
+    registration_no: "0105555000003",
+    year_founded: 2018,
+    website: "advisory.co",
+    addr_street: "3 Wireless Road",
+    addr_province: "Bangkok",
+    addr_postal: "10330",
+  };
+
+  it("reads a buyer's name and address from the company record, else the investor profile, with no Company type", () => {
+    expect(projectBuyerCompany(investor, info)).toMatchObject({
+      kind: "buyer",
+      name: "REGISTERED LIMITED",
+      nameTh: "บริษัท จดทะเบียน จำกัด",
+      address: "1 ถนนสีลม",
+      registrationNumber: "0105555000002",
+      yearFounded: 2015,
+      website: "fund.co",
+      companyType: null,
+    });
+    expect(projectBuyerCompany(investor, null)).toMatchObject({
+      name: "Fund Co",
+      address: "2 Sathorn, Bangkok",
+    });
+  });
+
+  it("reads an advisor's name and address from the company record, else the firm", () => {
+    expect(projectAdvisorCompany(firm, info)).toMatchObject({
+      kind: "advisor",
+      name: "REGISTERED LIMITED",
+      address: "1 ถนนสีลม",
+      registrationNumber: "0105555000003",
+      yearFounded: 2018,
+      website: "advisory.co",
+      companyType: null,
+    });
+    expect(projectAdvisorCompany(firm, null)).toMatchObject({
+      name: "Advisory Co",
+      address: "3 Wireless Road, Bangkok 10330",
+    });
+  });
+
+  async function setup(opts: {
+    control?: boolean;
+    profile?: unknown;
+    investor?: unknown;
+    firms?: unknown[];
+  }) {
+    vi.resetModules();
+    const reads: string[] = [];
+    const writes: unknown[] = [];
+    const sb = {
+      from: (table: string) => {
+        const value =
+          table === "buyer_profiles"
+            ? (opts.profile ?? null)
+            : table === "investors"
+              ? (opts.investor ?? null)
+              : table === "advisor_firms"
+                ? (opts.firms ?? [])
+                : null;
+        let patch: unknown;
+        const filters: unknown[] = [];
+        const chain = {
+          select: () => chain,
+          eq: (c: string, v: unknown) => {
+            filters.push([c, v]);
+            return chain;
+          },
+          order: () => chain,
+          limit: () => chain,
+          update: (x: unknown) => {
+            patch = x;
+            return chain;
+          },
+          maybeSingle: async () => ({ data: value, error: null }),
+          then: (resolve: (v: unknown) => void) => {
+            if (patch) {
+              writes.push([table, patch, filters]);
+              return resolve({ data: [{ id: "x" }], error: null });
+            }
+            reads.push(table);
+            return resolve({ data: value, error: null });
+          },
+        };
+        if (!patch) reads.push(table);
+        return chain;
+      },
+    };
+    vi.doMock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: sb }));
+    vi.doMock("@/lib/control-clients.server", () => ({
+      controlUserIds: async () => new Set(opts.control ? ["u1"] : []),
+      sellerStartupIdsFor: async () => [],
+    }));
+    vi.doMock("@/lib/workspace-scope.server", () => ({
+      scopeStartupIds: async (_u: string, ids: string[]) => ids,
+    }));
+    return { ...(await import("@/lib/my-profile-company.server")), reads, writes };
+  }
+
+  it("gives an Individual Investor no Company part and reads no company", async () => {
+    const { loadMyProfileCompany, reads } = await setup({
+      profile: { investor_id: "inv1", buyer_relation: "individual" },
+      investor,
+    });
+    expect(await loadMyProfileCompany("u1", null, "buyer")).toEqual({
+      companies: [],
+      company: null,
+      individual: true,
+    });
+    expect(reads).not.toContain("investors");
+    expect(reads).not.toContain("dbd_company_records");
+  });
+
+  it("shows a buyer with a company its own primary investor profile", async () => {
+    const { loadMyProfileCompany } = await setup({
+      profile: { investor_id: "inv1", buyer_relation: "corporate" },
+      investor,
+    });
+    const r = await loadMyProfileCompany("u1", "someone-else", "buyer");
+    expect(r.individual).toBeUndefined();
+    expect(r.company).toMatchObject({ id: "inv1", kind: "buyer", name: "Fund Co" });
+  });
+
+  it("shows an advisor their own firm", async () => {
+    const { loadMyProfileCompany } = await setup({ firms: [firm] });
+    expect((await loadMyProfileCompany("u1", null, "advisor")).company).toMatchObject({
+      id: "firm1",
+      kind: "advisor",
+      website: "advisory.co",
+    });
+  });
+
+  it("saves only the website on the buyer's own investor profile and refuses any other", async () => {
+    const { saveMyProfileSideWebsite, writes } = await setup({
+      profile: { investor_id: "inv1", buyer_relation: "agent" },
+      investor,
+    });
+    await expect(saveMyProfileSideWebsite("u1", "buyer", "other", "x.co")).rejects.toThrow(
+      "You can't change this company",
+    );
+    await expect(saveMyProfileSideWebsite("u1", "buyer", "inv1", "not a site")).rejects.toThrow();
+    expect(writes).toEqual([]);
+    await saveMyProfileSideWebsite("u1", "buyer", "inv1", "x.co");
+    expect(writes).toEqual([
+      ["investors", { website_url: "x.co", updated_by: "u1" }, [["id", "inv1"]]],
+    ]);
+  });
+
+  it("saves only the website on the advisor's own firm and refuses any other", async () => {
+    const { saveMyProfileSideWebsite, writes } = await setup({ firms: [firm] });
+    await expect(saveMyProfileSideWebsite("u1", "advisor", "other", "x.co")).rejects.toThrow();
+    expect(writes).toEqual([]);
+    await saveMyProfileSideWebsite("u1", "advisor", "firm1", "");
+    expect(writes).toEqual([
+      [
+        "advisor_firms",
+        { website: null },
+        [
+          ["id", "firm1"],
+          ["owner_user_id", "u1"],
+        ],
+      ],
+    ]);
+  });
+
+  it("an Individual Investor and Control can save no company website", async () => {
+    const a = await setup({
+      profile: { investor_id: "inv1", buyer_relation: "individual" },
+      investor,
+    });
+    await expect(a.saveMyProfileSideWebsite("u1", "buyer", "inv1", "x.co")).rejects.toThrow();
+    const b = await setup({ control: true, firms: [firm] });
+    await expect(b.saveMyProfileSideWebsite("u1", "advisor", "firm1", "x.co")).rejects.toThrow();
+    expect([...a.writes, ...b.writes]).toEqual([]);
   });
 });

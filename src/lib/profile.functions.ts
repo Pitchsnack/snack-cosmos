@@ -98,20 +98,35 @@ export const getMyActivity = createServerFn({ method: "GET" })
 export const getMyProfileCompany = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) =>
-    z.object({ startupId: z.string().uuid().nullable().optional() }).parse(d ?? {}),
+    z
+      .object({
+        startupId: z.string().uuid().nullable().optional(),
+        side: z.enum(["seller", "buyer", "advisor"]).optional(),
+      })
+      .parse(d ?? {}),
   )
   .handler(async ({ context, data }) => {
     const { loadMyProfileCompany } = await import("./my-profile-company.server");
-    return loadMyProfileCompany(context.userId, data.startupId ?? null);
+    return loadMyProfileCompany(context.userId, data.startupId ?? null, data.side ?? "seller");
   });
 
 export const saveMyCompanyWebsite = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) =>
-    z.object({ startupId: z.string().uuid(), website: z.string().max(2048).nullable() }).parse(d),
+    z
+      .object({
+        startupId: z.string().uuid(),
+        website: z.string().max(2048).nullable(),
+        side: z.enum(["seller", "buyer", "advisor"]).optional(),
+      })
+      .parse(d),
   )
   .handler(async ({ context, data }) => {
-    const { saveMyProfileCompanyWebsite } = await import("./my-profile-company.server");
+    const { saveMyProfileCompanyWebsite, saveMyProfileSideWebsite } =
+      await import("./my-profile-company.server");
+    if (data.side === "buyer" || data.side === "advisor") {
+      return saveMyProfileSideWebsite(context.userId, data.side, data.startupId, data.website);
+    }
     return saveMyProfileCompanyWebsite(
       context.supabase,
       context.userId,
