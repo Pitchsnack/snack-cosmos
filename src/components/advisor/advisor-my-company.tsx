@@ -1,3 +1,4 @@
+import { POPUP_HEAD, POPUP_LEFT, POPUP_ACTS, PopupClose } from "@/components/marketplace/popup-close";
 import { CompanyScrollLayout } from "@/components/my-business/company-scroll-layout";
 import { DraftFooterText, PendingFooterText, POST_TEXT, PostOnlineBox, PostOnlineButton } from "@/components/my-business/post-online-banner";
 import { SetupRequestNotice } from "@/components/my-business/setup-request-notice";
@@ -244,9 +245,9 @@ export function AdvisorMyCompany({ initialOpen }: { initialOpen?: string } = {})
           ownerStatus={advisorOwnerStatus} onOpen={opener.open} />
       )}
       <Dialog open={!!popFirm} onOpenChange={(o) => !o && opener.close()}>
-        <DialogContent data-card-popup className="max-h-[88vh] overflow-y-auto sm:max-w-[820px]">
+        <DialogContent data-card-popup className="max-h-[88vh] overflow-y-auto sm:max-w-[820px] [&>button.absolute]:hidden">
           <DialogTitle className="sr-only">{popFirm?.name || setupText("My Company")}</DialogTitle>
-          {popFirm && <FirmPanel f={popFirm} views={views?.[popFirm.id] ?? 0} onDeletedDraft={opener.close} />}
+          {popFirm && <FirmPanel f={popFirm} views={views?.[popFirm.id] ?? 0} onDeletedDraft={opener.close} close={<PopupClose />} />}
         </DialogContent>
       </Dialog>
     </div>
@@ -355,7 +356,7 @@ function RowTile({ icon, title, sub, right }: { icon: React.ReactNode; title: st
 /** A seller's or buyer's view of the panel (Browse advisors): no owner parts. */
 export type ClientView = { headerRight: React.ReactNode; top?: React.ReactNode; tileAction: (service: string) => React.ReactNode };
 
-export function FirmPanel({ f, client, views, onDeletedDraft }: { f: AdvisorFirm; client?: ClientView; views?: number; onDeletedDraft?: () => void }) {
+export function FirmPanel({ f, client, views, onDeletedDraft, close }: { f: AdvisorFirm; client?: ClientView; views?: number; onDeletedDraft?: () => void; close?: React.ReactNode }) {
   const { language } = useTranslation();
   const qc = useQueryClient();
   const openEdit = useOpenEdit();
@@ -426,9 +427,10 @@ export function FirmPanel({ f, client, views, onDeletedDraft }: { f: AdvisorFirm
     <div data-company-panel-shell className="overflow-hidden rounded-[14px] border border-border bg-card shadow-card">
       {!client && <div className="px-5 pt-5 empty:hidden"><OwnerHandoverBox kind="firm" id={f.id} onEdit={(x) => edit((x.edit.section ?? "firm") as EditSection)} /></div>}
       {/* Header */}
-      <div data-company-panel-header="flush" className={cn("flex flex-wrap items-start gap-4 border-b border-border p-5", client && "advisor-client-header")}>
+      <div data-company-panel-header="flush" className={close ? POPUP_HEAD : cn("flex flex-wrap items-start gap-4 border-b border-border p-5", client && "advisor-client-header")}>
+        <div className={close ? cn("flex items-start gap-4", POPUP_LEFT) : "contents"}>
         <FirmLogo f={f} size={client ? 48 : 52} radius={client ? 11 : 13} ring={false} />
-        <div className={cn("min-w-0 flex-1", !client && "max-sm:min-w-[180px]")}>
+        <div className={cn("min-w-0 flex-1", !client && !close && "max-sm:min-w-[180px]")}>
           {client ? <>
             <div className="advisor-client-name"><h2>{f.name || tr("New firm profile")}</h2>{f.verifiedAt ? <VerifiedAdvisorChip small /> : <span className="inline-flex h-5 items-center rounded-full border border-border bg-muted px-2 text-[11px] font-semibold text-muted-foreground">{tr("Not verified yet")}</span>}{f.managed && <ManagedBadge size="sm" shadow align="left" />}</div>
             <div className="advisor-client-meta">{[f.refNo, tr(f.firmType), f.city].filter(Boolean).join(" · ")}{f.yearFounded ? ` · ${tr("since")} ${f.yearFounded}` : ""}</div>
@@ -440,7 +442,8 @@ export function FirmPanel({ f, client, views, onDeletedDraft }: { f: AdvisorFirm
           <h2 className="mt-1 text-[21px] font-bold leading-tight">{f.name || "New firm profile"}</h2>
           <div className="text-[13px] text-[#6A7181]">{[f.refNo, f.firmType, f.city].filter(Boolean).join(" · ")}</div></>}
         </div>
-        {client ? <div className="advisor-client-header-action">{client.headerRight}</div> : <div className="flex items-center">
+        </div>
+        {client ? <div className={close ? POPUP_ACTS : "advisor-client-header-action"}>{client.headerRight}</div> : <div className={close ? POPUP_ACTS : "flex items-center"}>
           {!inSetup && <ChecklistPill f={f} onItem={edit} />}
           <CompanyMenu name={f.name || "New firm profile"} onEdit={() => edit("firm")}
             deleteDraft={{ kind: "advisor_firm", id: f.id, invalidate: [ADVISOR_FIRMS_KEY], onDeleted: onDeletedDraft }}>
@@ -449,6 +452,7 @@ export function FirmPanel({ f, client, views, onDeletedDraft }: { f: AdvisorFirm
               : <DropdownMenuItem disabled={!complete || declined || busy} title={declined ? DECLINED_TIP : undefined} onClick={() => changeStatus("live")}>{setupText("Publish")}</DropdownMenuItem>)}
           </CompanyMenu>
         </div>}
+        {close}
       </div>
 
       {inSetup && !client ? (

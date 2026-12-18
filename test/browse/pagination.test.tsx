@@ -1049,6 +1049,7 @@ vi.mock("@/components/ui/button", () => ({
   ),
 }));
 vi.mock("@/components/ui/dialog", () => ({
+  DialogClose: (props: React.ComponentProps<"button">) => <button {...props} />,
   Dialog: (props: Record<string, unknown>) => (
     <div data-name="Dialog" {...props}>
       {props["children"] as React.ReactNode}

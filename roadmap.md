@@ -511,3 +511,7 @@
 - [x] Add migration and handler regression tests.
 - [x] Run focused tests, TypeScript and build checks; verify the migrated rows.
 - [x] Commit the completed migration.
+
+# Card popup header close buttons (Dec 18)
+- [x] Align Advisor Browse marketplace, Buyer/Advisor My Company, Admin Advisors Directory and Browse advisors popups using the existing header close.
+- [x] Run dismissal/card-click, Browse/My Company tests, TypeScript and code checks; no sign-in or screen check.

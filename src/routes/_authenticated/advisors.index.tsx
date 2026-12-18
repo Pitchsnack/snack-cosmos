@@ -1,3 +1,4 @@
+import { POPUP_HEAD, POPUP_LEFT, POPUP_ACTS, PopupClose } from "@/components/marketplace/popup-close";
 import { licenceName } from "@/lib/advisor-licences";
 import { CARD_COLUMN_GRID } from "@/components/my-business/card-column";
 import { FirmCard, FirmCover } from "@/components/advisor/advisor-firm-card";
@@ -224,9 +225,9 @@ function AdvisorsDirectory() {
         </div>
       )}
       <Dialog open={!!popFirm && !editing} onOpenChange={(o) => !o && opener.close()}>
-        <DialogContent data-card-popup className="max-h-[88vh] overflow-y-auto sm:max-w-[820px]">
+        <DialogContent data-card-popup className="max-h-[88vh] overflow-y-auto sm:max-w-[820px] [&>button.absolute]:hidden">
           <DialogTitle className="sr-only">{popFirm?.name ?? ""}</DialogTitle>
-          {popFirm && <Panel f={popFirm} fav={favs.has(popFirm.id)} onFav={() => toggleFav(popFirm.id)} onEdit={(section) => { setEditSection(section); setEditing(popFirm.id); }} />}
+          {popFirm && <Panel close={<PopupClose />} f={popFirm} fav={favs.has(popFirm.id)} onFav={() => toggleFav(popFirm.id)} onEdit={(section) => { setEditSection(section); setEditing(popFirm.id); }} />}
         </DialogContent>
       </Dialog>
       {editing && <AdvisorEditPopup id={editing} section={editSection} onClose={() => { setEditing(null); setEditSection(undefined); qc.invalidateQueries({ queryKey: ["advisors-admin"] }); }} />}
@@ -298,7 +299,7 @@ function Sec({ icon: I, title, children, boxed = false, action }: { icon: typeof
   );
 }
 
-function Panel({ f, fav, onFav, onEdit }: { f: AdminFirm; fav: boolean; onFav: () => void; onEdit: (section?: EditSection) => void }) {
+function Panel({ f, fav, onFav, onEdit, close }: { f: AdminFirm; fav: boolean; onFav: () => void; onEdit: (section?: EditSection) => void; close?: React.ReactNode }) {
   const { language } = useTranslation();
   const qc = useQueryClient();
   const decide = useServerFn(decideAdvisor);
@@ -316,7 +317,8 @@ function Panel({ f, fav, onFav, onEdit }: { f: AdminFirm; fav: boolean; onFav: (
   ];
   return (
     <div className="advisor-admin-panel">
-      <div className="flex flex-wrap items-start gap-3">
+      <div className={close ? POPUP_HEAD : "flex flex-wrap items-start gap-3"}>
+        <div className={close ? cn("flex items-start gap-3", POPUP_LEFT) : "contents"}>
         <Logo f={f} size={52} />
         <div className="min-w-0 flex-1">
           <OwnershipPanelSlot id={f.id} />
@@ -325,7 +327,8 @@ function Panel({ f, fav, onFav, onEdit }: { f: AdminFirm; fav: boolean; onFav: (
           <div className="mt-1.5 flex flex-wrap gap-1.5"><FirmStatusPill status={f.status} /><VerificationChip v={f.v} /></div>
           {f.ownerId && <div className="mt-1.5 text-[13px]">Owner <Link to="/users" search={{ selected: f.ownerId } as never} className="font-semibold text-[#2563EB] hover:underline">{f.ownerName} ↗</Link></div>}
         </div>
-        <div className="flex items-center gap-1.5">
+        </div>
+        <div className={close ? POPUP_ACTS : "flex items-center gap-1.5"}>
           {["pending", "more_info"].includes(f.v.state) && <Button size="sm" variant="outline" asChild><Link to="/approvals" search={{ tab: "advisors", adv: f.id } as never}>Review in Approvals</Link></Button>}
           <Button size="sm" variant="outline" onClick={() => onEdit()}>Edit</Button>
           <Bookmark on={fav} onClick={onFav} />
@@ -341,6 +344,7 @@ function Panel({ f, fav, onFav, onEdit }: { f: AdminFirm; fav: boolean; onFav: (
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
+        {close}
       </div>
       <VerificationBox f={f} />
       {preferredLanguageText(f.description, f.descriptionTh, language) && <p className="text-sm leading-relaxed">{preferredLanguageText(f.description, f.descriptionTh, language)}</p>}

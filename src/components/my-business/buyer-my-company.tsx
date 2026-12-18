@@ -1,3 +1,4 @@
+import { POPUP_HEAD, POPUP_LEFT, POPUP_ACTS, PopupClose } from "@/components/marketplace/popup-close";
 import { CompanyScrollLayout } from "./company-scroll-layout";
 import { DraftFooterText, PendingFooterText, POST_TEXT, PostOnlineBox, PostOnlineButton } from "@/components/my-business/post-online-banner";
 import { SetupRequestNotice } from "./setup-request-notice";
@@ -249,6 +250,13 @@ export function BuyerMyCompany() {
       {view === "public" ? profilePanel : inv.data ? <BuyerPrivatePanel d={inv.data} view={view} onView={setView} pill={pill} /> : <Skeleton className="h-[520px]" />}
     </div>
   );
+  const popupPrimaryPanel = (
+    <div className="min-w-0 rounded-lg border border-border bg-card p-5 shadow-sm">
+      {view === "public"
+        ? <BuyerProfilePanel p={p} org={org} view={view} setView={setView} onItem={onItem} onEdit={setEdit} pill={pill} close={<PopupClose />} />
+        : inv.data ? <BuyerPrivatePanel d={inv.data} view={view} onView={setView} pill={pill} close={<PopupClose />} /> : <Skeleton className="h-[520px]" />}
+    </div>
+  );
   // Same tab a click in Split opens: Listing view.
   const openPrimary = () => { setView("public"); opener.open(PRIMARY); };
   const rightPanel = (
@@ -377,12 +385,12 @@ export function BuyerMyCompany() {
         </div>
       )}
       <Dialog open={!!opener.popupId} onOpenChange={(o) => !o && opener.close()}>
-        <DialogContent data-card-popup className="max-h-[88vh] overflow-y-auto sm:max-w-[820px]">
+        <DialogContent data-card-popup className="max-h-[88vh] overflow-y-auto sm:max-w-[820px] [&>button.absolute]:hidden">
           <DialogTitle className="sr-only">{org.name || setupText("Investor profile")}</DialogTitle>
           {opener.popupId === PRIMARY
-            ? primaryPanel
+            ? popupPrimaryPanel
             : opener.popupId
-              ? <AdminInvestorProfiles ids={extraIds} openId={opener.popupId} part="panel" view={view} onView={setView} />
+              ? <AdminInvestorProfiles ids={extraIds} close={<PopupClose />} openId={opener.popupId} part="panel" view={view} onView={setView} />
               : null}
         </DialogContent>
       </Dialog>
@@ -437,9 +445,9 @@ export function BuyerFolderCard({ p, org, d, view, onView, privateBody }: { p: B
 /** Listing view card part → Edit profile section (shared Edit-at-section helper). */
 const PART_SEC: Record<CardPart, string> = { description: "description", ticket: "mandate", aum: "fund", revenue: "revenue", geography: "geography", based: "country", focus: "focus" };
 
-function BuyerProfilePanel({ p, org, view, setView, onItem, onEdit, pill }: {
+function BuyerProfilePanel({ p, org, view, setView, onItem, onEdit, pill, close }: {
   p: BuyerProfile; org: BuyerOrg; view: View; setView: (v: View) => void;
-  onItem: (k: BuyerItemKey) => void; onEdit: (s: Section) => void; pill: React.ReactNode;
+  onItem: (k: BuyerItemKey) => void; onEdit: (s: Section) => void; pill: React.ReactNode; close?: React.ReactNode;
 }) {
   return <div className="space-y-5">
     <div role="tablist" aria-label={setupText("Profile visibility")} className="flex gap-1 border-b border-border pb-2">
@@ -447,7 +455,7 @@ function BuyerProfilePanel({ p, org, view, setView, onItem, onEdit, pill }: {
       <Button role="tab" aria-selected={view === "private"} variant={view === "private" ? "secondary" : "ghost"} size="sm" onClick={() => setView("private")}><Lock className="mr-2 h-4 w-4" />{setupText("Exclusive view")}</Button>
     </div>
     {view === "public"
-      ? <PublicPanel p={p} org={org} pill={pill} onEdit={onEdit} />
+      ? <PublicPanel close={close} p={p} org={org} pill={pill} onEdit={onEdit} />
       : <SplitPrivate pill={pill} />}
   </div>;
 }
@@ -463,9 +471,10 @@ function Logo({ p, org, size }: { p: BuyerProfile; org: BuyerOrg; size: number }
   return <LogoTile logoUrl={p.logo_url} size={size} fallbackClassName={cn(tone.bg, tone.fg)}>{(org.name ?? "?").slice(0, 1).toUpperCase()}</LogoTile>;
 }
 
-function PanelHead({ kind, thumb, title, meta, editLabel, onEdit, pill, deleteDraft }: { kind: View; thumb: React.ReactNode; title: string; meta: string; editLabel: string; onEdit: () => void; pill: React.ReactNode; deleteDraft?: Omit<DeleteDraftTarget, "name"> }) {
+function PanelHead({ kind, thumb, title, meta, editLabel, onEdit, pill, deleteDraft, close }: { kind: View; thumb: React.ReactNode; title: string; meta: string; editLabel: string; onEdit: () => void; pill: React.ReactNode; deleteDraft?: Omit<DeleteDraftTarget, "name">; close?: React.ReactNode }) {
   return (
-    <div data-company-panel-header="padded" className="mb-4 flex items-center gap-3.5 border-b border-border pb-4">
+    <div data-company-panel-header="padded" className={close ? cn("mb-4", POPUP_HEAD) : "mb-4 flex items-center gap-3.5 border-b border-border pb-4"}>
+      <div className={close ? cn("flex items-center gap-3.5", POPUP_LEFT) : "contents"}>
       {thumb}
       <div className="min-w-0 flex-1">
         {kind === "public"
@@ -474,10 +483,12 @@ function PanelHead({ kind, thumb, title, meta, editLabel, onEdit, pill, deleteDr
         <h2 className="mt-0.5 truncate text-[21px] font-bold leading-tight">{title}</h2>
         <div className="truncate text-[13px] text-muted-foreground">{meta}</div>
       </div>
-      <div className="flex shrink-0 items-center gap-1.5">
+      </div>
+      <div className={close ? POPUP_ACTS : "flex shrink-0 items-center gap-1.5"}>
         {pill}
         <CompanyMenu name={title} onEdit={onEdit} deleteDraft={deleteDraft} />
       </div>
+      {close}
     </div>
   );
 }
@@ -491,8 +502,9 @@ function Box({ title, rows }: { title: string; rows: [string, React.ReactNode][]
   );
 }
 
-export function PublicPanel({ p, org, d, investorId, pill, onEdit, onOpenEdit }: {
+export function PublicPanel({ p, org, d, investorId, pill, onEdit, onOpenEdit, close }: {
   p: BuyerProfile;
+  close?: React.ReactNode;
   org: BuyerOrg;
   d?: Data;
   investorId?: string;
@@ -577,7 +589,7 @@ export function PublicPanel({ p, org, d, investorId, pill, onEdit, onOpenEdit }:
   return (
     <div className="overflow-hidden rounded-[14px] border border-border">
       <div className="px-5 pt-5">
-        <PanelHead kind="public" title={setupText(title)} meta={[p.ref_no, p.country ? tr(p.country) : null].filter(Boolean).join(" · ")}
+        <PanelHead close={close} kind="public" title={setupText(title)} meta={[p.ref_no, p.country ? tr(p.country) : null].filter(Boolean).join(" · ")}
           thumb={<div className={cn("grid h-14 w-14 shrink-0 place-items-center rounded-[10px]", tone.bg, tone.fg)}><TypeIcon type={org.type} className="h-6 w-6" /></div>}
           editLabel="Edit information" onEdit={() => openProfileEdit({ section: "description", from: "public" })} pill={pill}
           deleteDraft={iv ? { kind: "investor", id: iv.id, invalidate: [KEY, ["buyer-investor"]] } : undefined} />

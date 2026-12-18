@@ -1,3 +1,4 @@
+import { PopupClose } from "@/components/marketplace/popup-close";
 import {
   BrowseCount,
   BrowseMatchCount,
@@ -894,10 +895,11 @@ export function BrowseAdvisorsPage({
       </div>
     );
 
-  const panel = (f: AdvisorFirm) => (
+  const panel = (f: AdvisorFirm, close?: React.ReactNode) => (
     <div className="min-h-0 flex-1 overflow-y-auto">
       <FirmPanel
         f={f}
+        close={close}
         client={{
           headerRight: action(f, true),
           top:
@@ -1258,9 +1260,9 @@ export function BrowseAdvisorsPage({
 
       {!isLoading && (view !== "split" || shown.length === 0) && pager(view === "split")}
       <Dialog open={!!popFirm} onOpenChange={(o) => !o && setPopId(null)}>
-        <DialogContent className="max-h-[88vh] overflow-y-auto sm:max-w-[820px]">
+        <DialogContent className="max-h-[88vh] overflow-y-auto sm:max-w-[820px] [&>button.absolute]:hidden">
           <DialogTitle className="sr-only">{popFirm?.name ?? ""}</DialogTitle>
-          {popFirm && <div className="flex flex-col">{panel(popFirm)}</div>}
+          {popFirm && <div className="flex flex-col">{panel(popFirm, <PopupClose />)}</div>}
         </DialogContent>
       </Dialog>
       {intro && canAct && data && (

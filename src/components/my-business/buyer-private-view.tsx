@@ -1,3 +1,4 @@
+import { POPUP_HEAD, POPUP_LEFT, POPUP_ACTS } from "@/components/marketplace/popup-close";
 import { setupText } from "@/i18n/language";
 import { useOpenProfileEdit } from "@/components/my-business/profile-edit-popup";
 import { useNavigate } from "@tanstack/react-router";
@@ -76,7 +77,8 @@ const V_CHIP = {
 } as const;
 
 /** Right panel — the Investors Directory detail panel with the buyer options on. */
-export function BuyerPrivatePanel({ d, view = "private", onView, onOpenEdit, investorId, pill }: {
+export function BuyerPrivatePanel({ d, view = "private", onView, onOpenEdit, investorId, pill, close }: {
+  close?: React.ReactNode;
   d: BuyerInvestorData;
   view?: "public" | "private";
   onView?: (v: "public" | "private") => void;
@@ -107,19 +109,22 @@ export function BuyerPrivatePanel({ d, view = "private", onView, onOpenEdit, inv
   const canSubmit = st === "none" || st === "unverified" || st === "more_info" || st === "declined";
 
   const topBar = (
-    <div className="-mx-5 -mt-5 mb-1 flex items-center gap-2 border-b border-border px-5 py-3">
+    <div className={close ? cn("-mx-5 -mt-5 mb-1", POPUP_HEAD) : "-mx-5 -mt-5 mb-1 flex items-center gap-2 border-b border-border px-5 py-3"}>
       {onView && (
-        <div role="tablist" className="flex gap-1">
+        <div role="tablist" className={close ? cn("flex gap-1", POPUP_LEFT) : "flex gap-1"}>
           <Button role="tab" aria-selected={view === "public"} variant={view === "public" ? "secondary" : "ghost"} size="sm" onClick={() => onView("public")}><Eye className="mr-2 h-4 w-4" />{setupText("Listing view")}</Button>
           <Button role="tab" aria-selected={view === "private"} variant={view === "private" ? "secondary" : "ghost"} size="sm" onClick={() => onView("private")}><Lock className="mr-2 h-4 w-4" />{setupText("Exclusive view")}</Button>
         </div>
       )}
-      <span className="flex-1" />
+      <span className={close ? "hidden" : "flex-1"} />
+      <div className={close ? POPUP_ACTS : "contents"}>
       {pill}
       <CompanyMenu name={i.investor_name || "Investor profile"} onEdit={edit}
         deleteDraft={{ kind: "investor", id: i.id, invalidate: [["buyer-profile", "me"], ["buyer-investor"], BUYER_INVESTOR_KEY] }}>
         {web && <DropdownMenuItem onClick={() => window.open(web, "_blank", "noopener")}>{setupText("Open website")}</DropdownMenuItem>}
       </CompanyMenu>
+      </div>
+      {close}
     </div>
   );
   const chips = (

@@ -1,3 +1,4 @@
+import { POPUP_HEAD, POPUP_LEFT, POPUP_ACTS } from "@/components/marketplace/popup-close";
 import { setupText } from "@/i18n/language";
 import { useId, useState } from "react";
 import { EllipsisVertical, Pencil } from "lucide-react";
@@ -87,7 +88,8 @@ export function DraftCompanyCard({ role, name, typeLine, typeClass, founded, siz
 }
 
 /** Draft panel: header with tile + name + Draft line + ⋮, the setup banner, and the footer. */
-export function DraftCompanyPanel({ role, name, banner, onEdit, onFinish, deleteDraft }: {
+export function DraftCompanyPanel({ role, name, banner, onEdit, onFinish, deleteDraft, close }: {
+  close?: React.ReactNode;
   role: "seller" | "buyer"; name: string; banner: React.ReactNode; onEdit: () => void; onFinish: () => void;
   deleteDraft?: Omit<DeleteDraftTarget, "name">;
 }) {
@@ -95,13 +97,16 @@ export function DraftCompanyPanel({ role, name, banner, onEdit, onFinish, delete
   const line = role === "seller" ? "Draft · buyers can't see this business yet" : "Draft · sellers can't see this profile yet";
   return (
     <div className="min-w-0 overflow-visible rounded-[14px] border border-border bg-card shadow-sm">
-      <div data-company-panel-header="flush" className="flex items-center gap-3.5 border-b border-border p-5">
+      <div data-company-panel-header="flush" className={close ? POPUP_HEAD : "flex items-center gap-3.5 border-b border-border p-5"}>
+        <div className={close ? `flex items-center gap-3.5 ${POPUP_LEFT}` : "contents"}>
         <div className={`grid h-[52px] w-[52px] shrink-0 place-items-center rounded-[12px] text-[17px] font-bold ${t.bg} ${t.fg}`}>{draftInitials(name)}</div>
         <div className="min-w-0 flex-1">
           <h2 className="truncate text-[21px] font-bold leading-tight">{name === "New investor profile" ? setupText("New investor profile") : name || "Untitled"}</h2>
           <div className="text-[13px] font-medium text-[#92400E] dark:text-amber-400">{setupText(line)}</div>
         </div>
-        <CompanyMenu name={name} onEdit={onEdit} deleteDraft={deleteDraft} />
+        </div>
+        <div className={close ? POPUP_ACTS : "contents"}><CompanyMenu name={name} onEdit={onEdit} deleteDraft={deleteDraft} /></div>
+        {close}
       </div>
       <div className="p-5 [&>*]:mb-0">{banner}</div>
       {/* Seller: the banner's button is the way into setup, so no footer until it's done. */}

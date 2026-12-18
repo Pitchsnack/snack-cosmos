@@ -1,3 +1,4 @@
+import { POPUP_HEAD, POPUP_LEFT, POPUP_ACTS, POPUP_FILL, PopupClose } from "@/components/marketplace/popup-close";
 import {
   BrowseCount,
   BrowseMatchCount,
@@ -553,23 +554,24 @@ function AdvisorMarket({ mode }: { mode: "browse" | "favourites" }) {
   const loading = isLoading || (fav && stars.isLoading);
   const splitFixed = wide && view === "split" && !loading && items.length > 0;
 
-  const panel = (x: Item) =>
+  const panel = (x: Item, close?: React.ReactNode) =>
     x.kind === "listing" ? (
       <>
-        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border px-5 py-3">
-          <div className="flex min-w-0 items-center gap-2.5">
+        <div className={close ? POPUP_HEAD : "flex shrink-0 items-center justify-between gap-3 border-b border-border px-5 py-3"}>
+          <div className={cn("flex min-w-0 items-center gap-2.5", close && POPUP_LEFT)}>
             <RolePill kind="listing" />
             <span className="min-w-0 truncate text-sm font-semibold">
               {[x.t.listing.codeName, x.t.listing.refNo].filter(Boolean).join(" · ")}
             </span>
           </div>
-          <div className="flex shrink-0 gap-2">
+          <div className={close ? cn(POPUP_ACTS, POPUP_FILL) : "flex shrink-0 gap-2"}>
             <SaveButton
               saved={stars.isStarred("listing", x.id)}
               onClick={() => stars.toggle("listing", x.id)}
             />
             <AdvisorNdaButton />
           </div>
+          {close}
         </div>
         <div ref={panelRef} className="min-h-0 flex-1 overflow-y-auto p-5">
           <ListingDetail t={x.t} advisor />
@@ -579,12 +581,13 @@ function AdvisorMarket({ mode }: { mode: "browse" | "favourites" }) {
       <div ref={panelRef} className="flex min-h-0 flex-1 flex-col">
         <InvestorDetail
           key={x.id}
+          close={close}
           i={x.i}
           saved={stars.isStarred("investor", x.id)}
           onSave={() => stars.toggle("investor", x.id)}
           pill={<RolePill kind="investor" />}
           actions={
-            <div className="flex shrink-0 gap-2">
+            <div className={close ? cn(POPUP_ACTS, POPUP_FILL) : "flex shrink-0 gap-2"}>
               <SaveButton
                 saved={stars.isStarred("investor", x.id)}
                 onClick={() => stars.toggle("investor", x.id)}
@@ -890,7 +893,7 @@ function AdvisorMarket({ mode }: { mode: "browse" | "favourites" }) {
       <Dialog open={!!modalItem} onOpenChange={(o) => !o && opener.close()}>
         <DialogContent
           data-card-popup
-          className="flex max-h-[88vh] flex-col overflow-hidden p-0 sm:max-w-[820px]"
+          className="flex max-h-[88vh] flex-col overflow-hidden p-0 sm:max-w-[820px] [&>button.absolute]:hidden"
         >
           <DialogTitle className="sr-only">
             {modalItem
@@ -899,7 +902,7 @@ function AdvisorMarket({ mode }: { mode: "browse" | "favourites" }) {
                 : modalItem.i.refNo
               : ""}
           </DialogTitle>
-          {modalItem && panel(modalItem)}
+          {modalItem && panel(modalItem, <PopupClose />)}
         </DialogContent>
       </Dialog>
     </div>
