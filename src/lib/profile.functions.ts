@@ -3,7 +3,13 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 const opt = (max: number) =>
-  z.string().trim().max(max).optional().nullable().transform((v) => (v ? v : null));
+  z
+    .string()
+    .trim()
+    .max(max)
+    .optional()
+    .nullable()
+    .transform((v) => (v ? v : null));
 
 export const saveMyProfile = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -38,19 +44,32 @@ export const saveMyProfile = createServerFn({ method: "POST" })
       if (error) throw new Error(error.message);
     }
     const map: Record<string, string> = {
-      title: "title", organisation: "organisation", bio: "bio", city: "city",
-      country: "country", website: "website", linkedin: "linkedin", phone: "phone",
-      industryFocus: "industry_focus", functionalExpertise: "functional_expertise",
-      buyerType: "buyer_type", experience: "experience",
+      title: "title",
+      organisation: "organisation",
+      bio: "bio",
+      city: "city",
+      country: "country",
+      website: "website",
+      linkedin: "linkedin",
+      phone: "phone",
+      industryFocus: "industry_focus",
+      functionalExpertise: "functional_expertise",
+      buyerType: "buyer_type",
+      experience: "experience",
     };
     const row: Record<string, string | null> = {};
     for (const [k, col] of Object.entries(map)) {
       if (k in data) row[col] = (data as Record<string, string | null>)[k] ?? null;
     }
     if (Object.keys(row).length) {
-      const { error } = await supabase
-        .from("user_profiles")
-        .upsert({ user_id: userId, ...(row as Record<string, never>), updated_at: new Date().toISOString() }, { onConflict: "user_id" });
+      const { error } = await supabase.from("user_profiles").upsert(
+        {
+          user_id: userId,
+          ...(row as Record<string, never>),
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: "user_id" },
+      );
       if (error) throw new Error(error.message);
     }
     return { ok: true };
@@ -61,7 +80,10 @@ export const getMyActivity = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     const { supabase, userId } = context;
     const [{ data: owned }, { data: user }] = await Promise.all([
-      supabase.from("deal_ownership").select("deals!inner(stage)").eq("owning_agent_user_id", userId),
+      supabase
+        .from("deal_ownership")
+        .select("deals!inner(stage)")
+        .eq("owning_agent_user_id", userId),
       supabase.from("users").select("created_at").eq("id", userId).maybeSingle(),
     ]);
     const dealsClosed = (owned ?? []).filter((r) => {
@@ -75,7 +97,9 @@ export const getMyActivity = createServerFn({ method: "GET" })
 /** My Profile › Company part: the caller's own business only (Control: the picked client). */
 export const getMyProfileCompany = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => z.object({ startupId: z.string().uuid().nullable().optional() }).parse(d ?? {}))
+  .inputValidator((d) =>
+    z.object({ startupId: z.string().uuid().nullable().optional() }).parse(d ?? {}),
+  )
   .handler(async ({ context, data }) => {
     const { loadMyProfileCompany } = await import("./my-profile-company.server");
     return loadMyProfileCompany(context.userId, data.startupId ?? null);
@@ -83,8 +107,15 @@ export const getMyProfileCompany = createServerFn({ method: "GET" })
 
 export const saveMyCompanyWebsite = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => z.object({ startupId: z.string().uuid(), website: z.string().max(2048).nullable() }).parse(d))
+  .inputValidator((d) =>
+    z.object({ startupId: z.string().uuid(), website: z.string().max(2048).nullable() }).parse(d),
+  )
   .handler(async ({ context, data }) => {
     const { saveMyProfileCompanyWebsite } = await import("./my-profile-company.server");
-    return saveMyProfileCompanyWebsite(context.supabase, context.userId, data.startupId, data.website);
+    return saveMyProfileCompanyWebsite(
+      context.supabase,
+      context.userId,
+      data.startupId,
+      data.website,
+    );
   });
