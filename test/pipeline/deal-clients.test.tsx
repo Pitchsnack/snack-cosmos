@@ -213,7 +213,6 @@ describe("group header tile", () => {
           seller={seller}
           onToggle={() => {}}
           onMore={() => {}}
-          onOnly={() => {}}
           renderCard={(p) => <i key={p.id} />}
         />,
       );
@@ -274,7 +273,6 @@ describe("group header", () => {
           seller
           onToggle={() => {}}
           onMore={() => {}}
-          onOnly={() => {}}
           renderCard={(p) => <i key={p.id} data-card={p.id} />}
           {...spies}
         />,
@@ -310,21 +308,56 @@ describe("group header", () => {
     await act(async () => tree?.unmount());
     expect(cards(await draw(["id-Acme"], ["id-Acme"]))).toHaveLength(7);
   });
-  it("folds from the header and picks the client from Only this client", async () => {
+  it("folds from the header without offering a duplicate client filter", async () => {
     const onToggle = vi.fn();
-    const onOnly = vi.fn();
-    const root = await draw([], [], { onToggle, onOnly });
+    const root = await draw([], [], { onToggle });
     const fold = root.findAll(
       (n) => n.type === "button" && n.props.className === "deal-group-fold",
     );
     await act(async () => fold[1]?.props.onClick());
     expect(onToggle).toHaveBeenCalledWith("id-Beta");
-    const only = root.findAll(
-      (n) => n.type === "button" && String(n.props.className).includes("deal-group-only"),
-    );
-    await act(async () => only[0]?.props.onClick());
-    expect(onOnly).toHaveBeenCalledWith("id-Acme");
+    expect(
+      root.findAll(
+        (n) => n.type === "button" && String(n.props.className).includes("deal-group-only"),
+      ),
+    ).toHaveLength(0);
+    const text = JSON.stringify(tree!.toJSON());
+    expect(text).not.toContain("Only this client");
+    expect(text).not.toContain("ดูเฉพาะลูกค้านี้");
   });
+  it.each([
+    ["Seller", "List", true, false],
+    ["Seller", "Grid", true, true],
+    ["Buyer", "List", false, false],
+    ["Buyer", "Grid", false, true],
+  ] as const)(
+    "%s %s keeps the waiting pill last with no Only this client action",
+    async (_tab, _view, seller, grid) => {
+      await act(async () => {
+        tree = create(
+          <DealClientGroups
+            groups={groups}
+            open={[]}
+            more={[]}
+            th={false}
+            grid={grid}
+            seller={seller}
+            onToggle={() => {}}
+            onMore={() => {}}
+            renderCard={(p) => <i key={p.id} data-card={p.id} />}
+          />,
+        );
+      });
+      const root = tree!.root;
+      const folds = root.findAll(
+        (n) => n.type === "button" && n.props.className === "deal-group-fold",
+      );
+      expect(folds).toHaveLength(2);
+      expect(root.findAllByType("button")).toHaveLength(2);
+      expect(folds[1]!.props.children.at(-1).props.className).toBe("deal-group-waiting");
+      expect(JSON.stringify(tree!.toJSON())).not.toContain("Only this client");
+    },
+  );
 });
 
 describe("All deals with several clients", () => {
@@ -382,14 +415,6 @@ describe("All deals with several clients", () => {
     const root = (await render()).root;
     expect(root.findByType(DealSearchToolbar).props.client).toBe("id-Beta");
     expect(root.findAllByType(TrackingCard)).toHaveLength(3);
-  });
-  it("Only this client picks it in the drop-down and scrolls up", async () => {
-    const root = (await render()).root;
-    await act(async () => root.findByType(DealClientGroups).props.onOnly("id-Acme"));
-    expect(search()).toMatchObject({ client: "id-Acme", sort: "step" });
-    expect(
-      (window as unknown as { scrollTo: ReturnType<typeof vi.fn> }).scrollTo,
-    ).toHaveBeenCalled();
   });
   it("keeps open sections when the view changes", async () => {
     const root = (await render()).root;

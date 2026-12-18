@@ -42,7 +42,6 @@ export function DealClientGroups({
   seller,
   onToggle,
   onMore,
-  onOnly,
   renderCard,
 }: {
   groups: DealClientGroup[];
@@ -54,7 +53,6 @@ export function DealClientGroups({
   seller: boolean;
   onToggle: (id: string) => void;
   onMore: (id: string) => void;
-  onOnly: (id: string) => void;
   renderCard: (p: PipelineRow) => ReactNode;
 }) {
   return (
@@ -86,9 +84,6 @@ export function DealClientGroups({
                   </span>
                 )}
               </button>
-              <Button variant="link" className="deal-group-only" onClick={() => onOnly(client.id)}>
-                {th ? "ดูเฉพาะลูกค้านี้" : "Only this client"}
-              </Button>
             </div>
             {isOpen && (
               <>

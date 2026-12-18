@@ -243,14 +243,6 @@ export function PipelineWorkspacePage({
     if (multi) clientPrefs.setClient(null);
     updateSearch({ q: undefined, stage: "all", client: undefined, sort: multi ? undefined : sort });
   };
-  const toTop = () => {
-    try {
-      window.scrollTo({ top: 0 });
-      heading.current?.closest("main")?.scrollTo({ top: 0 });
-    } catch {
-      /* Scrolling is a convenience. */
-    }
-  };
   /** Picking a client leaves Group by client for Furthest step; All clients returns to grouping. */
   const pickClient = (next: string) => {
     const one = next !== "all";
@@ -615,10 +607,6 @@ export function PipelineWorkspacePage({
                   seller={seller}
                   onToggle={toggleGroup}
                   onMore={(id) => setMore((before) => [...before, id])}
-                  onOnly={(id) => {
-                    pickClient(id);
-                    toTop();
-                  }}
                   renderCard={dealView === "grid" ? gridCard : listCard}
                 />
               ) : paged && dealView === "grid" && list.length > 0 ? (
