@@ -92,13 +92,13 @@ function MyPage() {
   const tr = useTr();
   const u = session?.user;
   const companyFn = useServerFn(getMyProfileCompany);
-  const workspaceId = session?.activeWorkspace?.tenantId ?? null;
+  const control = (session?.roles ?? []).includes("CONTROL");
+  const workspaceId = control ? null : (session?.activeWorkspace?.tenantId ?? null);
   const [pickedCompany, setPickedCompany] = useState<string | null>(null);
   const { data: companyData } = useQuery({
-    queryKey: ["my-profile-company", u?.id ?? null, workspaceId, pickedCompany],
-    queryFn: () => companyFn({ data: { startupId: pickedCompany } }),
+    queryKey: ["my-profile-company", u?.id ?? null, workspaceId, control ? null : pickedCompany],
+    queryFn: () => companyFn({ data: { startupId: control ? null : pickedCompany } }),
     enabled: !!u && seller,
-    placeholderData: (prev) => prev,
   });
   const activityFn = useServerFn(getMyActivity);
   const { data: activity } = useQuery({
@@ -243,7 +243,9 @@ function MyPage() {
                   </div>
                 ))}
             </div>
-            {seller && <CompanyPart data={companyData} onPick={setPickedCompany} />}
+            {seller && (
+              <CompanyPart data={companyData} onPick={setPickedCompany} control={control} />
+            )}
           </div>
         </div>
       </div>
@@ -376,7 +378,9 @@ function useCompanyFields(c: ProfileCompany | null | undefined) {
 function CompanyPart({
   data,
   onPick,
+  control,
 }: {
+  control: boolean;
   data: ProfileCompanyResult | undefined;
   onPick: (id: string) => void;
 }) {
@@ -401,7 +405,7 @@ function CompanyPart({
       <div className="flex flex-wrap items-center gap-[10px]">
         <h2 className="text-base font-bold">{tr("Company", "บริษัท")}</h2>
         <RegisteredTag />
-        {companies.length > 1 && c && (
+        {!control && companies.length > 1 && c && (
           <Select value={c.id} onValueChange={onPick}>
             <SelectTrigger
               aria-label={tr("Company", "บริษัท")}
@@ -552,7 +556,12 @@ function EditDialog({
     try {
       if (sellerProfile) websiteToSave(website);
       await save({ data: form });
-      if (sellerProfile && company && website.trim() !== (company.website ?? "")) {
+      if (
+        sellerProfile &&
+        company &&
+        company.websiteEditable !== false &&
+        website.trim() !== (company.website ?? "")
+      ) {
         // The business's website: the same value My Company shows and saves.
         await saveWebsite({ data: { startupId: company.id, website: website.trim() || null } });
         await Promise.all([
@@ -651,7 +660,7 @@ function EditDialog({
                   id="f-company-website"
                   className="mt-1"
                   value={website}
-                  disabled={!company}
+                  disabled={!company || company.websiteEditable === false}
                   maxLength={2048}
                   onChange={(e) => setWebsite(e.target.value)}
                 />

@@ -1,5 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
-import { projectProfileCompany, websiteToSave } from "@/lib/my-profile-company";
+import {
+  projectControlCompany,
+  projectProfileCompany,
+  websiteToSave,
+} from "@/lib/my-profile-company";
 
 const startup = {
   id: "s1",
@@ -73,6 +77,7 @@ describe("My Profile Company part: the website save", () => {
     vi.resetModules();
     vi.doMock("@/lib/control-clients.server", () => ({
       sellerStartupIdsFor: async () => ["mine"],
+      controlUserIds: async () => new Set(),
     }));
     vi.doMock("@/lib/workspace-scope.server", () => ({
       scopeStartupIds: async (_u: string, ids: string[]) => ids,
@@ -106,5 +111,108 @@ describe("My Profile Company part: the website save", () => {
     expect(writes).toEqual([]);
     await saveMyProfileCompanyWebsite(user, "u1", "mine", "x.co");
     expect(writes).toEqual([["startups", { website_url: "x.co", updated_by: "u1" }, "mine"]]);
+  });
+});
+
+describe("Control My Profile uses its own account registration, never a client", () => {
+  async function setup(registration: unknown, info: unknown, ownRows: unknown[] = []) {
+    vi.resetModules();
+    const reads: [string, string, unknown][] = [];
+    const sb = {
+      from: (table: string) => {
+        const value =
+          table === "signup_answers"
+            ? registration
+            : table === "dbd_company_records"
+              ? { data: { info } }
+              : ownRows;
+        const chain = {
+          select: () => chain,
+          eq: (column: string, v: unknown) => {
+            reads.push([table, column, v]);
+            return chain;
+          },
+          is: () => chain,
+          maybeSingle: async () => ({ data: value, error: null }),
+          then: (resolve: (v: unknown) => void) => resolve({ data: value, error: null }),
+        };
+        return chain;
+      },
+    };
+    vi.doMock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: sb }));
+    vi.doMock("@/lib/control-clients.server", () => ({
+      controlUserIds: async () => new Set(["control"]),
+      sellerStartupIdsFor: async () => {
+        throw new Error("Must not read managed clients");
+      },
+    }));
+    vi.doMock("@/lib/workspace-scope.server", () => ({
+      scopeStartupIds: async () => {
+        throw new Error("Must not read selected workspace");
+      },
+    }));
+    return { ...(await import("@/lib/my-profile-company.server")), reads };
+  }
+
+  it("shows empty Company fields without a registered Control account, even with a client requested", async () => {
+    const { loadMyProfileCompany, reads } = await setup(null, null);
+    expect(await loadMyProfileCompany("control", "client")).toEqual({
+      companies: [],
+      company: null,
+    });
+    expect(reads).toEqual([["signup_answers", "user_id", "control"]]);
+  });
+
+  it("does not use an unconfirmed registration", async () => {
+    const { loadMyProfileCompany } = await setup({ reg_no: "123", registered_at: null }, null);
+    expect((await loadMyProfileCompany("control")).company).toBeNull();
+  });
+
+  it("uses the account's register company and ignores every selected client", async () => {
+    const { loadMyProfileCompany, reads } = await setup(
+      { reg_no: "123", registered_at: "2026-01-01", role: "advisor" },
+      {
+        legal_name_en: "PitchSnack Registered Company",
+        legal_name_th: "บริษัท พิทช์สแน็ค",
+        registration_date: "2020-05-10",
+        head_office_address_th: "registered address",
+        legal_entity_type_th: "Limited company",
+      },
+    );
+    const first = await loadMyProfileCompany("control", "client-a");
+    expect(first).toEqual(await loadMyProfileCompany("control", "client-b"));
+    expect(first.companies).toEqual([]);
+    expect(first.company).toMatchObject({
+      name: "PitchSnack Registered Company",
+      registrationNumber: "123",
+      yearFounded: 2020,
+      address: "registered address",
+      companyType: "Limited company",
+      websiteEditable: false,
+    });
+    expect(reads.every(([table]) => table !== "startups")).toBe(true);
+  });
+
+  it("leaves missing register facts empty instead of using client facts", () => {
+    expect(projectControlCompany("control", "123", null, null)).toMatchObject({
+      name: null,
+      nameTh: null,
+      registrationNumber: "123",
+      yearFounded: null,
+      address: null,
+      addressTh: null,
+      companyType: null,
+      website: null,
+      websiteEditable: false,
+    });
+  });
+
+  it("refuses saving a managed client's website from Control My Profile", async () => {
+    const { saveMyProfileCompanyWebsite } = await setup(null, null);
+    const from = vi.fn();
+    await expect(
+      saveMyProfileCompanyWebsite({ from }, "control", "client", "x.co"),
+    ).rejects.toThrow("You can't change this company");
+    expect(from).not.toHaveBeenCalled();
   });
 });

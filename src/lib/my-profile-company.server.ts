@@ -1,10 +1,11 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- service-client rows are projected to a typed DTO */
 import {
   projectProfileCompany,
+  projectControlCompany,
   websiteToSave,
   type ProfileCompanyResult,
 } from "./my-profile-company";
-import { sellerStartupIdsFor } from "./control-clients.server";
+import { controlUserIds, sellerStartupIdsFor } from "./control-clients.server";
 import { scopeStartupIds } from "./workspace-scope.server";
 
 const COLS =
@@ -16,13 +17,34 @@ async function admin() {
   return supabaseAdmin as any;
 }
 
-/**
- * The caller's own businesses only (member, or Control for its clients, narrowed to the
- * workspace picked in the switcher), never a buyer-report company. This is the whole access rule: the
- * Company part is never read for anyone else's business.
- */
+/** Account registration only for Control; ordinary sellers retain their own workspace scope. */
+async function controlRegistration(sb: any, userId: string) {
+  const { data, error } = await sb
+    .from("signup_answers")
+    .select("reg_no,registered_at,profile_id,role")
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (error) throw new Error("Could not load account registration");
+  return data?.registered_at && data?.reg_no ? data : null;
+}
+
+async function controlOwnRows(sb: any, userId: string, registration: any) {
+  if (!registration?.profile_id || registration.role !== "seller") return [];
+  const { data, error } = await sb
+    .from("startups")
+    .select(COLS)
+    .eq("id", registration.profile_id)
+    .eq("created_by", userId)
+    .eq("registered_number", registration.reg_no)
+    .is("buyer_company_reg", null);
+  if (error) throw new Error("Could not load account company");
+  return data ?? [];
+}
 export async function myProfileCompanyRows(userId: string, client?: any): Promise<any[]> {
   const sb = client ?? (await admin());
+  if ((await controlUserIds(sb, [userId])).has(userId)) {
+    return controlOwnRows(sb, userId, await controlRegistration(sb, userId));
+  }
   // Members' own businesses; an ownership agent only for Control clients (the shared rule).
   const ids = await scopeStartupIds(userId, await sellerStartupIdsFor(sb, userId));
   if (!ids.length) return [];
@@ -41,6 +63,21 @@ export async function loadMyProfileCompany(
   wanted?: string | null,
 ): Promise<ProfileCompanyResult> {
   const sb = await admin();
+  if ((await controlUserIds(sb, [userId])).has(userId)) {
+    const registration = await controlRegistration(sb, userId);
+    if (!registration) return { companies: [], company: null };
+    const { data, error } = await sb
+      .from("dbd_company_records")
+      .select("data")
+      .eq("registration_number", registration.reg_no)
+      .maybeSingle();
+    if (error) throw new Error("Could not load account company register");
+    const ownRows = await controlOwnRows(sb, userId, registration);
+    return {
+      companies: [],
+      company: projectControlCompany(userId, registration.reg_no, data?.data?.info, ownRows[0]),
+    };
+  }
   const rows = await myProfileCompanyRows(userId, sb);
   const row = rows.find((r) => r.id === wanted) ?? rows[0] ?? null;
   let record: any = null;

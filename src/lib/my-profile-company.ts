@@ -15,6 +15,7 @@ export type ProfileCompany = {
   companyType: string | null;
   /** The business's website: startups.website_url, the value My Company shows and saves. */
   website: string | null;
+  websiteEditable?: boolean;
 };
 
 export type ProfileCompanyResult = {
@@ -71,4 +72,28 @@ export function websiteToSave(raw: string | null | undefined): string | null {
   }
   if (!ok || v.length > 2048) throw new Error("Enter a valid website address");
   return v;
+}
+
+/** Control never falls back to managed-client facts; only its confirmed account register. */
+export function projectControlCompany(
+  userId: string,
+  registrationNumber: string,
+  info: Row,
+  ownStartup: Row,
+): ProfileCompany {
+  const date = text(info?.["registration_date"]);
+  const year = date && /^\d{4}-/.test(date) ? Number(date.slice(0, 4)) : null;
+  return {
+    id: text(ownStartup?.["id"]) ?? userId,
+    label: text(info?.["legal_name_en"]) ?? text(info?.["legal_name_th"]) ?? "—",
+    name: text(info?.["legal_name_en"]) ?? text(info?.["legal_name_th"]),
+    nameTh: text(info?.["legal_name_th"]) ?? text(info?.["legal_name_en"]),
+    registrationNumber,
+    yearFounded: year && year > 0 ? year : null,
+    address: text(info?.["head_office_address_th"]),
+    addressTh: text(info?.["head_office_address_th"]),
+    companyType: text(info?.["legal_entity_type_th"]),
+    website: text(ownStartup?.["website_url"]) ?? text(info?.["website"]),
+    websiteEditable: !!ownStartup,
+  };
 }

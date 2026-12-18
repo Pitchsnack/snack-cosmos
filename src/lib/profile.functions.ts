@@ -94,7 +94,7 @@ export const getMyActivity = createServerFn({ method: "GET" })
     return { dealsClosed, ndas: 0, memberSince: (user?.created_at as string | null) ?? null };
   });
 
-/** My Profile › Company part: the caller's own business only (Control: the picked client). */
+/** My Profile › Company part: the caller's own business (Control: its account registration, never a client). */
 export const getMyProfileCompany = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) =>
