@@ -3,6 +3,8 @@ import { Link } from "@tanstack/react-router";
 import { LockOpen, Users } from "lucide-react";
 import { InvestorDetailPanel, Section, type InvestorDetail } from "@/components/investors/investor-detail-panel";
 import type { SellerFavourite } from "@/lib/investor-browse.functions";
+import { PIPELINE_ACTION } from "@/components/marketplace/pipeline-action";
+import { cn } from "@/lib/utils";
 
 /** Seller's view of a buyer after an approved NDA: the Investors Directory card with the seller's options. */
 export function PrivateInvestorPanel({ f, hideHeader = false, pipeline = false }: { f: SellerFavourite; hideHeader?: boolean; pipeline?: boolean }) {
@@ -35,7 +37,17 @@ export function PrivateInvestorPanel({ f, hideHeader = false, pipeline = false }
           revenueTitle: th ? "รายได้ขั้นต่ำของกิจการเป้าหมาย" : "Min. target revenue",
           aumTitle: "AUM",
           ticketTitle: th ? "ขนาดเงินลงทุน" : "Ticket size",
-          action: <Link to="/marketplace/pipeline" className="whitespace-nowrap text-[14px] font-semibold text-[#2563EB] hover:underline">{t("Open in Pipeline")}</Link>,
+          action: (
+            <Link
+              to="/marketplace/pipeline"
+              className={cn(
+                "inline-flex h-[34px] items-center whitespace-nowrap rounded-[10px] px-3 text-[14px] font-semibold hover:underline",
+                PIPELINE_ACTION,
+              )}
+            >
+              {t("Open in Pipeline")}
+            </Link>
+          ),
         },
         afterPortfolio: p.people.length ? (
           <Section icon={Users} title={t("Decision makers")}>

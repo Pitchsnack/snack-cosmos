@@ -1,3 +1,8 @@
+# Browse List Sector and Pipeline action colour (Dec 18)
+- [x] Put Sector in Browse listings List's own two-line column and remove sector/deal type from line 2/the figure columns.
+- [x] Make every in-scope Open in Pipeline action light green while preserving Connect and NDA-requested styles.
+- [x] Pass 264 Browse/shared, 56 My Company, 71 card-click, 3 popup-dismissal and 19 privacy tests; TypeScript and changed-line code checks pass without sign-ins, screen checks or package updates.
+
 # All deals and watchlist search toolbar (Dec 13)
 - [x] Add shared bilingual search/stage/sort/view toolbar, authorised visible-text search, highlights and URL history.
 - [x] Keep existing cards/tabs, use List 10 and Grid 12 paging; 45 search/paging, 25 Pipeline and 23 report regressions pass.

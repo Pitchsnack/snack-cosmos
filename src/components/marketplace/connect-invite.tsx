@@ -14,6 +14,7 @@ import { useTranslation } from "@/i18n/language";
 import { cn } from "@/lib/utils";
 import { PendingContactButton } from "@/components/marketplace/pending-contact-button";
 import { playConnectFlight } from "@/lib/connect-flight";
+import { PIPELINE_ACTION } from "@/components/marketplace/pipeline-action";
 
 /**
  * Seller › Browse investors / Favourites: the Connect button and what replaces
@@ -75,8 +76,18 @@ export function ConnectButton({ investorId, investorRef, big, row }: { investorI
       <span className="flex shrink-0 items-center gap-2">
         {!row && <Chip big={big} tone={approved ? "green" : "blue"} icon={approved ? Check : Inbox}>{approved ? tr("NDA approved", "อนุมัติ NDA แล้ว") : tr("They requested an NDA", "ขอ NDA กับท่านแล้ว")}</Chip>}
         {approved || !s.pipelineId ? (
-          <Link to="/marketplace/pipeline" onClick={(e) => e.stopPropagation()} className={cn("inline-flex items-center rounded-[10px] font-semibold", h, NAVY)}>
-            {approved ? tr("Open in Pipeline", "เปิดใน Pipeline") : tr("Review investor", "ตรวจสอบนักลงทุน")}
+          <Link
+            to="/marketplace/pipeline"
+            onClick={(e) => e.stopPropagation()}
+            className={cn(
+              "inline-flex items-center rounded-[10px] font-semibold",
+              h,
+              approved ? PIPELINE_ACTION : NAVY,
+            )}
+          >
+            {approved
+              ? tr("Open in Pipeline", "เปิดใน Pipeline")
+              : tr("Review investor", "ตรวจสอบนักลงทุน")}
           </Link>
         ) : (
           <button type="button" aria-haspopup="dialog" onClick={(e) => { e.stopPropagation(); setOpen(true); }} className={cn("inline-flex items-center rounded-[10px] font-semibold", h, NAVY)}>

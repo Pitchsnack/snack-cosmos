@@ -11,7 +11,7 @@ export type ListKind = "investor" | "listing" | "advisor";
 /** Each page's columns; the header row and every row share them, so a heading sits over its figures. */
 export const LIST_COLUMNS: Record<ListKind, string> = {
   investor: "minmax(0, 2.5fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) 210px",
-  listing: "minmax(0, 3.2fr) minmax(0, 1fr) minmax(0, 1.3fr) minmax(0, 1fr) 180px",
+  listing: "minmax(0, 3.2fr) minmax(0, .9fr) minmax(0, 1.45fr) minmax(0, .9fr) 180px",
   advisor:
     "minmax(0, 2.7fr) minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, .55fr) minmax(0, .8fr) 140px",
 };
@@ -116,7 +116,7 @@ export function investorListHeadings(th: boolean, t: (s: string) => string): str
 }
 
 export function listingListHeadings(th: boolean, t: (s: string) => string): string[] {
-  return [th ? "ธุรกิจ" : "Listing", revenueHeading(th), t("Deal type"), t("Asking price")];
+  return [th ? "ธุรกิจ" : "Listing", revenueHeading(th), t("Sector"), t("Asking price")];
 }
 
 export function advisorListHeadings(th: boolean, t: (s: string) => string): string[] {

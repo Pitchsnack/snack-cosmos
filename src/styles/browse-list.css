@@ -59,6 +59,8 @@
 .bl-btn svg { width:14px; height:14px; flex:none; }
 .bl-btn-navy { background:#1E2A4A; border-color:#1E2A4A; color:#FFFFFF; }
 .bl-btn-navy:hover { background:#2A3860; }
+.bl-btn-pipeline { background:#ECFDF3; border-color:#86EFAC; color:#15803D; }
+.bl-btn-pipeline:hover { background:#DCFCE7; }
 .bl-btn-off { background:#F3F4F6; border-color:#E5E7EB; color:#9CA3AF; cursor:default; }
 
 .dark .bl-head,.dark .bl-line2,.dark .bl-ref,.dark .bl-fig > small,.dark .bl-more,.dark .bl-none { color:var(--muted-foreground); }
@@ -69,6 +71,8 @@
 .dark .bl-pic-type { color:#8AB4FF; }
 .dark .bl-pic-sector { color:#F6B14A; }
 .dark .bl-pic-initials:not(.bl-pic-teal) { background:var(--muted); color:var(--muted-foreground); }
+.dark .bl-btn-pipeline { background:color-mix(in oklab,var(--color-green-950) 50%,transparent); border-color:var(--color-green-900); color:var(--color-green-300); }
+.dark .bl-btn-pipeline:hover { background:color-mix(in oklab,var(--color-green-900) 60%,transparent); }
 .dark .bl-btn-off,.dark .bl-pill-grey { background:var(--muted); border-color:var(--border); color:var(--muted-foreground); }
 
 /* Opened already, no NDA: the min. target revenue loses its colour with the rest of the text. */

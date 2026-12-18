@@ -92,12 +92,34 @@ describe("My Company and Browse render the same card and List row", () => {
   it("renders the seller card and row with the same parts and columns", () => {
     const listing = sellerOwnerListing(seller, sellerRow, true, null);
     const deal = sellerOwnerDeal(sellerRow);
-    expectSharedCardParts(render(<SellerOwnerCard s={seller} row={sellerRow} hasFinancials coverUrl={null} onSelect={() => {}} />), render(<StandardListingCard l={listing} deal={deal} publicOnly />));
+    const browseCard = render(<StandardListingCard l={listing} deal={deal} publicOnly />);
+    expectSharedCardParts(
+      render(
+        <SellerOwnerCard
+          s={seller}
+          row={sellerRow}
+          hasFinancials
+          coverUrl={null}
+          onSelect={() => {}}
+        />,
+      ),
+      browseCard,
+    );
     const ownerRow = render(<SellerOwnerListRow s={seller} row={sellerRow} hasFinancials coverUrl={null} onOpen={() => {}} />);
     const browseRow = render(<ListingListRow l={listing} deal={deal} star={<span>Save</span>} onOpen={() => {}} />);
-    // The seller's own List shows Sector where Browse listings shows Deal type.
+    // Both Lists show Sector in its own column; Deal type stays on the Grid/Split card.
     expectOrder(ownerRow, ["bl-pic", "bl-line1", "bl-line2", "bl-pills", "Revenue FY25", "Sector", "Asking price"]);
-    expectOrder(browseRow, ["bl-pic", "bl-line1", "bl-line2", "bl-pills", "Revenue FY25", "Deal type", "Asking price"]);
+    expectOrder(browseRow, [
+      "bl-pic",
+      "bl-line1",
+      "bl-line2",
+      "bl-pills",
+      "Revenue FY25",
+      "Sector",
+      "Asking price",
+    ]);
+    expect(browseCard).toContain("Full acquisition");
+    expect(browseRow).not.toContain("Full acquisition");
     expect(ownerRow).toContain("Pending approval");
     expect(ownerRow).not.toContain("Save");
   });

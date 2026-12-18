@@ -322,7 +322,7 @@ function Actions({ children }: { children: ReactNode }) {
 function OpenInPipeline() {
   const { language } = useTranslation();
   return (
-    <Link to="/marketplace/pipeline" className="bl-btn bl-btn-navy" data-list-action="pipeline">
+    <Link to="/marketplace/pipeline" className="bl-btn bl-btn-pipeline" data-list-action="pipeline">
       {language === "th" ? "เปิดใน Pipeline" : "Open in Pipeline"}
     </Link>
   );
@@ -478,6 +478,7 @@ export function ListingListRow({
   const h = listingListHeadings(th, t);
   const logo = useMediaUrl(priv?.logoPath ?? null);
   const lt = listingText(l, language);
+  const sector = cardValue(l.sector, language);
   const name = priv?.companyName || lt.headline || l.codeName || l.refNo;
   const approved = !!priv || nda === "approved";
   const place = contactPlace((priv?.location || l.location)?.replace(/, Thailand$/, ""), language);
@@ -514,7 +515,7 @@ export function ListingListRow({
         }
         title={name}
         name={name}
-        line2={listLine(l.refNo, cardValue(l.sector, language), place)}
+        line2={listLine(l.refNo, place)}
         pills={
           <>
             {l.hasFinancials && (
@@ -554,10 +555,14 @@ export function ListingListRow({
         }
       />
       <Figure heading={h[1] ?? ""} figure={revenue} dim />
-      <Figure
-        heading={h[2] ?? ""}
-        figure={{ top: deal?.dealType ? t(deal.dealType) : "", under: "" }}
-      />
+      <Figure heading={h[2] ?? ""}>
+        <span
+          className="line-clamp-2 min-h-[21px] text-[14px] font-semibold leading-[21px] text-[#151A28] dark:text-foreground"
+          title={sector || undefined}
+        >
+          {sector}
+        </span>
+      </Figure>
       <Figure
         heading={h[3] ?? ""}
         figure={{ top: cardAskingPrice(deal, !!priv, th) ?? "", under: "" }}

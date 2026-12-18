@@ -51,6 +51,7 @@ import type { SellerFavPrivate } from "@/lib/investor-browse.functions";
 import type { FavPrivate } from "@/lib/favourites.functions";
 import type { PublicListing } from "@/lib/public-listing";
 import type { AdvisorFirm } from "@/lib/advisor-firm";
+import { PIPELINE_ACTION } from "@/components/marketplace/pipeline-action";
 
 const same = (s: string) => s;
 const html = (node: ReactNode) => renderToStaticMarkup(<>{node}</>);
@@ -164,7 +165,7 @@ describe("Browse List views: the header row (17 Dec)", () => {
     expect(listingListHeadings(false, same)).toEqual([
       "Listing",
       "Revenue FY25",
-      "Deal type",
+      "Sector",
       "Asking price",
     ]);
     expect(advisorListHeadings(false, same)).toEqual([
@@ -284,6 +285,8 @@ describe("Browse investors List row", () => {
     expect(own).toContain("Private Equity · Bangkok, Thailand");
     expect(own).toContain("NDA approved · 11 Dec");
     expect(own).toContain("Open in Pipeline");
+    expect(own).toContain('class="bl-btn bl-btn-pipeline"');
+    expect(own).not.toContain("bl-btn-navy");
     expect(own).not.toContain("Name after NDA");
     expect(own).not.toContain("Connect buyer");
 
@@ -307,6 +310,11 @@ describe("Browse investors List row", () => {
 });
 
 describe("Browse listings List row", () => {
+  it("uses the brief's Revenue, Sector and Asking price column widths", () => {
+    expect(LIST_COLUMNS.listing).toBe(
+      "minmax(0, 3.2fr) minmax(0, .9fr) minmax(0, 1.45fr) minmax(0, .9fr) 180px",
+    );
+  });
   it("shows the orange sector tile with the sector's icon, never the cover, before the NDA", () => {
     const m = html(
       <ListingListRow
@@ -324,14 +332,19 @@ describe("Browse listings List row", () => {
     expect(m).toContain('data-picture="sector"');
     expect(m).toContain('data-icon="package"');
     expect(m).not.toContain("<img");
-    expect(m).toContain("PS-1004 · Packaging · Rayong");
+    expect(m).toContain('data-list-line2="true">PS-1004 · Rayong<');
+    expect(m).not.toContain("PS-1004 · Packaging · Rayong");
     expect(m).toContain("Identity hidden");
     expect(m).toContain("Request NDA");
+    expect(m).not.toContain("Full acquisition");
     expect(figures(m)).toEqual([
       ["Revenue FY25", "฿50M – 100M|Range"],
-      ["Deal type", "Full acquisition"],
+      ["Sector", "Packaging"],
       ["Asking price", "฿100M – 250M"],
     ]);
+    expect(m).toContain(
+      'class="line-clamp-2 min-h-[21px] text-[14px] font-semibold leading-[21px] text-[#151A28] dark:text-foreground" title="Packaging"',
+    );
   });
   it("uses the brief's icon for each named sector and the briefcase for none", () => {
     expect(sectorIcon("Information & Communication Technology")).toBe("laptop");
@@ -344,16 +357,16 @@ describe("Browse listings List row", () => {
     expect(sectorIcon(null)).toBe("briefcase");
     expect(sectorIcon("")).toBe("briefcase");
   });
-  it("leaves revenue, deal type and asking price blank when they aren't given", () => {
+  it("leaves revenue, sector and asking price blank when they aren't given", () => {
     const m = html(
       <ListingListRow
-        l={listing({ revenueBand: null } as Partial<PublicListing>)}
+        l={listing({ revenueBand: null, sector: null } as Partial<PublicListing>)}
         onOpen={() => {}}
       />,
     );
     expect(figures(m)).toEqual([
       ["Revenue FY25", ""],
-      ["Deal type", ""],
+      ["Sector", ""],
       ["Asking price", ""],
     ]);
     expect(m).not.toMatch(/—|Not stated/);
@@ -377,7 +390,10 @@ describe("Browse listings List row", () => {
     expect(m).toContain("NDA approved");
     expect(m).not.toContain("Identity hidden");
     expect(m).toContain("Open in Pipeline");
+    expect(m).toContain('class="bl-btn bl-btn-pipeline"');
+    expect(m).not.toContain("bl-btn-navy");
     expect(m).not.toContain("Request NDA");
+    expect(m).not.toContain("Full acquisition");
     const revenue = figures(m)[0];
     expect(revenue).toEqual(["Revenue FY25", "฿ 84,500,000|Exact"]);
   });
@@ -495,6 +511,22 @@ describe("Browse List rows: every row is the same height", () => {
     expect(narrow).toContain(".bl-fig-label { display:block;");
     expect(html(<InvestorListRow i={investor()} onOpen={() => {}} />)).toContain(
       '<span class="bl-fig-label">Ticket size</span>',
+    );
+  });
+  it("makes Open in Pipeline light green, with the app's green tokens in dark mode", () => {
+    expect(rule(".bl-btn-pipeline")).toContain(
+      "background:#ECFDF3; border-color:#86EFAC; color:#15803D",
+    );
+    expect(rule(".bl-btn-pipeline:hover")).toContain("background:#DCFCE7");
+    expect(css).toContain(
+      ".dark .bl-btn-pipeline { background:color-mix(in oklab,var(--color-green-950) 50%,transparent); border-color:var(--color-green-900); color:var(--color-green-300); }",
+    );
+    expect(PIPELINE_ACTION).toContain("border-[#86EFAC]");
+    expect(PIPELINE_ACTION).toContain("bg-[#ECFDF3]");
+    expect(PIPELINE_ACTION).toContain("text-[#15803D]");
+    expect(PIPELINE_ACTION).toContain("hover:bg-[#DCFCE7]");
+    expect(PIPELINE_ACTION).toContain(
+      "dark:border-green-900 dark:bg-green-950/50 dark:text-green-300",
     );
   });
 });

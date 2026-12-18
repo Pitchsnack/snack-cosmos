@@ -18,6 +18,7 @@ import { useBrowseCardOpener } from "@/hooks/use-browse-card-opener";
 import { useHasSession } from "@/hooks/use-has-session";
 import { PublicInvestorCard, TypeIcon } from "@/components/marketplace/buyer-browse-card";
 import { ConnectButton } from "@/components/marketplace/connect-invite";
+import { PIPELINE_ACTION } from "@/components/marketplace/pipeline-action";
 import {
   InvestorDetail,
   StarBtn,
@@ -270,7 +271,10 @@ export function SellerFavourites() {
       f.status === "approved" ? (
         <Link
           to="/marketplace/pipeline"
-          className="text-[12.5px] font-semibold text-[#2563EB] hover:underline"
+          className={cn(
+            "inline-flex h-[34px] items-center rounded-[10px] px-3 text-[12.5px] font-semibold hover:underline",
+            PIPELINE_ACTION,
+          )}
         >
           {t("Open in Pipeline")}
         </Link>
