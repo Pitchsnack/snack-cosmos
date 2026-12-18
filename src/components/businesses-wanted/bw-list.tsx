@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button';
 import { localizeCard, fmtDay } from '@/lib/buy-orders';
 import { cardValue } from '@/lib/marketplace-contacts';
 import type { ApplyContext, BoCard } from '@/lib/buy-orders.functions';
-import { ApplyButton, Cover, KindPill, managedCardState, ShareButton, StatusPill, useBw, useSectorName } from './bw-card';
+import { ApplyButton, Cover, openFromSurface, KindPill, managedCardState, ShareButton, StatusPill, useBw, useSectorName } from './bw-card';
 import { BrowseListHeader, BrowseListRow } from '@/components/public-site/browse-views';
 
 type ActionsProps = { card: BoCard; persona: 'seller' | 'buyer' | 'advisor'; applyCtx?: ApplyContext; onApply: () => void; onShare: () => void; onDetails?: () => void };
@@ -16,7 +16,7 @@ export function BuyOrderActions({ card, persona, applyCtx, onApply, onShare, onD
   const n = card.appsNew ?? 0;
   return <div className="bw-view-actions">
     {posted && card.appsTotal != null ? <Link to="/marketplace/pipeline/invitations" search={{ view: 'applications' }} className="bw-btn bw-navy"><Users size={15}/><span className="bw-btn-text">{n ? c('Applications', 'ใบสมัคร') : c(`Applications · ${card.appsTotal}`, `ใบสมัคร · ${card.appsTotal}`)}</span>{n > 0 && <span className="bw-count-pill">{n}</span>}</Link> : posted && persona === 'seller' ? applied ? <span className="bw-btn bw-applied"><Check size={15}/>{c('Applied', 'สมัครแล้ว')}</span> : <ApplyButton ctx={applyCtx} onApply={onApply}/> : null}
-    {onDetails && <Button variant="unstyled" className="bw-btn bw-outline" onClick={onDetails}>{c('View details', 'ดูรายละเอียด')}</Button>}
+    {onDetails && <Button variant="unstyled" className="bw-btn bw-outline" data-bw-details onClick={onDetails}>{c('View details', 'ดูรายละเอียด')}</Button>}
     {posted && !card.yours && !card.client && <ShareButton narrow onShare={onShare}/>}
   </div>;
 }
@@ -29,7 +29,7 @@ export function BuyOrderList({ cards, persona, applyCtx, onDetails, onApply, onS
     const card = localizeCard(raw, th);
     const managed = managedCardState(card, applyCtx);
     const grey = card.status === 'closed' || (persona === 'seller' && (managed ? managed === 'applied' : !!card.myApp));
-    return <BrowseListRow key={card.id} id={`bw-list-${card.id}`} grey={grey}>
+    return <BrowseListRow key={card.id} id={`bw-list-${card.id}`} grey={grey} onClick={(e) => openFromSurface(e, () => onDetails(card.id))}>
       <div className="discovery-list-identity"><div className="discovery-list-photo"><Cover card={card} height={72}/></div><div>
         <Button variant="unstyled" className="discovery-list-name" onClick={() => onDetails(card.id)}>{sectorName(card.sector)}</Button>
         <div className="discovery-list-meta">{card.ref} · {cardValue(card.buyerType, th ? 'th' : 'en')} · {cardValue(card.country, th ? 'th' : 'en')}</div>

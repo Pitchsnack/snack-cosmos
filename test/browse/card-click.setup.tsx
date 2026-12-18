@@ -1,6 +1,8 @@
-// Stand-ins shared by card-click-rule.test.tsx: every page keeps its own code and the shared
-// opener; the cards, panels, data hooks and router around it are replaced by plain markers.
-// The vi.mock list at the bottom is generated from the pages' imports (see the test's header).
+// Stand-ins shared by card-click-rule.test.tsx. Every page keeps its own code and the shared
+// opener, and every card and List row is the real component, drawn in a real document, so a
+// test clicks the card's own element. Panels, dialogs' contents, data hooks and the router are
+// plain markers: a <div data-name> that keeps the props it was given on the element.
+// A stand-in gives any export a real card asks for (a hook, a part, a function, a constant).
 import React, { useEffect, useState } from "react";
 import { vi } from "vitest";
 
@@ -57,23 +59,45 @@ function nodes(props: Record<string, unknown>) {
     out.push(<React.Fragment key="children">{c as React.ReactNode}</React.Fragment>);
   return out;
 }
-function marker(name: string) {
+type Marked = HTMLElement & { __props?: Record<string, unknown> };
+function marker(name: string, tag = "div") {
   const Marker = (props: Record<string, unknown>) =>
-    React.createElement("div", { ...props, "data-name": name }, nodes(props));
+    React.createElement(
+      tag,
+      {
+        "data-name": name,
+        ref: (el: Marked | null) => {
+          if (el) el.__props = props;
+        },
+      },
+      nodes(props),
+    );
   return Marker;
 }
+function make(n: string): unknown {
+  if (/^use[A-Z]/.test(n))
+    return (...a: unknown[]) => (h.state.hooks[n] ? h.state.hooks[n](...a) : h.defaultHook());
+  if (n === "default" || /^[A-Z][a-z]/.test(n) || /^[A-Z][A-Z][a-z]/.test(n)) return marker(n);
+  if (/^[A-Z0-9_]+$/.test(n)) return undefined;
+  return (...a: unknown[]) => h.state.fns[n]?.(...a);
+}
 function stub(_mod: string, names: string[]) {
-  const out: Record<string, unknown> = {};
-  for (const n of names) {
-    if (/^use[A-Z]/.test(n))
-      out[n] = (...a: unknown[]) => (h.state.hooks[n] ? h.state.hooks[n](...a) : h.defaultHook());
-    else if (n === "default" || /^[A-Z][a-z]/.test(n) || /^[A-Z][A-Z][a-z]/.test(n))
-      out[n] = marker(n);
-    else if (/^[A-Z0-9_]+$/.test(n))
-      Object.defineProperty(out, n, { enumerable: true, get: () => h.state.consts[n] ?? n });
-    else out[n] = (...a: unknown[]) => h.state.fns[n]?.(...a);
-  }
-  return out;
+  const made: Record<string, unknown> = {};
+  const has = (n: string | symbol): n is string =>
+    typeof n === "string" && n !== "then" && n !== "__esModule";
+  return new Proxy(made, {
+    has: (_t, n) => has(n),
+    ownKeys: () => [...new Set([...names, ...Object.keys(made)])],
+    getOwnPropertyDescriptor: (_t, n) =>
+      has(n)
+        ? { enumerable: true, configurable: true, writable: true, value: undefined }
+        : undefined,
+    get: (_t, n) => {
+      if (!has(n)) return undefined;
+      if (/^[A-Z0-9_]+$/.test(n)) return h.state.consts[n] ?? n;
+      return (made[n] ??= make(n));
+    },
+  });
 }
 Object.assign(h, { stub });
 
@@ -108,7 +132,7 @@ vi.mock("@tanstack/react-router", () => ({
     useNavigate: () => navigate,
     fullPath: "/",
   }),
-  Link: marker("Link"),
+  Link: marker("Link", "a"),
 }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
 vi.mock("@tanstack/react-query", () => ({
@@ -152,11 +176,7 @@ vi.mock("@/hooks/use-marketplace", () => ({
 vi.mock("@/components/ui/dialog", () => {
   const Dialog = (props: Record<string, unknown>) =>
     props["open"]
-      ? React.createElement(
-          "div",
-          { "data-name": "Dialog", onOpenChange: props["onOpenChange"] },
-          props["children"] as React.ReactNode,
-        )
+      ? React.createElement("div", { "data-name": "Dialog" }, props["children"] as React.ReactNode)
       : null;
   const out: Record<string, unknown> = { Dialog };
   for (const n of [
@@ -188,16 +208,6 @@ vi.mock("@/components/advisor-browse/enquiry-dialogs", () =>
 );
 vi.mock("@/components/advisor/advisor-edit-popup", () =>
   h.stub("@/components/advisor/advisor-edit-popup", ["AdvisorEditPopup"]),
-);
-vi.mock("@/components/advisor/advisor-firm-card", () =>
-  h.stub("@/components/advisor/advisor-firm-card", [
-    "FirmCard",
-    "FirmCover",
-    "FirmLogo",
-    "ServiceChip",
-    "Stars",
-    "VerifiedAdvisorChip",
-  ]),
 );
 vi.mock("@/components/advisor/advisor-firm-edit", () =>
   h.stub("@/components/advisor/advisor-firm-edit", ["AdvisorFirmEdit", "FirmEditForm"]),
@@ -235,31 +245,11 @@ vi.mock("@/components/approval/withdraw-dialog", () =>
 vi.mock("@/components/businesses-wanted/bw-apply", () =>
   h.stub("@/components/businesses-wanted/bw-apply", ["ApplyDialog"]),
 );
-vi.mock("@/components/businesses-wanted/bw-card", () =>
-  h.stub("@/components/businesses-wanted/bw-card", [
-    "AppState",
-    "ApplyButton",
-    "BuyOrderCard",
-    "BuyerChip",
-    "BwLang",
-    "Cover",
-    "ForCompany",
-    "KindPill",
-    "ShareButton",
-    "StatusPill",
-    "managedCardState",
-    "useBw",
-    "useSectorName",
-  ]),
-);
 vi.mock("@/components/businesses-wanted/bw-details", () =>
   h.stub("@/components/businesses-wanted/bw-details", ["BuyOrderDetails"]),
 );
 vi.mock("@/components/businesses-wanted/bw-industries", () =>
   h.stub("@/components/businesses-wanted/bw-industries", ["ChooseIndustry", "IndustryRow"]),
-);
-vi.mock("@/components/businesses-wanted/bw-list", () =>
-  h.stub("@/components/businesses-wanted/bw-list", ["BuyOrderActions", "BuyOrderList"]),
 );
 vi.mock("@/components/businesses-wanted/bw-share", () =>
   h.stub("@/components/businesses-wanted/bw-share", ["ShareDialog"]),
@@ -359,12 +349,6 @@ vi.mock("@/components/investors/investor-images-menu", () =>
     "useInvestorImages",
   ]),
 );
-vi.mock("@/components/investors/investor-list-item", () =>
-  h.stub("@/components/investors/investor-list-item", ["InvestorListItem"]),
-);
-vi.mock("@/components/investors/investor-row", () =>
-  h.stub("@/components/investors/investor-row", ["InvestorRow"]),
-);
 vi.mock("@/components/marketplace/browse-header", () =>
   h.stub("@/components/marketplace/browse-header", [
     "BrowseHeader",
@@ -378,20 +362,6 @@ vi.mock("@/components/marketplace/browse-header", () =>
     "pillCls",
     "useBrowseMatches",
     "useDismissedHints",
-  ]),
-);
-vi.mock("@/components/marketplace/browse-list-view", () =>
-  h.stub("@/components/marketplace/browse-list-view", [
-    "BrowseListHead",
-    "BrowseListRows",
-    "Figure",
-    "FirmListView",
-    "First",
-    "InvestorListRow",
-    "ListPicture",
-    "ListingListRow",
-    "OwnerStatusPill",
-    "Row",
   ]),
 );
 vi.mock("@/components/marketplace/buyer-browse-card", () =>
@@ -441,13 +411,6 @@ vi.mock("@/components/marketplace/listing-panel", () =>
 vi.mock("@/components/marketplace/not-viewed-chip", () =>
   h.stub("@/components/marketplace/not-viewed-chip", ["NotViewedChip", "NotViewedEmpty"]),
 );
-vi.mock("@/components/marketplace/owner-list-rows", () =>
-  h.stub("@/components/marketplace/owner-list-rows", [
-    "OwnerInvestorRow",
-    "OwnerListHead",
-    "OwnerListingRow",
-  ]),
-);
 vi.mock("@/components/marketplace/plan-strip", () =>
   h.stub("@/components/marketplace/plan-strip", [
     "ClosedListingCard",
@@ -472,22 +435,8 @@ vi.mock("@/components/marketplace/private-investor-panel", () =>
 vi.mock("@/components/marketplace/private-listing-panel", () =>
   h.stub("@/components/marketplace/private-listing-panel", ["PrivateListingPanel"]),
 );
-vi.mock("@/components/marketplace/standard-investor-card", () =>
-  h.stub("@/components/marketplace/standard-investor-card", ["StandardInvestorCard"]),
-);
-vi.mock("@/components/marketplace/standard-listing-card", () =>
-  h.stub("@/components/marketplace/standard-listing-card", ["StandardListingCard"]),
-);
 vi.mock("@/components/my-business/add-business-button", () =>
   h.stub("@/components/my-business/add-business-button", ["AddBusinessButton"]),
-);
-vi.mock("@/components/my-business/admin-investor-profiles", () =>
-  h.stub("@/components/my-business/admin-investor-profiles", [
-    "AddInvestorProfileButton",
-    "AdminInvestorProfiles",
-    "useAddInvestorProfile",
-    "useMyInvestorProfileIds",
-  ]),
 );
 vi.mock("@/components/my-business/buyer-investor-edit", () =>
   h.stub("@/components/my-business/buyer-investor-edit", [
@@ -496,9 +445,6 @@ vi.mock("@/components/my-business/buyer-investor-edit", () =>
     "BuyerInvestorEdit",
     "buyerInvestorKey",
   ]),
-);
-vi.mock("@/components/my-business/buyer-owner-card", () =>
-  h.stub("@/components/my-business/buyer-owner-card", ["BuyerOwnerCardData"]),
 );
 vi.mock("@/components/my-business/buyer-private-view", () =>
   h.stub("@/components/my-business/buyer-private-view", [
@@ -512,9 +458,6 @@ vi.mock("@/components/my-business/card-column", () =>
 );
 vi.mock("@/components/my-business/company-scroll-layout", () =>
   h.stub("@/components/my-business/company-scroll-layout", ["CompanyScrollLayout"]),
-);
-vi.mock("@/components/my-business/directory-browse-cards", () =>
-  h.stub("@/components/my-business/directory-browse-cards", ["DirectoryInvestorCard"]),
 );
 vi.mock("@/components/my-business/my-business-profiles", () =>
   h.stub("@/components/my-business/my-business-profiles", [
@@ -541,9 +484,6 @@ vi.mock("@/components/my-business/post-online-banner", () =>
 vi.mock("@/components/my-business/profile-edit-popup", () =>
   h.stub("@/components/my-business/profile-edit-popup", ["ProfileEditPopup", "useOpenProfileEdit"]),
 );
-vi.mock("@/components/my-business/seller-owner-card", () =>
-  h.stub("@/components/my-business/seller-owner-card", ["SellerOwnerCardData"]),
-);
 vi.mock("@/components/my-business/setup-request-notice", () =>
   h.stub("@/components/my-business/setup-request-notice", ["SetupRequestNotice"]),
 );
@@ -556,14 +496,6 @@ vi.mock("@/components/my-business/signup-welcome", () =>
 );
 vi.mock("@/components/permission-guard", () =>
   h.stub("@/components/permission-guard", ["PermissionGuard"]),
-);
-vi.mock("@/components/public-site/browse-views", () =>
-  h.stub("@/components/public-site/browse-views", [
-    "BrowseFilters",
-    "BrowseLayoutSwitch",
-    "BrowseSelectable",
-    "BrowseSplit",
-  ]),
 );
 vi.mock("@/components/reports/report-order-bits", () =>
   h.stub("@/components/reports/report-order-bits", [
@@ -608,15 +540,6 @@ vi.mock("@/components/startups/startup-detail-panel", () =>
 );
 vi.mock("@/components/startups/startup-edit-popup", () =>
   h.stub("@/components/startups/startup-edit-popup", ["StartupEditPopup"]),
-);
-vi.mock("@/components/startups/startup-list-item", () =>
-  h.stub("@/components/startups/startup-list-item", ["StartupListItem"]),
-);
-vi.mock("@/components/startups/startup-row", () =>
-  h.stub("@/components/startups/startup-row", ["StartupRow"]),
-);
-vi.mock("@/components/ui/button", () =>
-  h.stub("@/components/ui/button", ["Button", "ButtonProps", "buttonVariants"]),
 );
 vi.mock("@/components/ui/dropdown-menu", () =>
   h.stub("@/components/ui/dropdown-menu", [
@@ -1351,3 +1274,10 @@ vi.mock("@/lib/website-enrichment.functions", () =>
 vi.mock("@/lib/workspace.functions", () =>
   h.stub("@/lib/workspace.functions", ["getWorkspaceMetrics"]),
 );
+// Businesses Wanted and Discovery: the Split wrapper and List row are real; the view buttons
+// stay a marker, so a test can read the view the page is in.
+vi.mock("@/components/public-site/browse-views", async (original) => ({
+  ...(await original<Record<string, unknown>>()),
+  BrowseLayoutSwitch: marker("BrowseLayoutSwitch"),
+  BrowseFilters: marker("BrowseFilters"),
+}));

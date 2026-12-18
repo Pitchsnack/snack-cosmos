@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useId, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "@tanstack/react-router";
 import { Undo2, Calendar, ChevronDown, Eye, EyeOff, Lock, Megaphone, Send, Share2, User, Users, Check, Clock, CircleCheck, Info, Target } from "lucide-react";
@@ -180,11 +180,26 @@ export function ShareButton({ narrow, onShare }: { narrow?: boolean; onShare: ()
   );
 }
 
+/**
+ * A click on a card's or a List row's own surface opens the buy order. Buttons, links and form
+ * controls keep their own action, and a click that ends a text selection opens nothing.
+ * Focus moves to View details first, so it returns there when the pop-up closes.
+ */
+export function openFromSurface(e: MouseEvent<HTMLElement>, open: () => void) {
+  if ((e.target as HTMLElement).closest('button, a, input, select, textarea, [role="button"], [role="tooltip"]')) return;
+  if (window.getSelection()?.toString()) return;
+  e.currentTarget.querySelector<HTMLElement>("[data-bw-details]")?.focus({ preventScroll: true });
+  open();
+}
+
 export type CardMode = "browse" | "applications" | "preview" | "mine";
 
-export function BuyOrderCard({ card: rawCard, persona, applyCtx, mode = "browse", sharedWithYou, onDetails, onApply, onShare, onEdit, onSend, busy, discovery = false }: {
+export function BuyOrderCard({ card: rawCard, persona, applyCtx, mode = "browse", sharedWithYou, onDetails, onOpen, onApply, onShare, onEdit, onSend, busy, discovery = false }: {
   card: BoCard; persona: "seller" | "buyer" | "advisor"; applyCtx?: ApplyContext; mode?: CardMode; sharedWithYou?: boolean;
-  onDetails: () => void; onApply: () => void; onShare: () => void; onEdit?: () => void; onSend?: () => void; busy?: boolean; discovery?: boolean;
+  onDetails: () => void;
+  /** Grid: a click anywhere on the card opens it, as View details does. Its buttons keep their own action. */
+  onOpen?: () => void;
+  onApply: () => void; onShare: () => void; onEdit?: () => void; onSend?: () => void; busy?: boolean; discovery?: boolean;
 }) {
   const { c, th } = useBw();
   const card = localizeCard(rawCard, th);
@@ -230,7 +245,7 @@ export function BuyOrderCard({ card: rawCard, persona, applyCtx, mode = "browse"
     else if (applied || (!managedState && card.myApp)) buttons.push(<span key="ap" className="bw-btn bw-applied"><Check className="h-4 w-4" />{c("Applied", "สมัครแล้ว")}</span>);
     else if (posted) buttons.push(discovery ? <Button variant="unstyled" key="ap" className="bw-btn discovery-primary" onClick={onApply}><Send size={16} />{c("Apply", "สมัคร")}</Button> : <ApplyButton key="ap" ctx={applyCtx} onApply={onApply} />);
   }
-  buttons.push(<Button variant="unstyled" key="vd" type="button" className="bw-btn bw-outline" onClick={onDetails}><span className="bw-btn-text">{c("View details", "ดูรายละเอียด")}</span></Button>);
+  buttons.push(<Button variant="unstyled" key="vd" type="button" className="bw-btn bw-outline" data-bw-details onClick={onDetails}><span className="bw-btn-text">{c("View details", "ดูรายละเอียด")}</span></Button>);
   const three = canShare && buttons.length >= 2;
   if (canShare) buttons.push(<ShareButton key="sh" narrow={three && narrow} onShare={onShare} />);
 
@@ -238,7 +253,7 @@ export function BuyOrderCard({ card: rawCard, persona, applyCtx, mode = "browse"
   const any = (v: string) => (v === "Any" ? c("Any", "ไม่จำกัด") : v);
 
   return (
-    <article ref={rootRef} className={cn("bw-card", grey && "bw-grey", more && "bw-open")} aria-label={`${card.name} · ${card.ref}`}>
+    <article ref={rootRef} className={cn("bw-card", onOpen && "bw-clickable", grey && "bw-grey", more && "bw-open")} onClick={onOpen ? (e) => openFromSurface(e, onOpen) : undefined} aria-label={`${card.name} · ${card.ref}`}>
       <div className="bw-card-cover">
         <Cover card={card} height={112}
           top={<><div className="bw-row-l"><StatusPill card={card} preview={mode === "preview"} />{card.yours && <span className="bw-pill bw-yours"><User className="h-3 w-3" />{c("Yours", "ของคุณ")}</span>}{sharedWithYou && <span className="bw-pill bw-shared"><Share2 className="h-3 w-3" />{c("Shared with you", "แชร์ให้คุณ")}</span>}</div><BuyerChip card={card} /></>}

@@ -2,6 +2,7 @@ import {
   forwardRef,
   useEffect,
   useRef,
+  type MouseEvent,
   type ReactNode,
   type RefObject,
   type KeyboardEventHandler,
@@ -164,13 +165,20 @@ export function BrowseListRow({
   id,
   children,
   grey = false,
+  onClick,
 }: {
   id: string;
   children: ReactNode;
   grey?: boolean;
+  /** A click anywhere on the row; the caller leaves the row's buttons and links alone. */
+  onClick?: (e: MouseEvent<HTMLDivElement>) => void;
 }) {
   return (
-    <div id={id} className={`discovery-list-row${grey ? " bw-list-grey" : ""}`}>
+    <div
+      id={id}
+      className={`discovery-list-row${grey ? " bw-list-grey" : ""}${onClick ? " discovery-list-clickable" : ""}`}
+      onClick={onClick}
+    >
       {children}
     </div>
   );

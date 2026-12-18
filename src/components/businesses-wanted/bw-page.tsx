@@ -444,6 +444,7 @@ export function BusinessesWantedPage({ bo }: { bo?: string }) {
               persona={p}
               applyCtx={ctxQ.data}
               onDetails={() => opener.open(x.id)}
+              onOpen={() => opener.open(x.id)}
               onApply={() => setApplyId(x.id)}
               onShare={() => share(x)}
               sharedWithYou={!!x.sharedBy}

@@ -65,6 +65,8 @@
 .bw-card { display: grid; grid-row: span 4; grid-template-rows: subgrid; row-gap: 0; background: var(--bw-card); border: 1px solid var(--bw-line); border-radius: 16px; overflow: hidden; transition: border-color .15s; container-type: inline-size; }
 .bw-card:hover { border-color: #F6C877; }
 @media (prefers-reduced-motion: reduce) { .bw-card { transition: none; } }
+/* Grid: the whole card opens the buy order, as View details does. */
+.bw-card.bw-clickable { cursor: pointer; }
 .bw-open { grid-row: span 4; }
 .bw-grey .bw-card-cover { filter: grayscale(1); opacity: .6; }
 .bw-grey .bw-card-head, .bw-grey .bw-card-box { opacity: .55; }
