@@ -54,7 +54,7 @@ import { tr } from "@/i18n/language";
 import { CompanyMenu } from "@/components/common/company-menu";
 import { useSessionContext } from "@/hooks/use-session-context";
 import { FirmNotice } from "@/components/advisor/advisor-verification";
-import { FirmListView } from "@/components/marketplace/browse-list-view";
+import { OwnerFirmListView } from "@/components/marketplace/owner-list-rows";
 import { advisorOwnerStatus } from "@/lib/owner-status";
 const DECLINED_TIP = "PitchSnack declined this firm. Write to support@pitchsnack.com.";
 
@@ -241,8 +241,8 @@ export function AdvisorMyCompany({ initialOpen }: { initialOpen?: string } = {})
           {list.map((f) => <FirmCard key={f.id} f={f} ownerStatus={advisorOwnerStatus(f)} onClick={() => opener.open(f.id)} />)}
         </div>
       ) : (
-        <FirmListView items={list} ratings={Object.fromEntries(list.map((f) => [f.id, reviewStats(f.reviews)]))}
-          ownerStatus={advisorOwnerStatus} onOpen={opener.open} />
+        <OwnerFirmListView items={list} ratings={Object.fromEntries(list.map((f) => [f.id, reviewStats(f.reviews)]))}
+          status={advisorOwnerStatus} onOpen={opener.open} />
       )}
       <Dialog open={!!popFirm} onOpenChange={(o) => !o && opener.close()}>
         <DialogContent data-card-popup className="max-h-[88vh] overflow-y-auto sm:max-w-[820px] [&>button.absolute]:hidden">

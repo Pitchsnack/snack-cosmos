@@ -50,6 +50,7 @@ import { shortDay, viewedWords } from "@/lib/card-stats";
 import {
   LIST_COLUMNS,
   LIST_GAP,
+  OWNER_LIST_GAP,
   LIST_REVENUE_FY,
   advisorListHeadings,
   investorListHeadings,
@@ -62,15 +63,13 @@ import {
   type ListFigure,
   type ListKind,
 } from "@/lib/browse-list";
-import { OWNER_STATUS_LABEL, type OwnerStatus } from "@/lib/owner-status";
 import { cn } from "@/lib/utils";
 
 /**
  * Browse investors, Browse listings and Browse advisors, List view: one row design.
  * Every value is read from the DTOs the page's Grid and Split already hold; a logo,
  * a real name or an exact figure shows only from the approved-NDA private part.
- * My Company's List draws the same rows for the person's own profiles (owner): the logo
- * and the real name, the profile's status in line 3 and no buttons column.
+ * My Company's List builds its own rows from these parts in owner-list-rows.tsx.
  */
 
 const SECTOR_ICON: Record<string, LucideIcon> = {
@@ -102,21 +101,8 @@ const SECTOR_ICON: Record<string, LucideIcon> = {
 const cols = (kind: ListKind, owner?: boolean) =>
   ({
     "--bl-cols": owner ? ownerListColumns(kind) : LIST_COLUMNS[kind],
-    "--bl-gap": `${LIST_GAP[kind]}px`,
+    "--bl-gap": `${owner ? OWNER_LIST_GAP : LIST_GAP[kind]}px`,
   }) as CSSProperties;
-
-/** My Company's own pill in line 3: Draft, Pending approval, Live, Paused and the rest. */
-export function OwnerStatusPill({ status }: { status: OwnerStatus }) {
-  return (
-    <span
-      className="bl-pill bl-pill-owner standard-card-owner-status"
-      data-status={status}
-      data-list-pill="owner-status"
-    >
-      {setupText(OWNER_STATUS_LABEL[status])}
-    </span>
-  );
-}
 
 /** The header row: each heading sits over its column; nothing over the buttons. */
 export function BrowseListHead({
@@ -126,7 +112,7 @@ export function BrowseListHead({
 }: {
   kind: ListKind;
   headings: string[];
-  /** My Company: no buttons column. */
+  /** My Company: its own columns, with Status last and no buttons column. */
   owner?: boolean;
 }) {
   const { language } = useTranslation();
@@ -590,15 +576,12 @@ export function FirmListRow({
   f,
   rating,
   action,
-  ownerStatus,
   onOpen,
 }: {
   f: AdvisorFirm;
   rating: ReturnType<typeof reviewStats>;
   /** Send enquiry, or the firm's status chip, as on the card. */
   action?: ReactNode;
-  /** My Company: the firm's own status leads line 3 and the row has no buttons. */
-  ownerStatus?: OwnerStatus | undefined;
   onOpen: () => void;
 }) {
   const { t, language } = useTranslation();
@@ -606,7 +589,7 @@ export function FirmListRow({
   const h = advisorListHeadings(th, t);
   const band = dealBandLabels(f.dealBand);
   return (
-    <Row kind="advisor" role="advisor" owner={!!ownerStatus} onOpen={onOpen}>
+    <Row kind="advisor" role="advisor" onOpen={onOpen}>
       <First
         picture={<ListPicture logo={f.logoUrl} initials={initials(f.name)} teal />}
         title={f.name}
@@ -614,7 +597,6 @@ export function FirmListRow({
         line2={listLine(f.refNo, f.firmType ? t(f.firmType) : null, f.city)}
         pills={
           <>
-            {ownerStatus && <OwnerStatusPill status={ownerStatus} />}
             {f.verifiedAt && (
               <span className="bl-pill bl-pill-ok" data-list-pill="verified">
                 ✓ {t("Verified advisor")}
@@ -656,7 +638,7 @@ export function FirmListRow({
           <span className="bl-none">{t("No reviews yet")}</span>
         )}
       </Figure>
-      {!ownerStatus && <Actions>{action}</Actions>}
+      <Actions>{action}</Actions>
     </Row>
   );
 }
@@ -665,24 +647,17 @@ export function FirmListView({
   items,
   ratings,
   action,
-  ownerStatus,
   onOpen,
 }: {
   items: AdvisorFirm[];
   ratings: Record<string, ReturnType<typeof reviewStats>>;
   action?: (f: AdvisorFirm) => ReactNode;
-  /** My Company: each firm's own status. */
-  ownerStatus?: (f: AdvisorFirm) => OwnerStatus;
   onOpen: (id: string) => void;
 }) {
   const { t, language } = useTranslation();
   return (
     <div>
-      <BrowseListHead
-        kind="advisor"
-        headings={advisorListHeadings(language === "th", t)}
-        owner={!!ownerStatus}
-      />
+      <BrowseListHead kind="advisor" headings={advisorListHeadings(language === "th", t)} />
       <BrowseListRows>
         {items.map((f) => (
           <FirmListRow
@@ -690,7 +665,6 @@ export function FirmListView({
             f={f}
             rating={ratings[f.id] ?? { n: 0, avg: 0 }}
             action={action?.(f)}
-            ownerStatus={ownerStatus?.(f)}
             onOpen={() => onOpen(f.id)}
           />
         ))}

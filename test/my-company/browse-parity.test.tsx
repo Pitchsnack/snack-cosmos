@@ -7,6 +7,7 @@ import { StandardListingCard } from "@/components/marketplace/standard-listing-c
 import { StandardInvestorCard } from "@/components/marketplace/standard-investor-card";
 import { FirmCard } from "@/components/advisor/advisor-firm-card";
 import { FirmListRow, InvestorListRow, ListingListRow } from "@/components/marketplace/browse-list-view";
+import { OwnerFirmRow } from "@/components/marketplace/owner-list-rows";
 import { SellerOwnerCard, SellerOwnerListRow, sellerOwnerDeal, sellerOwnerListing } from "@/components/my-business/seller-owner-card";
 import { BuyerOwnerCard, BuyerOwnerListRow, buyerOwnerInvestor } from "@/components/my-business/buyer-owner-card";
 import { advisorOwnerStatus } from "@/lib/owner-status";
@@ -108,7 +109,7 @@ describe("My Company and Browse render the same card and List row", () => {
     const ownerRow = render(<SellerOwnerListRow s={seller} row={sellerRow} hasFinancials coverUrl={null} onOpen={() => {}} />);
     const browseRow = render(<ListingListRow l={listing} deal={deal} star={<span>Save</span>} onOpen={() => {}} />);
     // Both Lists show Sector in its own column; Deal type stays on the Grid/Split card.
-    expectOrder(ownerRow, ["bl-pic", "bl-line1", "bl-line2", "bl-pills", "Revenue FY25", "Sector", "Asking price"]);
+    expectOrder(ownerRow, ["bl-pic", "bl-line1", "bl-line2", "bl-line3", "Sector", "Revenue FY25", "Asking price", "data-list-status"]);
     expectOrder(browseRow, [
       "bl-pic",
       "bl-line1",
@@ -129,7 +130,8 @@ describe("My Company and Browse render the same card and List row", () => {
     expectSharedCardParts(render(<BuyerOwnerCard p={buyer} org={buyerOrg} d={buyerData} onClick={() => {}} />), render(<StandardInvestorCard i={investor} />));
     const ownerRow = render(<BuyerOwnerListRow p={buyer} org={buyerOrg} d={buyerData} onOpen={() => {}} />);
     const browseRow = render(<InvestorListRow i={investor} star={<span>Save</span>} onOpen={() => {}} />);
-    for (const html of [ownerRow, browseRow]) expectOrder(html, ["bl-pic", "bl-line1", "bl-line2", "bl-pills", "Ticket size", "AUM or group revenue", "Min. target revenue"]);
+    expectOrder(browseRow, ["bl-pic", "bl-line1", "bl-line2", "bl-pills", "Ticket size", "AUM or group revenue", "Min. target revenue"]);
+    expectOrder(ownerRow, ["bl-pic", "bl-line1", "bl-line2", "bl-line3", "Ticket size", "AUM or group revenue", "Min. target revenue", "data-list-status"]);
     expect(ownerRow).toContain("Pending approval");
     expect(ownerRow).not.toContain("Save");
   });
@@ -141,7 +143,7 @@ describe("My Company and Browse render the same card and List row", () => {
     expect(ownerCard).not.toContain("standard-card-owner-status");
     expect(ownerCard).not.toContain("standard-card-last-login");
     const rating = { n: 1, avg: 5 };
-    const ownerRow = render(<FirmListRow f={firm} rating={rating} ownerStatus="live" onOpen={() => {}} />);
+    const ownerRow = render(<OwnerFirmRow f={firm} rating={rating} status="live" onOpen={() => {}} />);
     const browseRow = render(<FirmListRow f={firm} rating={rating} action={<span>Send enquiry</span>} onOpen={() => {}} />);
     for (const html of [ownerRow, browseRow]) expectOrder(html, ["ADV-1001", "Legal", "US$1M", "5.0"]);
     expect(ownerRow).toContain("Live");

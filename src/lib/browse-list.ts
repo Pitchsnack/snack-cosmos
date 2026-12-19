@@ -15,9 +15,20 @@ export const LIST_COLUMNS: Record<ListKind, string> = {
   advisor:
     "minmax(0, 2.7fr) minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, .55fr) minmax(0, .8fr) 140px",
 };
-/** My Company's rows have no buttons: the same columns without the last one. */
-export const ownerListColumns = (kind: ListKind): string =>
-  LIST_COLUMNS[kind].slice(0, LIST_COLUMNS[kind].lastIndexOf(" "));
+/**
+ * My Company's List (brief of 19 Dec): its own columns, with Status last and no buttons.
+ * The Browse pages keep LIST_COLUMNS.
+ */
+export const OWNER_LIST_COLUMNS: Record<ListKind, string> = {
+  listing: "minmax(0, 3.1fr) minmax(0, 1.3fr) minmax(0, .85fr) minmax(0, .85fr) 120px",
+  investor: "minmax(0, 2.9fr) minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 1.1fr) 120px",
+  advisor:
+    "minmax(0, 3fr) minmax(0, 1.5fr) minmax(0, .95fr) minmax(0, .55fr) minmax(0, .8fr) 120px",
+};
+export const ownerListColumns = (kind: ListKind): string => OWNER_LIST_COLUMNS[kind];
+export const OWNER_LIST_GAP = 14;
+/** A value that hasn't been added, on My Company's List only; the Browse rows keep their blanks. */
+export const notAddedYet = (th: boolean) => (th ? "ยังไม่ได้เพิ่ม" : "Not added yet");
 export const LIST_GAP: Record<ListKind, number> = { investor: 16, listing: 14, advisor: 14 };
 
 /** One lucide icon per sector, the same for every listing in it; no sector gets the briefcase. */
@@ -127,4 +138,23 @@ export function advisorListHeadings(th: boolean, t: (s: string) => string): stri
     th ? "ขนาดทีม" : "Team size",
     th ? "คะแนน" : t("Rating"),
   ];
+}
+
+/** My Company's List: each role's headings, Status last. */
+export function ownerListHeadings(kind: ListKind, th: boolean, t: (s: string) => string): string[] {
+  const status = th ? "สถานะ" : "Status";
+  if (kind === "listing")
+    return [th ? "ธุรกิจ" : "Business", t("Sector"), revenueHeading(th), t("Asking price"), status];
+  if (kind === "investor") {
+    const h = investorListHeadings(th, t);
+    return [
+      th ? "โปรไฟล์นักลงทุน" : "Investor profile",
+      h[1] ?? "",
+      h[2] ?? "",
+      h[3] ?? "",
+      status,
+    ];
+  }
+  const h = advisorListHeadings(th, t);
+  return [h[0] ?? "", h[1] ?? "", th ? "ขนาดดีล" : "Deal size", h[3] ?? "", h[4] ?? "", status];
 }

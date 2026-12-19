@@ -92,3 +92,27 @@
   .bl-acts { justify-content:flex-start; }
   .bl-acts > :first-child { flex:1 1 auto; justify-content:center; }
 }
+
+/* My Company's List (brief of 19 Dec): three short lines, the hat on the picture, Status last. Browse rows are untouched. */
+.bl-head { white-space:nowrap; }
+.bl-row[data-list-owner] .bl-line1 { height:21px; line-height:21px; }
+.bl-row[data-list-owner] .bl-line2 { margin-top:2px; font-size:13px; color:#4B5563; }
+.bl-line3 { height:18px; margin-top:2px; font-size:12.5px; line-height:18px; color:#9CA3AF; font-variant-numeric:tabular-nums; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.bl-picwrap { position:relative; flex:none; display:block; }
+.bl-hat { position:absolute !important; top:-7px; right:-7px; width:24px; height:24px !important; padding:0 !important; justify-content:center; border-radius:50%; box-shadow:0 1px 2px rgba(16,24,40,.12); }
+/* A figure with nothing under it sits in the middle of the row, like "Not added yet". */
+.bl-row[data-list-owner] .bl-fig > small:empty { display:none; }
+.bl-fig.bl-status > b { display:flex; align-items:center; gap:6px; min-height:20px; font-size:13.5px; line-height:20px; font-weight:600; color:#B45309; }
+.bl-fig.bl-status > b::before { content:""; flex:none; width:6px; height:6px; border-radius:50%; background:currentColor; }
+.bl-fig.bl-status > small { min-height:0; font-size:12px; line-height:17px; color:#6B7280; }
+.bl-status[data-list-status="live"] > b,.bl-status[data-list-status="live_edits_pending"] > b { color:#15803D; }
+.bl-status[data-list-status="paused"] > b { color:#6B7280; }
+.bl-status[data-list-status="rejected"] > b { color:#B91C1C; }
+.dark .bl-row[data-list-owner] .bl-line2,.dark .bl-line3 { color:var(--muted-foreground); }
+.dark .bl-fig.bl-status > b { color:#FBBF24; }
+.dark .bl-status[data-list-status="live"] > b,.dark .bl-status[data-list-status="live_edits_pending"] > b { color:#4ADE80; }
+.dark .bl-status[data-list-status="paused"] > b { color:var(--muted-foreground); }
+.dark .bl-status[data-list-status="rejected"] > b { color:#FCA5A5; }
+@media (max-width:1099.98px) {
+  .bl-row[data-list-owner] > .bl-fig { min-height:39px; }
+}

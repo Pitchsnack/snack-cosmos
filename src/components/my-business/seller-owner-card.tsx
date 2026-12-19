@@ -9,6 +9,7 @@ import { useMediaUrl, type ListingDeal } from "@/components/hidden-profile/publi
 import { buildPublicListing, type ListingSource, type PublicListing } from "@/lib/public-listing";
 import { hiddenStatusOf, type HiddenProfileRow } from "@/lib/hidden-profile";
 import { sellerOwnerStatus } from "@/lib/owner-status";
+import { thbOf } from "@/lib/asking-price";
 import type { StartupListItem } from "@/lib/startups.functions";
 
 type OwnerRow = HiddenProfileRow & {
@@ -97,7 +98,7 @@ export function SellerOwnerListRow({ s, row, hasFinancials = false, coverUrl, ma
 }) {
   const listing = { ...sellerOwnerListing(s, row, hasFinancials, coverUrl), managed };
   const logo = s.logo_signed_url || (s.logo_url && /^https?:/i.test(s.logo_url) ? s.logo_url : null);
-  return <OwnerListingRow l={listing} deal={sellerOwnerDeal(row)} name={s.registered_name || s.startup_name} logo={logo} status={sellerOwnerStatus(row, setupDone)} onOpen={onOpen} />;
+  return <OwnerListingRow l={listing} askingPrice={thbOf(row)} name={s.registered_name || s.startup_name} logo={logo} status={sellerOwnerStatus(row, setupDone)} onOpen={onOpen} />;
 }
 
 /** Existing authorised owner reads feed every seller My Company layout. */
