@@ -1,3 +1,8 @@
+# Three test-account sign-up emails (Dec 21)
+- [x] Diagnose missing buyer11, seller11 and advisor11 codes: all three auth accounts were confirmed immediately on Dec 20; no confirmation_sent_at or managed delivery event; recipients are not suppressed and sender setup is active.
+- [x] Correct the earlier request for codes: the sign-up screen still renders the email-code step for an immediate session while starting the company check; no auth settings, accounts, packages or application code changed.
+- [ ] Full buyer/seller/advisor setup walkthroughs remain unverified; prior temporary browser sessions are no longer present, so resuming requires authenticated test-account sessions, not sign-up codes.
+
 # Browse List Sector and Pipeline action colour (Dec 18)
 - [x] Put Sector in Browse listings List's own two-line column and remove sector/deal type from line 2/the figure columns.
 - [x] Make every in-scope Open in Pipeline action light green while preserving Connect and NDA-requested styles.
