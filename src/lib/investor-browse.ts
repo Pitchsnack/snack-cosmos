@@ -4,8 +4,11 @@
  */
 import { AUM_BANDS, REV_BANDS, TICKET_BANDS, bandOf } from "@/lib/investor-bands";
 import type { LastLoginStep } from "@/lib/last-login";
+import { MON_EN, MON_TH } from "@/lib/buy-orders";
 
 export type PublicInvestor = {
+  /** "YYYY-MM" (Bangkok) the owner joined PitchSnack; never a day. Null = no date on record. */
+  memberSince?: string | null;
   /** Days since the profile went live, only while under 14 days. */
   newDays?: number | null;
   /** Owner's last-login bucket (never a timestamp); null = no login on record. */
@@ -98,4 +101,30 @@ export function matchRevenue(i: PublicInvestor, v: string) {
   const mine = bandOf(i.revBand);
   const pick = bandOf(v);
   return !!mine && !!pick && mine.lo <= pick.lo;
+}
+
+/**
+ * "PitchSnack member since": the month (Bangkok) the owning account was created.
+ * A profile Managed by PitchSnack belongs to Control's account, so it reads the month
+ * the investor profile itself was created. Only "YYYY-MM" ever leaves the server.
+ */
+export function memberSinceMonth(
+  managed: boolean,
+  accountCreatedAt: string | null | undefined,
+  profileCreatedAt: string | null | undefined,
+): string | null {
+  const at = managed ? profileCreatedAt : accountCreatedAt;
+  const ms = at ? Date.parse(at) : NaN;
+  if (!Number.isFinite(ms)) return null;
+  return new Date(ms + 7 * 3_600_000).toISOString().slice(0, 7);
+}
+
+/** "since Oct 2026" / "ตั้งแต่ ต.ค. 2569"; empty when the month is missing or malformed. */
+export function memberSinceText(month: string | null | undefined, th = false): string {
+  const m = /^(\d{4})-(\d{2})/.exec(month ?? "");
+  if (!m) return "";
+  const y = Number(m[1]);
+  const mon = (th ? MON_TH : MON_EN)[Number(m[2]) - 1];
+  if (!mon) return "";
+  return th ? `ตั้งแต่ ${mon} ${y + 543}` : `since ${mon} ${y}`;
 }

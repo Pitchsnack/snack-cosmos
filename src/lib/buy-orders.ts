@@ -165,8 +165,8 @@ export function closesInDays(closesOn: string | null, now = Date.now()) {
   return n >= 1 && n <= 14 ? n : null;
 }
 
-const MON_EN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const MON_TH = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
+export const MON_EN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+export const MON_TH = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
 /** "30 Nov 2026" / "30 พ.ย. 2569"; a timestamp is read as its Bangkok day. */
 export function fmtDay(v: string | null | undefined, th = false, withYear = true) {
   if (!v) return "";

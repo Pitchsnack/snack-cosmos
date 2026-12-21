@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { type PublicInvestor } from "@/lib/investor-browse";
+import { memberSinceMonth, type PublicInvestor } from "@/lib/investor-browse";
 import { bandOf, bandText, sortActsFor, typeName } from "@/lib/investor-bands";
 import { newCardDays } from "@/lib/standard-card";
 
@@ -41,6 +41,9 @@ export async function loadPublicInvestors(sb: any, onlyIds?: string[]): Promise<
   const verifiedIds = new Set(((vrows ?? []) as any[]).filter((v) => v.verified).map((v) => v.investor_id));
   const managed = await (await import("@/lib/managed.server")).managedInvestorIds(sb, (rows ?? []).map((r: any) => r.id));
   const loginSteps = await (await import("@/lib/last-login.server")).investorLoginSteps(sb, userIds);
+  // "PitchSnack member since": only the month leaves the server, never the exact date.
+  const { data: accounts } = await sb.from("users").select("id, created_at").in("id", [...new Set(userIds)]);
+  const joined = new Map<string, string | null>(((accounts ?? []) as any[]).map((a) => [a.id as string, (a.created_at ?? null) as string | null]));
   return (rows ?? []).map((r: any) => {
     const bp = buyerByInv.get(r.id);
     const h = hash(r.id);
@@ -89,6 +92,7 @@ export async function loadPublicInvestors(sb: any, onlyIds?: string[]): Promise<
       ticketLabel: bandText(r.ticket_band),
       revLabel: bandText(r.revenue_min_band),
       managed: managed.has(r.id),
+      memberSince: memberSinceMonth(managed.has(r.id), joined.get(bp.user_id), r.created_at ?? bp?.created_at),
       lastLoginStep: loginSteps.get(bp.user_id) ?? null,
     };
   });

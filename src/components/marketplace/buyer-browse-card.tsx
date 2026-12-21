@@ -2,7 +2,7 @@ import { setupText } from "@/i18n/language";
 import { useState } from "react";
 import { tr } from '@/i18n/language';
 import { BadgeCheck, ChevronDown, ChevronUp, Briefcase, Building2, EyeOff, Landmark, Lock, Rocket, Sprout, User, Users } from "lucide-react";
-import { isCorporateBuyer } from "@/lib/investor-browse";
+import { isCorporateBuyer, memberSinceText } from "@/lib/investor-browse";
 import { INDIVIDUAL_TYPE, bandOf, typeName } from "@/lib/investor-bands";
 import { typeTone, type PublicBuyer } from "@/lib/buyer-profile";
 import { cn } from "@/lib/utils";
@@ -68,6 +68,8 @@ export type CardInvestor = {
   aumBand?: string | null; ticketBand?: string | null; revBand?: string | null;
   relation?: "individual" | "corporate" | "agent" | null;
   actsFor?: string[];
+  /** "YYYY-MM" the owner joined PitchSnack (public view panel only). */
+  memberSince?: string | null;
 };
 
 export type ListingStatus = "live" | "draft" | "paused";
@@ -160,10 +162,15 @@ function CardBody({ i, empty, desc, oneRow, onPart }: { i: CardInvestor; empty: 
   const [open, setOpen] = useState(false);
   const showMore = oneRow || open;
   const chips = [...i.sectors, ...i.stages, ...i.dealTypes].map(shortChip);
-  const row = (label: string, value: React.ReactNode, part?: CardPart) => (
-    <div className="flex items-start gap-2 py-[5px] text-[13px]">
-      <span className="w-[88px] shrink-0 text-[#6B7280] dark:text-muted-foreground">{label}</span>
-      <div className="min-w-0 flex-1 text-[#374151] dark:text-foreground">{value}</div>
+  const { language } = useTranslation();
+  const th = language === "th";
+  // Public view panel only: the row under Focus; the cards keep their last login instead.
+  const member = oneRow ? memberSinceText(i.memberSince, th) : "";
+  // Panel: a wider label column, and plain values start where the first chip's text starts (9px padding + 1px border).
+  const row = (label: string, value: React.ReactNode, part?: CardPart, plain?: boolean) => (
+    <div data-card-row className="flex items-start gap-2 py-[5px] text-[13px]">
+      <span className={cn("shrink-0 text-[#6B7280] dark:text-muted-foreground", oneRow ? "w-[160px] whitespace-nowrap" : "w-[88px]")}>{label}</span>
+      <div className={cn("min-w-0 flex-1 text-[#374151] dark:text-foreground", oneRow && plain && "pl-[10px]")}>{value}</div>
       {part && <PartEdit k={part} onPart={onPart} />}
     </div>
   );
@@ -182,13 +189,14 @@ function CardBody({ i, empty, desc, oneRow, onPart }: { i: CardInvestor; empty: 
       )}
       {desc && <p className="mb-3 mt-1.5 text-[14px] leading-[1.5] text-[#374151] dark:text-foreground/85">{desc}{onPart && <span className="ml-2 inline-flex align-baseline"><PartEdit k="description" onPart={onPart} /></span>}</p>}
       <div className={desc ? "" : "mt-3"}><KeyFigures i={i} empty={empty} oneRow={oneRow} onPart={onPart} /></div>
-      {showMore && (i.city || chips.length > 0) && <div className="mt-3">
-        {i.city && row(setupText("Based in"), shortCityTh(tr(i.city)), "based")}
+      {showMore && (i.city || chips.length > 0 || member) && <div className="mt-3">
+        {i.city && row(setupText("Based in"), shortCityTh(tr(i.city)), "based", true)}
         {chips.length > 0 && row(setupText("Focus"), (
           <div className="flex flex-wrap gap-1.5">
             {chips.map((c, k) => <span key={c + k} className="rounded-full border border-[#E5E7EB] bg-[#F9FAFB] px-[9px] py-0.5 text-[12px] text-[#374151] dark:border-border dark:bg-muted dark:text-foreground">{tr(c)}</span>)}
           </div>
         ), "focus")}
+        {member && <div data-member-since>{row(th ? "สมาชิก PitchSnack" : "PitchSnack member", member, undefined, true)}</div>}
       </div>}
       {!oneRow && (
         <button type="button" onClick={(e) => { e.stopPropagation(); setOpen((o) => !o); }} onKeyDown={(e) => e.stopPropagation()}

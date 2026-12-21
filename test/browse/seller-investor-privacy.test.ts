@@ -5,6 +5,7 @@ const fixture = vi.hoisted(() => ({
   tables: {} as Record<string, Row[]>,
   reads: [] as { table: string; columns: string; ids: unknown[] }[],
   allowed: true,
+  managed: [] as string[],
 }));
 
 vi.mock("@tanstack/react-start", () => ({
@@ -27,7 +28,7 @@ vi.mock("../../src/lib/workspace-scope.server", () => ({
   scopeStartupIds: async (_user: string, ids: string[]) => ids,
 }));
 vi.mock("../../src/lib/managed.server", () => ({
-  managedInvestorIds: async () => new Set<string>(),
+  managedInvestorIds: async () => new Set<string>(fixture.managed),
 }));
 vi.mock("../../src/lib/last-login.server", () => ({
   investorLoginSteps: async () => new Map<string, number>(),
@@ -117,6 +118,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date("2026-12-12T19:01:00.000Z"));
   fixture.allowed = true;
+  fixture.managed = [];
   fixture.reads = [];
   fixture.tables = {
     saved_investors: ["primary", "extra", "requested"].map((id) => ({
@@ -156,7 +158,9 @@ beforeEach(() => {
       email: `${id}@example.test`,
       short_description: `Secret description ${id}`,
       long_description: `Private long ${id}`,
+      created_at: "2026-11-30T17:30:00.000Z",
     })),
+    users: [{ id: "shared-account", created_at: "2026-10-05T03:12:45.000Z" }],
     startup_investors: [],
   };
 });
@@ -306,5 +310,30 @@ describe("seller investor profile-specific NDA privacy", () => {
     fixture.allowed = false;
     await expect(loadSellerFavourites("seller")).rejects.toThrow("Seller required");
     expect(fixture.reads).toEqual([]);
+  });
+});
+
+describe("PitchSnack member since", () => {
+  it("sends the owning account's created month and never the exact date", async () => {
+    const rows = await loadSellerFavourites("seller");
+    expect(rows.map((row) => row.memberSince)).toEqual(["2026-10", "2026-10", "2026-10"]);
+    expect(JSON.stringify(rows.filter((row) => !row.priv))).not.toMatch(
+      /2026-10-05|03:12:45|17:30:00/,
+    );
+    expect(Object.keys(rows[0]?.priv ?? {})).not.toContain("memberSince");
+  });
+
+  it("uses the profile's own created month (Bangkok) when Managed by PitchSnack", async () => {
+    fixture.managed = ["extra"];
+    const rows = await loadSellerFavourites("seller");
+    // 30 Nov 17:30 UTC is already 1 Dec in Bangkok.
+    expect(rows.find((row) => row.id === "extra")?.memberSince).toBe("2026-12");
+    expect(rows.find((row) => row.id === "primary")?.memberSince).toBe("2026-10");
+  });
+
+  it("sends no month when no date is stored", async () => {
+    fixture.tables["users"] = [];
+    const rows = await loadSellerFavourites("seller");
+    expect(rows.every((row) => row.memberSince === null)).toBe(true);
   });
 });

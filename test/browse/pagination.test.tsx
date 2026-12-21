@@ -881,6 +881,10 @@ vi.mock("@/components/marketplace/listing-panel", () => ({
     toggle: (id: string) => state.remove(id),
   }),
 }));
+// The real box draws tooltips, which need a document; this paging test renders without one.
+vi.mock("@/components/marketplace/nda-locked-box", () => ({
+  NdaLockedBox: () => <div data-name="NdaLockedBox" />,
+}));
 vi.mock("@/components/marketplace/private-investor-panel", () => ({
   PrivateInvestorPanel: (props: Record<string, unknown>) => (
     <div data-name="PrivateInvestorPanel" {...props}>

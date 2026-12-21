@@ -14,6 +14,7 @@ import {
 } from "@/components/marketplace/browse-list-view";
 import { investorListHeadings } from "@/lib/browse-list";
 import { ConnectButton } from "@/components/marketplace/connect-invite";
+import { NdaLockedBox } from "@/components/marketplace/nda-locked-box";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import {
   POPUP_ACTS,
@@ -55,7 +56,6 @@ import { ViewToggle } from "@/components/shared/view-toggle";
 import { usePersistentView } from "@/hooks/use-persistent-view";
 import { useBrowseCardOpener } from "@/hooks/use-browse-card-opener";
 import { NameAfterNdaPill, PublicInvestorCard } from "@/components/marketplace/buyer-browse-card";
-import { INDIVIDUAL_TYPE, actsForText, bandOf } from "@/lib/investor-bands";
 import {
   listBrowseInvestors,
   listSellerFavourites,
@@ -66,7 +66,6 @@ import {
   AUM_FILTER,
   REVENUE_FILTER,
   TICKET_FILTER,
-  isCorporateBuyer,
   matchAum,
   matchRevenue,
   matchTicket,
@@ -269,38 +268,6 @@ export function InvestorDetail({
   /** Replaces the star on the right of the header (Advisor view). */
   actions?: React.ReactNode;
 }) {
-  const corp = isCorporateBuyer(i.type);
-  const indiv =
-    (i.type ?? "") === INDIVIDUAL_TYPE || i.relation === "individual" || i.relation === "agent";
-  const money = (k: string | null | undefined): React.ReactNode => {
-    const b = bandOf(k);
-    return b ? (
-      <>
-        {b.label}{" "}
-        <span className="font-normal text-[#6B7280] dark:text-muted-foreground">({b.baht})</span>
-      </>
-    ) : (
-      "Not stated"
-    );
-  };
-  const rows: Array<[string, React.ReactNode]> = [
-    ["Investor type", i.actsFor?.length ? actsForText(i.actsFor) : i.type || "Not stated"],
-    ["Ticket size", money(i.ticketBand)],
-    ["Min. target revenue", money(i.revBand)],
-    ...(indiv
-      ? []
-      : [
-          [corp ? "Group revenue" : "Assets under management", money(i.aumBand)] as [
-            string,
-            React.ReactNode,
-          ],
-        ]),
-    ...(i.stages.length
-      ? [["Preferred stages", i.stages.join(", ")] as [string, React.ReactNode]]
-      : []),
-    ["Deal types", i.dealTypes.join(", ") || "Not stated"],
-    ["Investment geography", i.geography || "Not stated"],
-  ];
   return (
     <>
       {header ?? (
@@ -326,44 +293,7 @@ export function InvestorDetail({
         {lead}
         {match && <MatchBox side="seller" criteria={match} />}
         <PublicInvestorCard showManaged i={i} panel />
-        <div>
-          <h4 className="mb-1 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-            Mandate · shown as ranges
-          </h4>
-          {rows.map(([k, v]) => (
-            <div
-              key={k}
-              className="grid grid-cols-2 gap-6 border-b border-[#F0F1F4] py-2.5 text-[14px] last:border-0 dark:border-border"
-            >
-              <span className="text-[#6B7280] dark:text-muted-foreground">{k}</span>
-              <span className="text-left text-[#374151] dark:text-foreground">{v}</span>
-            </div>
-          ))}
-        </div>
-        {!lead && (
-          <div className="rounded-[12px] border border-amber-200 bg-amber-50 p-3.5 dark:border-amber-800 dark:bg-amber-950/30">
-            <div className="mb-2 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-amber-800 dark:text-amber-300">
-              <Lock className="h-3.5 w-3.5" />
-              Shown after the NDA is approved
-            </div>
-            <div className="flex flex-wrap gap-1.5">
-              {[
-                "Name & logo",
-                "Website & contacts",
-                "Decision-makers",
-                "Exact AUM & ticket",
-                "Portfolio",
-              ].map((c) => (
-                <span
-                  key={c}
-                  className="rounded-full border border-amber-200 bg-background px-2 py-0.5 text-[11.5px] text-amber-800 dark:border-amber-800 dark:text-amber-300"
-                >
-                  {c}
-                </span>
-              ))}
-            </div>
-          </div>
-        )}
+        {!lead && <NdaLockedBox />}
       </div>
     </>
   );
