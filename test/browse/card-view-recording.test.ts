@@ -93,7 +93,16 @@ describe("Browse investor own-profile recording", () => {
     fixture.role = "admin";
     fixture.control = true;
     await expect(open("person-1", ownInvestor)).resolves.toEqual({ counted: true, recorded: true });
-    expect(fixture.views).toEqual([{ investor_id: ownInvestor, user_id: "person-1" }]);
+    // Control's view keeps the page opened, never a sector (Control acts for many businesses).
+    expect(fixture.views).toEqual([
+      {
+        investor_id: ownInvestor,
+        user_id: "person-1",
+        surface: "profile",
+        viewer_sector: null,
+        country: null,
+      },
+    ]);
     expect(fixture.controlChecks).toBe(1);
   });
 
@@ -122,6 +131,14 @@ describe("Browse investor own-profile recording", () => {
       counted: true,
       recorded: true,
     });
-    expect(fixture.views).toEqual([{ investor_id: otherInvestor, user_id: "person-1" }]);
+    expect(fixture.views).toEqual([
+      {
+        investor_id: otherInvestor,
+        user_id: "person-1",
+        surface: "profile",
+        viewer_sector: null,
+        country: null,
+      },
+    ]);
   });
 });

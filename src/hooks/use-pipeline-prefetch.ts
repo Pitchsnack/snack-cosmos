@@ -9,6 +9,6 @@ export function usePipelinePrefetch() {
   return (path: string) => {
     if (persona === 'advisor') return;
     const page = PIPELINE_PAGES.find(([key]) => path.endsWith(`/${key}`))?.[0];
-    if (page) void prefetchPipelinePage(qc, persona, page);
+    if (page) void prefetchPipelinePage(qc, persona, page === 'overview' ? 'all-deals' : page);
   };
 }

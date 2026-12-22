@@ -12,7 +12,7 @@ import {
   PIPELINE_PAGES,
   signedPipelineOpen,
   pipelineStep,
-  type PipelinePageKey,
+  type PipelineListPage,
 } from "@/lib/pipeline-pages";
 import { setDealWatchlist, type PipelineRow } from "@/lib/pipeline.functions";
 import { TrackingCard } from "./workspace-cards";
@@ -61,7 +61,7 @@ export function PipelineWorkspacePage({
   viewChoice,
   clientChoice,
 }: {
-  page: PipelinePageKey;
+  page: PipelineListPage;
   deal?: string;
   openId?: string;
   pageNumber?: number;

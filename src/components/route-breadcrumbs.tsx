@@ -62,6 +62,7 @@ const PATH_LABELS: Record<string, string> = {
   "/marketplace/invitations": "NDA Invitations",
   "/marketplace/advisors": "Browse advisors",
   "/marketplace/pipeline": "Pipeline",
+  "/marketplace/pipeline/overview": "Overview",
   "/marketplace/pipeline/invitations": "NDA Invitations",
   "/marketplace/pipeline/all-deals": "All deals",
   "/marketplace/pipeline/watchlist": "Deal watchlist",
@@ -102,7 +103,7 @@ function resolveLabel(pathTemplate: string) {
 
 export function RouteBreadcrumbs({ className, placement }: { className?: string; placement?: "row" | "bar" }) {
   const {language,t}=useTranslation();
-  const pipelineTh:Record<string,string>={Pipeline:"ไปป์ไลน์","NDA Invitations":"คำเชิญ NDA","All deals":"ดีลทั้งหมด","Deal watchlist":"ดีลที่ติดตาม","Deal status":"สถานะดีล",History:"ประวัติ",Reports:"รายงาน"};
+  const pipelineTh:Record<string,string>={Pipeline:"ไปป์ไลน์",Overview:"ภาพรวม","NDA Invitations":"คำเชิญ NDA","All deals":"ดีลทั้งหมด","Deal watchlist":"ดีลที่ติดตาม","Deal status":"สถานะดีล",History:"ประวัติ",Reports:"รายงาน"};
   const crumb=(label:string)=>language==="th" ? (label === "Pipeline" ? t(label) : pipelineTh[label]??t(label)) : label;
   const matches = useRouterState({ select: (s) => s.matches as AnyRouteMatch[] });
   const isMarketplace = useIsMarketplace();

@@ -254,23 +254,25 @@ export function MessagesPage({ adminView = false }: { adminView?: boolean }) {
 }
 
 /** The same Messages chat, with no conversation-navigation controls. */
-export function LockedDealChat({ p, as, initialDraft, onClose }: { p: PipelineRow; as: Side; initialDraft?: string; onClose: () => void }) {
+export function LockedDealChat({ p, as, initialDraft, onClose, unread }: { p: PipelineRow; as: Side; initialDraft?: string; onClose: () => void; /** Unread messages when it opened: a New divider goes above the first of them. */ unread?: number }) {
   const c: Conv = { key: `p:${p.id}`, kind: 'p', p, adv: null, meta: null,
     name: as === 'seller' ? p.parties.buyerOrg : p.parties.sellerCompany,
     person: as === 'seller' ? p.parties.buyerName : p.parties.sellerName,
     sub: p.counterparty.sub, codeName: p.parties.codeName, who: null,
     unread: 0, last: null, startAt: p.ndaApprovedAt };
-  return <Chat c={c} as={as} panel={false} setPanel={() => {}} onBack={() => {}} hiddenMobile={false} popupClose={onClose} {...(initialDraft ? { initialDraft } : {})} />;
+  return <Chat c={c} as={as} panel={false} setPanel={() => {}} onBack={() => {}} hiddenMobile={false} popupClose={onClose} {...(initialDraft ? { initialDraft } : {})} {...(unread ? { newCount: unread } : {})} />;
 }
 
 type Item =
   | { kind: "day"; id: string; label: string }
+  | { kind: "new"; id: string }
   | { kind: "event"; id: string; text: string; link: string | null; open: Dialog }
   | { kind: "group"; id: string; sender: string; mine: boolean; msgs: ThreadMessage[] }
   | { kind: "card"; id: string; card: { t: "q"; x: EnquiryThread["enquiries"][number] } | { t: "r"; x: EnquiryThread["proposals"][number] } };
 
-function Chat({ c, as, adminView = false, panel, setPanel, onBack, hiddenMobile, popupClose, initialDraft }: { c: Conv; as: Role; adminView?: boolean; panel: boolean; setPanel: (b: boolean) => void; onBack: () => void; hiddenMobile: boolean; popupClose?: () => void; initialDraft?: string }) {
+function Chat({ c, as, adminView = false, panel, setPanel, onBack, hiddenMobile, popupClose, initialDraft, newCount = 0 }: { c: Conv; as: Role; adminView?: boolean; panel: boolean; setPanel: (b: boolean) => void; onBack: () => void; hiddenMobile: boolean; popupClose?: () => void; initialDraft?: string; newCount?: number }) {
   const popup = !!popupClose;
+  const { language: chatLang } = useTranslation();
   const drafts = useChatDrafts();
   const draftId = draftKey(as === "buyer" ? "buyer" : "seller", c.p?.id ?? c.key);
   const [contact, setContact] = useState<Member | null>(null);
@@ -305,6 +307,14 @@ function Chat({ c, as, adminView = false, panel, setPanel, onBack, hiddenMobile,
   const others = members.filter((m) => m.role !== myRole).sort((a, b) => Number(b.main) - Number(a.main) || a.name.localeCompare(b.name));
   const mine = members.filter((m) => m.role === myRole).sort((a, b) => (a.id === (data as any)?.meId ? -1 : 0) - (b.id === (data as any)?.meId ? -1 : 0) || a.name.localeCompare(b.name));
   const lastIn = [...msgs].reverse().find((m) => !m.mine)?.at;
+  // The first message that was unread when the chat opened; fixed once, so reading it does not move the divider.
+  const newId = useRef<string | null | undefined>(undefined);
+  if (newId.current === undefined && data) {
+    const incoming = msgs.filter((m) => !m.mine);
+    newId.current = newCount > 0 ? incoming[Math.max(0, incoming.length - newCount)]?.id ?? null : null;
+    if (newId.current) atEnd.current = false;
+  }
+  const firstNew = newId.current ?? null;
 
   useEffect(() => {
     if (!data) return;
@@ -338,13 +348,20 @@ function Chat({ c, as, adminView = false, panel, setPanel, onBack, hiddenMobile,
       if (x.t === "e") out.push({ kind: "event", ...x.e });
       else if (x.t === "q" || x.t === "r") out.push({ kind: "card", id: x.id, card: x } as any);
       else {
+        if (x.m.id === firstNew) out.push({ kind: "new", id: "new" });
         const prev = out[out.length - 1];
         if (prev?.kind === "group" && prev.sender === x.m.senderId) prev.msgs.push(x.m);
         else out.push({ kind: "group", id: x.m.id, sender: x.m.senderId, mine: x.m.mine, msgs: [x.m] });
       }
     }
     return out;
-  }, [msgs, c.p, c.kind, seller, data?.events, enq]);
+  }, [msgs, c.p, c.kind, seller, data?.events, enq, firstNew]);
+  useEffect(() => {
+    if (!firstNew) return;
+    const mark = scroller.current?.querySelector<HTMLElement>("[data-chat-new]");
+    const box = scroller.current;
+    if (mark && box) box.scrollTop = Math.max(0, box.scrollTop + mark.getBoundingClientRect().top - box.getBoundingClientRect().top - 12);
+  }, [firstNew]);
   // Sent / Seen go under the latest group from my side (me or a colleague).
   const ourLast = [...msgs].reverse().find((m) => m.mine || (members.length > 0 && sameSide(m.senderId)));
 
@@ -496,6 +513,7 @@ function Chat({ c, as, adminView = false, panel, setPanel, onBack, hiddenMobile,
           {error && <p role="alert" className="text-destructive">{tr('Private profile unavailable.')}</p>}
           {items.map((it) => {
             if (it.kind === "day") return <div key={it.id} className="py-3 text-center text-[11.5px] font-medium text-[#9CA3AF]">{tr(it.label)}</div>;
+            if (it.kind === "new") return <div key={it.id} data-chat-new role="separator" className="my-2 flex items-center gap-2 text-[11.5px] font-bold uppercase tracking-[.06em] text-[#B45309] before:h-px before:flex-1 before:bg-[#F2A93B] after:h-px after:flex-1 after:bg-[#F2A93B]">{chatLang === "th" ? "ใหม่" : "New"}</div>;
             if (it.kind === "card" && enq)
               return it.card.t === "q"
                 ? <EnquiryCardView key={it.id} t={enq} card={it.card.x} seen={!!it.card.x.readAt} />

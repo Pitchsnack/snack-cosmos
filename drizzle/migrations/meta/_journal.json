@@ -1268,6 +1268,13 @@
       "when": 1797468808945,
       "tag": "0180_listing_and_investor_profile_views",
       "breakpoints": true
+    },
+    {
+      "idx": 181,
+      "version": "7",
+      "when": 1797955720082,
+      "tag": "0181_pipeline_overview_views_and_alerts",
+      "breakpoints": true
     }
   ]
 }

@@ -90,6 +90,9 @@ export const getHubReport = createServerFn({ method: "POST" })
         via: "yours",
       });
       if (error) throw new Error("The report opening could not be logged");
+      const investorId = (p as { investor_id?: string | null }).investor_id;
+      if (investorId)
+        await (await import("./card-views.server")).recordVerificationView(investorId, context.userId);
       return result;
     }
     const { sb, companyId, p } = await hubScope(
@@ -129,6 +132,9 @@ export const getHubReport = createServerFn({ method: "POST" })
         .update({ report_viewed_at: now })
         .eq("id", p.id);
       if (trackerError) throw new Error("Report tracker could not be saved");
+      const listingId = (p as { hidden_profile_id?: string | null }).hidden_profile_id;
+      if (listingId)
+        await (await import("./card-views.server")).recordFinancialView(listingId, context.userId);
       const { error } = await sb.from("report_open_events").insert({
         company_id: companyId,
         pipeline_id: p.id,

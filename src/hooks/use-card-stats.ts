@@ -4,6 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import {
   getBrowseCardStats,
   getMyCardOpens,
+  recordBrowseCardTime,
   recordBrowseCardView,
 } from "@/lib/card-views.functions";
 import {
@@ -41,14 +42,29 @@ export function useMyCardOpens(kind: CardViewKind, enabled = true): CardOpens {
 }
 
 /** Tells the server the card is open (once per card per page visit); the server decides who counts. */
-export function useRecordCardView(kind: CardViewKind, id: string | null | undefined) {
+export function useRecordCardView(
+  kind: CardViewKind,
+  id: string | null | undefined,
+  surface?: "teaser" | "listing" | "profile",
+) {
   const fn = useServerFn(recordBrowseCardView);
+  const timeFn = useServerFn(recordBrowseCardTime);
+  // How long the card stayed open, sent when it closes; the server adds it to today's view.
+  useEffect(() => {
+    if (!id) return;
+    const start = Date.now();
+    return () => {
+      const seconds = Math.round((Date.now() - start) / 1000);
+      if (seconds >= 2)
+        timeFn({ data: { kind, id, seconds, ...(surface ? { surface } : {}) } }).catch(() => {});
+    };
+  }, [kind, id, surface, timeFn]);
   const qc = useQueryClient();
   const sent = useRef(new Set<string>());
   useEffect(() => {
     if (!id || sent.current.has(id)) return;
     sent.current.add(id);
-    fn({ data: { kind, id } })
+    fn({ data: { kind, id, ...(surface ? { surface } : {}) } })
       .then((r) => {
         if (r.counted) void qc.invalidateQueries({ queryKey: ["card-stats", kind] });
         if (!r.recorded) return;
@@ -60,5 +76,5 @@ export function useRecordCardView(kind: CardViewKind, id: string | null | undefi
         else void qc.invalidateQueries({ queryKey: ["card-opens", kind] });
       })
       .catch(() => {});
-  }, [kind, id, fn, qc]);
+  }, [kind, id, surface, fn, qc]);
 }

@@ -777,6 +777,7 @@ export const getPipelineReport = createServerFn({ method: "POST" })
       // (can_open_report / record_report_open) are kept for buyer-ordered reports later.
       await update(p.id, { report_viewed_at: new Date().toISOString() });
       await log(p.id, "report_viewed", context.userId);
+      await (await import("./card-views.server")).recordFinancialView(p.hidden_profile_id, context.userId);
       const r = await buildReport(p.startup_id);
       return { ...r, valuationShared: r.valuationShared && share.valuation, allowDownload: share.allow_download };
     }

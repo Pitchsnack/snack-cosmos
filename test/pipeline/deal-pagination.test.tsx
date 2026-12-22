@@ -237,8 +237,9 @@ describe("Pipeline deal paging rules", () => {
 });
 
 describe("Option B report access", () => {
-  it("keeps four navigable Pipeline pages without the retired Reports page", () => {
+  it("keeps Overview first, then the four list pages, without the retired Reports page", () => {
     expect(PIPELINE_PAGES.map(([key]) => key)).toEqual([
+      "overview",
       "invitations",
       "all-deals",
       "watchlist",

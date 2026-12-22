@@ -164,6 +164,8 @@ export type BuyerInvitation = NdaHistoryFields & {
   ndaAt: string | null; approvedAt: string | null; pipelineId: string | null;
   name: string; refNo: string | null; companyName: string | null;
   inviteCount: number; firstDeclinedAt: string | null; buyerOrg: string | null;
+  /** The buyer's own investor profile this invitation belongs to. */
+  clientId?: string | null;
   /** Public listing (Browse teaser); null once the listing is no longer live. */
   teaser: any | null;
 };
@@ -206,6 +208,7 @@ export const listMyInvitations = createServerFn({ method: "GET" })
         name: t?.listing?.codeName || hp?.code_name || hp?.ref_no || "Listing", refNo: hp?.ref_no ?? null,
         companyName: status === "approved" ? nameBy.get(hp?.startup_id) ?? null : null,
         inviteCount: inv.id===pipe?.id ? 1 : inv.invite_count ?? 1, firstDeclinedAt: inv.first_declined_at ?? null, buyerOrg,
+        clientId: inv.investor_id ?? pipe?.investor_id ?? null,
         teaser: t,
         ...(await ndaHistory(sb,inv,pipe)),
       };
@@ -299,6 +302,8 @@ export type SellerInvitation = NdaHistoryFields & {
   ndaAt: string | null; approvedAt: string | null; declinedAt: string | null; pipelineId: string | null;
   inviteCount: number; firstDeclinedAt: string | null;
   listingName: string; listingRef: string | null; companyName: string | null;
+  /** The seller's own business this invitation belongs to. */
+  clientId?: string | null;
   /** Public investor card; null once their profile is unpublished. */
   investor: import("@/lib/investor-browse").PublicInvestor | null;
   /** Real name, only while the NDA is approved and valid. */
@@ -372,6 +377,7 @@ async function sellerRows(userId: string): Promise<SellerInvitation[]> {
       inviteCount: inv.id===pipe?.id ? 1 : inv.invite_count ?? 1, firstDeclinedAt: inv.first_declined_at ?? null,
       listingName: hp?.code_name || hp?.ref_no || "Listing", listingRef: hp?.ref_no ?? null,
       companyName: nameBy.get(inv.startup_id) ?? null,
+      clientId: inv.startup_id ?? hp?.startup_id ?? null,
       investor: status === "closed" && ["profile_unpublished","listing_not_live"].includes(closedReason??"") ? null : publicInvestor,
       investorName: null,
       ...(await ndaHistory(sb,inv,pipe)),

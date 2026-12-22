@@ -4733,20 +4733,35 @@ export type Database = {
       }
       investor_profile_views: {
         Row: {
+          country: string | null
+          created_at: string
           day: string
           investor_id: string
+          seconds: number
+          surface: string
           user_id: string
+          viewer_sector: string | null
         }
         ComputedFields: never
         Insert: {
+          country?: string | null
+          created_at?: string
           day?: string
           investor_id: string
+          seconds?: number
+          surface?: string
           user_id: string
+          viewer_sector?: string | null
         }
         Update: {
+          country?: string | null
+          created_at?: string
           day?: string
           investor_id?: string
+          seconds?: number
+          surface?: string
           user_id?: string
+          viewer_sector?: string | null
         }
         Relationships: [
           {
@@ -5351,20 +5366,35 @@ export type Database = {
       }
       listing_views: {
         Row: {
+          country: string | null
+          created_at: string
           day: string
           hidden_profile_id: string
+          seconds: number
+          surface: string
           user_id: string
+          viewer_type: string | null
         }
         ComputedFields: never
         Insert: {
+          country?: string | null
+          created_at?: string
           day?: string
           hidden_profile_id: string
+          seconds?: number
+          surface?: string
           user_id: string
+          viewer_type?: string | null
         }
         Update: {
+          country?: string | null
+          created_at?: string
           day?: string
           hidden_profile_id?: string
+          seconds?: number
+          surface?: string
           user_id?: string
+          viewer_type?: string | null
         }
         Relationships: [
           {
@@ -5724,6 +5754,28 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      pipeline_alert_dismissals: {
+        Row: {
+          created_at: string
+          item_key: string
+          side: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          item_key: string
+          side: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          item_key?: string
+          side?: string
+          user_id?: string
+        }
+        Relationships: []
       }
       plan_changes: {
         Row: {

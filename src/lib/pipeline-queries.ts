@@ -4,7 +4,7 @@ import { listMyInvitations, listSellerInvitations, type BuyerInvitation, type Se
 import { getPipelineReportSummaries } from './reports-hub.functions';
 import { getMyPlanStrip } from './plan.functions';
 import { applicationsToCheck } from './buy-orders.functions';
-import { type PipelinePageKey } from './pipeline-pages';
+import { type PipelineListPage } from './pipeline-pages';
 
 export function pipelineQueryOptions(as: 'seller' | 'buyer') {
   return {
@@ -15,7 +15,7 @@ export function pipelineQueryOptions(as: 'seller' | 'buyer') {
   };
 }
 
-export async function prefetchPipelinePage(qc: QueryClient, as: 'seller' | 'buyer', page: PipelinePageKey) {
+export async function prefetchPipelinePage(qc: QueryClient, as: 'seller' | 'buyer', page: PipelineListPage) {
   const q = pipelineQueryOptions(as);
   const jobs = [qc.prefetchQuery(q.deals), qc.prefetchQuery(q.stars), qc.prefetchQuery(q.invites), qc.prefetchQuery(q.reports)];
   if (page === 'invitations') {

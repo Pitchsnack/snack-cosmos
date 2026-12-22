@@ -8,6 +8,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { NO_OPENS, keepsOpens, recordsView } from "@/lib/card-stats";
 
 const kind = z.enum(["investor", "listing"]);
+const surface = z.enum(["teaser", "listing", "profile"]);
 
 /** { [card id]: { views, connected } } for the page's cards. No names or ids of people. */
 export const getBrowseCardStats = createServerFn({ method: "GET" })
@@ -44,15 +45,57 @@ export const getMyCardOpens = createServerFn({ method: "GET" })
  */
 export const recordBrowseCardView = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => z.object({ kind, id: z.string().uuid() }).parse(d))
+  .inputValidator((d) =>
+    z.object({ kind, id: z.string().uuid(), surface: surface.optional() }).parse(d),
+  )
   .handler(async ({ data, context }) => {
     const { roleOf } = await import("@/lib/plan-access.server");
     const role = await roleOf(context.userId);
-    const { admin, isControl, recordCardView } = await import("@/lib/card-views.server");
+    const { admin, isControl, recordCardView, viewerGroup } =
+      await import("@/lib/card-views.server");
     const sb = await admin();
     const counts = recordsView(data.kind, role);
     const control = !counts && role === "admin" && (await isControl(sb, context.userId));
     if (!keepsOpens(data.kind, role, control)) return { counted: false, recorded: false };
-    const r = await recordCardView(sb, data.kind, data.id, context.userId, control);
+    // Kept for Pipeline › Overview's counts: the page, the viewer's kind and country, never who.
+    let country: string | null = null;
+    try {
+      const { getRequestHeader } = await import("@tanstack/react-start/server");
+      const code = getRequestHeader("cf-ipcountry")?.toUpperCase() ?? "";
+      country = /^[A-Z]{2}$/.test(code) && code !== "XX" && code !== "T1" ? code : null;
+    } catch {
+      country = null;
+    }
+    const r = await recordCardView(sb, data.kind, data.id, context.userId, control, {
+      ...(data.surface ? { surface: data.surface } : {}),
+      group: control ? null : await viewerGroup(sb, data.kind, context.userId),
+      country,
+    });
     return { counted: r.first, recorded: r.recorded };
+  });
+
+/** The card was closed: adds the seconds it was open to today's view. Counts nobody who is not recorded. */
+export const recordBrowseCardTime = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) =>
+    z
+      .object({
+        kind,
+        id: z.string().uuid(),
+        surface: surface.optional(),
+        seconds: z.number().min(1).max(86_400),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { admin, addCardTime } = await import("@/lib/card-views.server");
+    await addCardTime(
+      await admin(),
+      data.kind,
+      data.id,
+      context.userId,
+      data.surface,
+      data.seconds,
+    );
+    return { ok: true };
   });

@@ -2,6 +2,9 @@ import { createFileRoute } from "@tanstack/react-router";
 import { MessagesPage } from "@/components/messages/messages-page";
 
 export const Route = createFileRoute("/_authenticated/marketplace/messages")({
+  // The chat to open, e.g. from Pipeline › Overview; the page reads it once when it loads.
+  validateSearch: (s: Record<string, unknown>): { thread?: string } =>
+    typeof s["thread"] === "string" ? { thread: s["thread"] } : {},
   head: () => ({
     meta: [
       { title: "Messages — PitchSnack" },

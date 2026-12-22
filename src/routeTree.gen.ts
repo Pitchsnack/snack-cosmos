@@ -123,6 +123,7 @@ import { Route as AuthenticatedMarketplacePipelineIndexRouteImport } from './rou
 import { Route as AuthenticatedMarketplacePipelineAllDealsRouteImport } from './routes/_authenticated/marketplace.pipeline.all-deals'
 import { Route as AuthenticatedMarketplacePipelineHistoryRouteImport } from './routes/_authenticated/marketplace.pipeline.history'
 import { Route as AuthenticatedMarketplacePipelineInvitationsRouteImport } from './routes/_authenticated/marketplace.pipeline.invitations'
+import { Route as AuthenticatedMarketplacePipelineOverviewRouteImport } from './routes/_authenticated/marketplace.pipeline.overview'
 import { Route as AuthenticatedMarketplacePipelineReportsRouteImport } from './routes/_authenticated/marketplace.pipeline.reports'
 import { Route as AuthenticatedMarketplacePipelineStatusRouteImport } from './routes/_authenticated/marketplace.pipeline.status'
 import { Route as AuthenticatedMarketplacePipelineWatchlistRouteImport } from './routes/_authenticated/marketplace.pipeline.watchlist'
@@ -787,6 +788,12 @@ const AuthenticatedMarketplacePipelineInvitationsRoute =
     path: '/invitations',
     getParentRoute: () => AuthenticatedMarketplacePipelineRoute,
   } as any)
+const AuthenticatedMarketplacePipelineOverviewRoute =
+  AuthenticatedMarketplacePipelineOverviewRouteImport.update({
+    id: '/overview',
+    path: '/overview',
+    getParentRoute: () => AuthenticatedMarketplacePipelineRoute,
+  } as any)
 const AuthenticatedMarketplacePipelineReportsRoute =
   AuthenticatedMarketplacePipelineReportsRouteImport.update({
     id: '/reports',
@@ -1008,6 +1015,7 @@ export interface FileRoutesByFullPath {
   '/marketplace/pipeline/all-deals': typeof AuthenticatedMarketplacePipelineAllDealsRoute
   '/marketplace/pipeline/history': typeof AuthenticatedMarketplacePipelineHistoryRoute
   '/marketplace/pipeline/invitations': typeof AuthenticatedMarketplacePipelineInvitationsRoute
+  '/marketplace/pipeline/overview': typeof AuthenticatedMarketplacePipelineOverviewRoute
   '/marketplace/pipeline/reports': typeof AuthenticatedMarketplacePipelineReportsRoute
   '/marketplace/pipeline/status': typeof AuthenticatedMarketplacePipelineStatusRoute
   '/marketplace/pipeline/watchlist': typeof AuthenticatedMarketplacePipelineWatchlistRoute
@@ -1129,6 +1137,7 @@ export interface FileRoutesByTo {
   '/marketplace/pipeline/all-deals': typeof AuthenticatedMarketplacePipelineAllDealsRoute
   '/marketplace/pipeline/history': typeof AuthenticatedMarketplacePipelineHistoryRoute
   '/marketplace/pipeline/invitations': typeof AuthenticatedMarketplacePipelineInvitationsRoute
+  '/marketplace/pipeline/overview': typeof AuthenticatedMarketplacePipelineOverviewRoute
   '/marketplace/pipeline/reports': typeof AuthenticatedMarketplacePipelineReportsRoute
   '/marketplace/pipeline/status': typeof AuthenticatedMarketplacePipelineStatusRoute
   '/marketplace/pipeline/watchlist': typeof AuthenticatedMarketplacePipelineWatchlistRoute
@@ -1265,6 +1274,7 @@ export interface FileRoutesById {
   '/_authenticated/marketplace/pipeline/all-deals': typeof AuthenticatedMarketplacePipelineAllDealsRoute
   '/_authenticated/marketplace/pipeline/history': typeof AuthenticatedMarketplacePipelineHistoryRoute
   '/_authenticated/marketplace/pipeline/invitations': typeof AuthenticatedMarketplacePipelineInvitationsRoute
+  '/_authenticated/marketplace/pipeline/overview': typeof AuthenticatedMarketplacePipelineOverviewRoute
   '/_authenticated/marketplace/pipeline/reports': typeof AuthenticatedMarketplacePipelineReportsRoute
   '/_authenticated/marketplace/pipeline/status': typeof AuthenticatedMarketplacePipelineStatusRoute
   '/_authenticated/marketplace/pipeline/watchlist': typeof AuthenticatedMarketplacePipelineWatchlistRoute
@@ -1401,6 +1411,7 @@ export interface FileRouteTypes {
     | '/marketplace/pipeline/all-deals'
     | '/marketplace/pipeline/history'
     | '/marketplace/pipeline/invitations'
+    | '/marketplace/pipeline/overview'
     | '/marketplace/pipeline/reports'
     | '/marketplace/pipeline/status'
     | '/marketplace/pipeline/watchlist'
@@ -1522,6 +1533,7 @@ export interface FileRouteTypes {
     | '/marketplace/pipeline/all-deals'
     | '/marketplace/pipeline/history'
     | '/marketplace/pipeline/invitations'
+    | '/marketplace/pipeline/overview'
     | '/marketplace/pipeline/reports'
     | '/marketplace/pipeline/status'
     | '/marketplace/pipeline/watchlist'
@@ -1657,6 +1669,7 @@ export interface FileRouteTypes {
     | '/_authenticated/marketplace/pipeline/all-deals'
     | '/_authenticated/marketplace/pipeline/history'
     | '/_authenticated/marketplace/pipeline/invitations'
+    | '/_authenticated/marketplace/pipeline/overview'
     | '/_authenticated/marketplace/pipeline/reports'
     | '/_authenticated/marketplace/pipeline/status'
     | '/_authenticated/marketplace/pipeline/watchlist'
@@ -2510,6 +2523,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedMarketplacePipelineInvitationsRouteImport
       parentRoute: typeof AuthenticatedMarketplacePipelineRoute
     }
+    '/_authenticated/marketplace/pipeline/overview': {
+      id: '/_authenticated/marketplace/pipeline/overview'
+      path: '/overview'
+      fullPath: '/marketplace/pipeline/overview'
+      preLoaderRoute: typeof AuthenticatedMarketplacePipelineOverviewRouteImport
+      parentRoute: typeof AuthenticatedMarketplacePipelineRoute
+    }
     '/_authenticated/marketplace/pipeline/reports': {
       id: '/_authenticated/marketplace/pipeline/reports'
       path: '/reports'
@@ -2752,6 +2772,7 @@ interface AuthenticatedMarketplacePipelineRouteChildren {
   AuthenticatedMarketplacePipelineAllDealsRoute: typeof AuthenticatedMarketplacePipelineAllDealsRoute
   AuthenticatedMarketplacePipelineHistoryRoute: typeof AuthenticatedMarketplacePipelineHistoryRoute
   AuthenticatedMarketplacePipelineInvitationsRoute: typeof AuthenticatedMarketplacePipelineInvitationsRoute
+  AuthenticatedMarketplacePipelineOverviewRoute: typeof AuthenticatedMarketplacePipelineOverviewRoute
   AuthenticatedMarketplacePipelineReportsRoute: typeof AuthenticatedMarketplacePipelineReportsRoute
   AuthenticatedMarketplacePipelineStatusRoute: typeof AuthenticatedMarketplacePipelineStatusRoute
   AuthenticatedMarketplacePipelineWatchlistRoute: typeof AuthenticatedMarketplacePipelineWatchlistRoute
@@ -2766,6 +2787,8 @@ const AuthenticatedMarketplacePipelineRouteChildren: AuthenticatedMarketplacePip
       AuthenticatedMarketplacePipelineHistoryRoute,
     AuthenticatedMarketplacePipelineInvitationsRoute:
       AuthenticatedMarketplacePipelineInvitationsRoute,
+    AuthenticatedMarketplacePipelineOverviewRoute:
+      AuthenticatedMarketplacePipelineOverviewRoute,
     AuthenticatedMarketplacePipelineReportsRoute:
       AuthenticatedMarketplacePipelineReportsRoute,
     AuthenticatedMarketplacePipelineStatusRoute:

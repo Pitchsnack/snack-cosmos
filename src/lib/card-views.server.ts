@@ -166,6 +166,7 @@ export async function recordCardView(
   id: string,
   userId: string,
   control = false,
+  extra: ViewExtra = {},
 ): Promise<{ recorded: boolean; first: boolean }> {
   const none = { recorded: false, first: false };
   if (kind === "investor") {
@@ -178,12 +179,16 @@ export async function recordCardView(
       .select("user_id", { count: "exact", head: true })
       .eq("investor_id", id)
       .eq("user_id", userId);
-    const { error } = await sb
-      .from("investor_profile_views")
-      .upsert(
-        { investor_id: id, user_id: userId },
-        { onConflict: "investor_id,user_id,day", ignoreDuplicates: true },
-      );
+    const { error } = await sb.from("investor_profile_views").upsert(
+      {
+        investor_id: id,
+        user_id: userId,
+        surface: extra.surface === "verification" ? "verification" : "profile",
+        viewer_sector: extra.group ?? null,
+        country: extra.country ?? null,
+      },
+      { onConflict: "investor_id,user_id,day,surface", ignoreDuplicates: true },
+    );
     if (error) throw new Error(error.message);
     return { recorded: true, first: !count };
   }
@@ -193,12 +198,146 @@ export async function recordCardView(
     .select("user_id", { count: "exact", head: true })
     .eq("hidden_profile_id", id)
     .eq("user_id", userId);
-  const { error } = await sb
-    .from("listing_views")
-    .upsert(
-      { hidden_profile_id: id, user_id: userId },
-      { onConflict: "hidden_profile_id,user_id,day", ignoreDuplicates: true },
-    );
+  const { error } = await sb.from("listing_views").upsert(
+    {
+      hidden_profile_id: id,
+      user_id: userId,
+      surface: listingSurface(extra.surface),
+      viewer_type: extra.group ?? null,
+      country: extra.country ?? null,
+    },
+    { onConflict: "hidden_profile_id,user_id,day,surface", ignoreDuplicates: true },
+  );
   if (error) throw new Error(error.message);
   return { recorded: true, first: !count };
+}
+
+/** What Pipeline › Overview keeps with a view: the page opened and the viewer's kind and country, never who. */
+export type ViewExtra = { surface?: string; group?: string | null; country?: string | null };
+const listingSurface = (s: string | undefined) =>
+  s === "listing" || s === "financial" ? s : "teaser";
+
+/** The viewer's kind only: a buyer's investor type (listings) or a seller's company sector (profiles). */
+export async function viewerGroup(
+  sb: Sb,
+  kind: CardViewKind,
+  userId: string,
+): Promise<string | null> {
+  try {
+    if (kind === "listing") {
+      const { data: bp } = await sb
+        .from("buyer_profiles")
+        .select("investor_id")
+        .eq("user_id", userId)
+        .eq("is_primary", true)
+        .not("investor_id", "is", null)
+        .limit(1);
+      const id = bp?.[0]?.investor_id;
+      if (!id) return null;
+      const { data: inv } = await sb
+        .from("investors")
+        .select("investor_type")
+        .eq("id", id)
+        .limit(1);
+      return inv?.[0]?.investor_type ?? null;
+    }
+    const { data: su } = await sb
+      .from("startup_users")
+      .select("startup_id")
+      .eq("user_id", userId)
+      .limit(2);
+    // Someone acting for several businesses has no single sector.
+    if (!su || su.length !== 1 || !su[0]) return null;
+    const { data: st } = await sb
+      .from("startups")
+      .select("sector")
+      .eq("id", su[0].startup_id)
+      .limit(1);
+    return st?.[0]?.sector ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** Adds the time a person spent on a card they opened today; nothing happens without today's view. */
+export async function addCardTime(
+  sb: Sb,
+  kind: CardViewKind,
+  id: string,
+  userId: string,
+  surface: string | undefined,
+  seconds: number,
+): Promise<void> {
+  const add = Math.max(0, Math.min(1800, Math.round(seconds)));
+  if (!add) return;
+  const day = new Date(Date.now() + 7 * 3_600_000).toISOString().slice(0, 10);
+  if (kind === "investor") {
+    const s = surface === "verification" ? "verification" : "profile";
+    const { data } = await sb
+      .from("investor_profile_views")
+      .select("seconds")
+      .eq("investor_id", id)
+      .eq("user_id", userId)
+      .eq("day", day)
+      .eq("surface", s)
+      .limit(1);
+    if (!data?.[0]) return;
+    await sb
+      .from("investor_profile_views")
+      .update({ seconds: Math.min(3600, data[0].seconds + add) })
+      .eq("investor_id", id)
+      .eq("user_id", userId)
+      .eq("day", day)
+      .eq("surface", s);
+    return;
+  }
+  const s = listingSurface(surface);
+  const { data } = await sb
+    .from("listing_views")
+    .select("seconds")
+    .eq("hidden_profile_id", id)
+    .eq("user_id", userId)
+    .eq("day", day)
+    .eq("surface", s)
+    .limit(1);
+  if (!data?.[0]) return;
+  await sb
+    .from("listing_views")
+    .update({ seconds: Math.min(3600, data[0].seconds + add) })
+    .eq("hidden_profile_id", id)
+    .eq("user_id", userId)
+    .eq("day", day)
+    .eq("surface", s);
+}
+
+/** A buyer opened the seller's shared financial report: one "Financial summary" view of the listing. */
+export async function recordFinancialView(hiddenProfileId: string, userId: string): Promise<void> {
+  try {
+    const { roleOf } = await import("@/lib/plan-access.server");
+    const { recordsView } = await import("@/lib/card-stats");
+    if (!recordsView("listing", await roleOf(userId))) return;
+    const sb = await admin();
+    await recordCardView(sb, "listing", hiddenProfileId, userId, false, {
+      surface: "financial",
+      group: await viewerGroup(sb, "listing", userId),
+    });
+  } catch {
+    /* counting a view never blocks opening the report */
+  }
+}
+
+/** A seller opened a buyer's company report: one "Company verification" view of the investor profile. */
+export async function recordVerificationView(investorId: string, userId: string): Promise<void> {
+  try {
+    const { roleOf } = await import("@/lib/plan-access.server");
+    const { recordsView } = await import("@/lib/card-stats");
+    if (!recordsView("investor", await roleOf(userId))) return;
+    const sb = await admin();
+    await recordCardView(sb, "investor", investorId, userId, false, {
+      surface: "verification",
+      group: await viewerGroup(sb, "investor", userId),
+    });
+  } catch {
+    /* counting a view never blocks opening the report */
+  }
 }

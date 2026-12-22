@@ -361,6 +361,7 @@ function BrowseListingsPage({
   useRecordCardView(
     "listing",
     directId && teasers.some((x) => x.id === directId) ? directId : null,
+    "listing",
   );
 
   return (
