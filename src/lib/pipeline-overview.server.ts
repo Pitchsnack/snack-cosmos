@@ -63,8 +63,10 @@ export async function sellerInterest(userId: string, days: number): Promise<Inte
     sb.from("hidden_profiles").select("id, startup_id").in("startup_id", ids),
     sb.from("deal_pipelines").select("startup_id, nda_requested_at").in("startup_id", ids),
   ]);
+  // A client on this tab is a business with a listing: the set By client and the header count share.
+  const listed = new Set((hps ?? []).map((h) => h.startup_id));
   const clients = (sts ?? [])
-    .filter((s) => !s.buyer_company_reg)
+    .filter((s) => !s.buyer_company_reg && listed.has(s.id))
     .map((s) => ({ id: s.id, name: s.startup_name ?? "—" }))
     .sort((a, b) => a.name.localeCompare(b.name));
   const owner = new Map((hps ?? []).map((h) => [h.id, h.startup_id]));

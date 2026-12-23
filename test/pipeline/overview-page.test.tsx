@@ -2,10 +2,11 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PipelineRow } from "../../src/lib/pipeline.functions";
 import type { SellerInvitation } from "../../src/lib/invitations.functions";
-import { ago, deal, invitation } from "./overview-fixtures";
+import { NOW, ago, deal, invitation } from "./overview-fixtures";
 
 const state = vi.hoisted(() => ({
   lang: "en" as "en" | "th",
@@ -17,6 +18,8 @@ const state = vi.hoisted(() => ({
   removed: [] as string[],
   saves: [] as { keys: string[]; removed: boolean }[],
   nav: [] as unknown[],
+  workspace: "Control" as string | null,
+  roles: [] as string[],
 }));
 
 vi.mock("@/i18n/language", () => ({
@@ -24,7 +27,9 @@ vi.mock("@/i18n/language", () => ({
   tr: (s: string) => s,
 }));
 vi.mock("@/hooks/use-session-context", () => ({
-  useSessionContext: () => ({ data: { activeWorkspace: { tenantName: "Control" }, roles: [] } }),
+  useSessionContext: () => ({
+    data: { activeWorkspace: { tenantName: state.workspace }, roles: state.roles },
+  }),
 }));
 vi.mock("@/hooks/use-pipeline-workspace", () => ({
   usePipelineWorkspace: () => ({
@@ -87,6 +92,19 @@ vi.mock("@/components/messages/messages-page", () => ({
 import { PipelineOverviewPage } from "../../src/components/pipeline/overview-page";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+const css = readFileSync("src/styles/pipeline-overview.css", "utf8");
+const stat = {
+  views: 0,
+  prev: 0,
+  connected: 0,
+  fresh: 0,
+  back: 0,
+  seconds: 0,
+  timed: 0,
+  groups: {},
+  surfaces: {},
+  countries: {},
+};
 let root: Root | undefined;
 let host: HTMLDivElement;
 const settle = async () => {
@@ -183,9 +201,20 @@ function one() {
   state.interest = { clients: [{ id: "alpha", name: "Alpha Foods" }], by: {} };
 }
 beforeEach(() => {
-  Object.assign(state, { lang: "en", seller: true, removed: [], saves: [], nav: [] });
+  // The fixtures count days from a fixed day, so the page reads the same clock.
+  vi.spyOn(Date, "now").mockReturnValue(NOW);
+  Object.assign(state, {
+    lang: "en",
+    seller: true,
+    removed: [],
+    saves: [],
+    nav: [],
+    workspace: "Control",
+    roles: [],
+  });
 });
 afterEach(async () => {
+  vi.restoreAllMocks();
   await act(async () => root?.unmount());
   host.remove();
   document.body.innerHTML = "";
@@ -201,6 +230,61 @@ describe("Overview with several clients", () => {
     expect(
       [...host.querySelectorAll("[data-ov-panel]")].map((p) => p.getAttribute("data-ov-panel")),
     ).toEqual(["interest", "pending", "pipeline", "messages", "clients"]);
+  });
+  it("starts with Control when a Control account has no active workspace, as the switcher shows", async () => {
+    state.workspace = null;
+    state.roles = ["CONTROL"];
+    await mount();
+    expect(host.querySelector(".ov-head p")?.textContent).toBe(
+      "Control · 2 clients · 10 open deals",
+    );
+  });
+  it("the header counts the clients By client draws from, not the clients with deals", async () => {
+    state.interest = { clients: [{ id: "alpha", name: "Alpha Foods" }], by: {} };
+    await mount();
+    expect(host.querySelector(".ov-head p")?.textContent).toBe(
+      "Control · 1 clients · 10 open deals",
+    );
+  });
+  it("By client hides clients at 0, sorts by views and ends with a plain +n more after five", async () => {
+    const ids = ["a", "b", "c", "d", "e", "f", "g", "h"];
+    state.interest = {
+      clients: ids.map((id) => ({ id, name: `Client ${id}` })),
+      by: Object.fromEntries(ids.map((id, n) => [id, { ...stat, views: n === 7 ? 0 : n + 1 }])),
+    };
+    await mount();
+    const box = panel("interest").querySelector('[data-break="By client"]')!;
+    expect([...box.querySelectorAll(".ov-bar")].map((r) => r.textContent)).toEqual([
+      "Client g7",
+      "Client f6",
+      "Client e5",
+      "Client d4",
+      "Client c3",
+    ]);
+    const more = box.querySelector("[data-break-more]")!;
+    expect([more.textContent, more.tagName]).toEqual(["+2 more", "P"]);
+    expect(box.querySelector("button, a")).toBeNull();
+    // The fixed lists keep their rows at 0.
+    expect(panel("interest").querySelectorAll('[data-break="Type of buyer"] .ov-bar')).toHaveLength(
+      4,
+    );
+  });
+  it("By client is left out while no client has a view", async () => {
+    await mount();
+    expect(panel("interest").querySelector('[data-break="By client"]')).toBeNull();
+  });
+  it("Open Messages is a normal button at the left, not full width", async () => {
+    await mount();
+    const open = [...panel("messages").querySelectorAll("a.ov-btn")].at(-1)!;
+    expect(open.textContent).toBe("Open Messages");
+    expect(open.className).toBe("ov-btn ov-open-messages");
+    expect(css).toMatch(/\.ov-open-messages\{align-self:flex-start;margin-top:auto\}/);
+    expect(css).not.toMatch(/\.ov-btn[^{]*\{[^}]*width:100%/);
+  });
+  it("both columns end level: Pending and the right column stretch to the taller one", () => {
+    expect(css).toMatch(/\.ov-cols\{[^}]*align-items:stretch/);
+    expect(css).not.toMatch(/\.ov-pending\{[^}]*align-self/);
+    expect(css).toMatch(/\.ov-messages\{flex:1\}/);
   });
   it("lists aged deals, NDAs and LOIs grouped by kind, with the client on each row and the full count in the title", async () => {
     await mount();
@@ -386,13 +470,18 @@ describe("Overview with one company", () => {
     expect(panel("pending").querySelector(".ov-filter")).toBeNull();
     expect(panel("pending").querySelector("[data-pending-total]")).toBeNull();
     expect(panel("pending").textContent).toBe("Pending your response");
+    // Its height comes from the row, never from a measured inline size.
+    expect(panel("pending").querySelector("[style]")).toBeNull();
     expect(panel("clients").querySelector(".ov-tone.is-clear")?.textContent).toBe("All clear");
   });
   it("shows 0 for Interest until there are views, and No unread messages when there are none", async () => {
     state.threads = [];
     await mount();
     expect([...panel("interest").querySelectorAll(".ov-kpis b")].map((b) => b.textContent)).toEqual(
-      ["0", "0", "0", "0", "0m 00s"],
+      ["0", "0", "0", "0", "—"],
+    );
+    expect(panel("interest").querySelector('[data-kpi="time"] small')?.textContent).toBe(
+      "avg time on listing",
     );
     expect(panel("messages").textContent).toContain("No unread messages.");
   });
@@ -409,6 +498,9 @@ describe("Buyer tab and Thai", () => {
       ),
     ).toEqual(["Seller's sector", "What they opened", "Where from"]);
     expect(panel("interest").textContent).toContain("Investor profile");
+    expect(panel("interest").querySelector('[data-kpi="time"] small')?.textContent).toBe(
+      "avg time on profile",
+    );
     expect(panel("interest").textContent).toContain("Company verification");
     expect(panel("clients").querySelector(".is-head")?.textContent).toContain("Client / seller");
   });
@@ -416,6 +508,9 @@ describe("Buyer tab and Thai", () => {
     state.lang = "th";
     await mount();
     expect(host.querySelector("h1")?.textContent).toBe("ภาพรวม");
+    expect(panel("interest").querySelector('[data-kpi="time"] small')?.textContent).toBe(
+      "เวลาเฉลี่ยบนประกาศ",
+    );
     expect(host.querySelector(".ov-head p")?.textContent).toBe("Control · ดีลที่เปิดอยู่ 2 ดีล");
     expect(panel("pending").querySelector(".ov-ph b")?.textContent).toBe("รอการตอบกลับจากท่าน");
     expect(panel("pending").querySelector(".ov-card h3")?.textContent).toBe("ค้างนานเกิน 14 วัน");

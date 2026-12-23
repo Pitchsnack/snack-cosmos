@@ -6,6 +6,8 @@ import {
   buyerTypeGroup,
   changePct,
   clientTable,
+  clientViewRows,
+  EMPTY_STAT,
   fixedRows,
   interestStat,
   mergeStats,
@@ -334,7 +336,8 @@ describe("Interest", () => {
   it("connected counts requests received in the period, and time is the average of timed views", () => {
     expect(s.connected).toBe(1);
     expect(timeText(s.seconds, s.timed)).toBe("1m 30s");
-    expect(timeText(0, 0)).toBe("0m 00s");
+    // No time recorded: a dash, not a made-up zero.
+    expect(timeText(0, 0)).toBe("—");
   });
   it("where from keeps the top two then Other; nothing shows 0 views as made-up numbers", () => {
     expect(topRows({ TH: 5, SG: 2, JP: 1, other: 1 }, 2)).toEqual([
@@ -349,6 +352,26 @@ describe("Interest", () => {
       fresh: 0,
       back: 0,
     });
+  });
+  it("By client: most views first, clients at 0 hidden, the top five then how many more", () => {
+    const clients = ["a", "b", "c", "d", "e", "f", "g", "h"].map((id) => ({ id, name: id }));
+    const views = (n: number) => ({ ...EMPTY_STAT, views: n });
+    const by = { a: views(1), b: views(9), c: views(0), d: views(3), e: views(2), f: views(5) };
+    expect(clientViewRows(clients, by)).toMatchObject({
+      rows: [
+        { label: "b", count: 9 },
+        { label: "f", count: 5 },
+        { label: "d", count: 3 },
+        { label: "e", count: 2 },
+        { label: "a", count: 1 },
+      ],
+      more: 0,
+    });
+    const seven = { ...by, c: views(4), g: views(7) };
+    const cut = clientViewRows(clients, seven);
+    expect(cut.rows.map((r) => r.label)).toEqual(["b", "g", "f", "c", "d"]);
+    expect(cut.more).toBe(2);
+    expect(clientViewRows(clients, {})).toEqual({ rows: [], more: 0 });
   });
   it("All clients is the sum of the clients", () => {
     const all = mergeStats([s, s]);

@@ -437,9 +437,22 @@ export const changePct = (now: number, prev: number) =>
 export const sharePct = (part: number, whole: number) =>
   whole > 0 ? Math.round((part / whole) * 100) : 0;
 export function timeText(seconds: number, timed: number) {
-  if (!timed) return "0m 00s";
+  if (!timed) return "—";
   const avg = Math.round(seconds / timed);
   return `${Math.floor(avg / 60)}m ${String(avg % 60).padStart(2, "0")}s`;
+}
+export const CLIENT_VIEWS_PREVIEW = 5;
+/** By client: clients with views only, most views first; the first five, and how many more there are. */
+export function clientViewRows(
+  clients: readonly { id: string; name: string }[],
+  by: Record<string, InterestStat>,
+  n = CLIENT_VIEWS_PREVIEW,
+) {
+  const rows = clients
+    .map((x) => ({ id: x.id, label: x.name, count: by[x.id]?.views ?? 0 }))
+    .filter((r) => r.count > 0)
+    .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
+  return { rows: rows.slice(0, n), more: Math.max(0, rows.length - n) };
 }
 /** The biggest `n` named rows, then everything else (and anything unnamed) as Other. Always adds up. */
 export function topRows(map: Record<string, number>, n: number): { key: string; count: number }[] {

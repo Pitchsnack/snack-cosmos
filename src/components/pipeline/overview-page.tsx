@@ -24,6 +24,7 @@ import {
   SELLER_SURFACES,
   changePct,
   clientTable,
+  clientViewRows,
   daysSince,
   fixedRows,
   mergeStats,
@@ -194,31 +195,21 @@ export function PipelineOverviewPage() {
     () => clientTable({ open, items, lastMessage, names, only }),
     [open, items, lastMessage, names, only],
   );
-  const clientCount = Math.max(serverClients.length, lines.length);
-  const several = clientCount >= 2;
-  const workspace = session?.activeWorkspace.tenantName ?? (several ? "" : (lines[0]?.name ?? ""));
+  // The header counts the clients the server lists for this tab, the set By client draws from.
+  const listed = !!(interest.data ?? week.data);
+  const clientCount = listed ? serverClients.length : lines.length;
+  const several = Math.max(serverClients.length, lines.length) >= 2;
+  // The name the workspace switcher shows: the active workspace, or Control with none.
+  const workspace =
+    session?.activeWorkspace.tenantName ||
+    ((session?.roles ?? []).includes("CONTROL")
+      ? "Control"
+      : several
+        ? ""
+        : (lines[0]?.name ?? ""));
 
   const [stage, setStage] = useState<OverviewStage | null>(null);
   const [chat, setChat] = useState<{ p: PipelineRow; unread: number } | null>(null);
-  const left = useRef<HTMLDivElement>(null);
-  const right = useRef<HTMLDivElement>(null);
-  const [level, setLevel] = useState<number | null>(null);
-  // Pending grows the few pixels needed to end level with the right column, never into empty space.
-  useEffect(() => {
-    const fit = () => {
-      const a = left.current,
-        b = right.current;
-      if (!a || !b) return;
-      const gap = b.offsetHeight - (a.offsetHeight + 30);
-      setLevel(gap > 0 && gap <= 24 ? b.offsetHeight : null);
-    };
-    fit();
-    if (typeof ResizeObserver === "undefined") return;
-    const ro = new ResizeObserver(fit);
-    if (left.current) ro.observe(left.current);
-    if (right.current) ro.observe(right.current);
-    return () => ro.disconnect();
-  }, []);
 
   if (!enabled) return null;
   return (
@@ -260,7 +251,7 @@ export function PipelineOverviewPage() {
 
       <div className="ov-cols">
         <Panel name="pending" className="ov-pending">
-          <div ref={left} style={level ? { minHeight: level - 30 } : undefined}>
+          <div>
             <PendingPanel
               c={c}
               seller={seller}
@@ -271,7 +262,7 @@ export function PipelineOverviewPage() {
             />
           </div>
         </Panel>
-        <div className="ov-side" ref={right}>
+        <div className="ov-side">
           <StagePanel c={c} th={th} open={open} onOpen={setStage} />
           <MessagesPanel
             c={c}
@@ -373,16 +364,16 @@ function InterestPanel({
   };
   const label = (map: Record<string, [string, string]>, key: string) =>
     key === "other" ? other : map[key] ? c(...map[key]) : key;
-  const groups: { title: string; colour: string; rows: { label: string; count: number }[] }[] = [];
-  if (several && picked === "all")
-    groups.push({
-      title: c("By client", "ตามลูกค้า"),
-      colour: "#93C5FD",
-      rows: clients
-        .map((x) => ({ label: x.name, count: by[x.id]?.views ?? 0 }))
-        .sort((a, b) => b.count - a.count)
-        .slice(0, 6),
-    });
+  const groups: {
+    title: string;
+    colour: string;
+    rows: { label: string; count: number }[];
+    more?: number;
+  }[] = [];
+  const byClient = clientViewRows(clients, by);
+  // Clients with no views are left out, so with no views at all there is no By client list.
+  if (several && picked === "all" && byClient.rows.length > 0)
+    groups.push({ title: c("By client", "ตามลูกค้า"), colour: "#93C5FD", ...byClient });
   groups.push(
     seller
       ? {
@@ -487,15 +478,19 @@ function InterestPanel({
         </div>
         <div data-kpi="time">
           <b>{timeText(stat.seconds, stat.timed)}</b>
-          <small>{c("avg time on listing", "เวลาเฉลี่ยบนประกาศ")}</small>
+          <small>
+            {seller
+              ? c("avg time on listing", "เวลาเฉลี่ยบนประกาศ")
+              : c("avg time on profile", "เวลาเฉลี่ยบนโปรไฟล์")}
+          </small>
         </div>
       </div>
       <div className="ov-breaks">
         {groups.map((g) => (
           <div key={g.title} data-break={g.title}>
             <h4>{g.title}</h4>
-            {g.rows.map((r) => (
-              <div className="ov-bar" key={r.label}>
+            {g.rows.map((r, n) => (
+              <div className="ov-bar" key={`${n}:${r.label}`}>
                 <span title={r.label}>{r.label}</span>
                 <i>
                   <em
@@ -508,6 +503,11 @@ function InterestPanel({
                 <b>{r.count}</b>
               </div>
             ))}
+            {!!g.more && (
+              <p className="ov-foot" data-break-more>
+                {c(`+${g.more} more`, `+อีก ${g.more} ราย`)}
+              </p>
+            )}
           </div>
         ))}
       </div>
@@ -953,7 +953,7 @@ function MessagesPanel({
           )}
         </>
       )}
-      <Link className="ov-btn is-wide" to="/marketplace/messages">
+      <Link className="ov-btn ov-open-messages" to="/marketplace/messages">
         {c("Open Messages", "เปิดข้อความ")}
       </Link>
     </Panel>
