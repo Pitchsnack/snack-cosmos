@@ -1,3 +1,8 @@
+# Messages: real names, Group by client, Archive (Dec 24)
+- [x] Deal chats show client + reference instead of the code name; Group by Status | Client; per-person Archive with Archived view, unarchive on new message and automatic reasons. 51 list, 10 archive (database + server), 62 Overview, 38 Messages and 5 access/draft tests pass; build OK. Not checked on screen.
+- [ ] Waiting on Dan: automatic archive runs when the chat list loads rather than as a nightly job; confirm or ask for the job.
+- [ ] Not done: tidy the code-check findings added to the Messages page (323 → 378) and its server file (92 → 100), mostly line-length formatting.
+
 - [x] Messages: safe desktop load selection, phone no selection, named-thread links and shared header/row RolePill; 30 focused, 62 Overview and 38 Messages tests pass; build and focused code checks pass. Existing Messages-page lint findings remain. No sign-in or screen check.
 - [x] Messages: Unread · Read · No messages yet groups, unread row look, role pill, empty-chat state and PitchSnack help hat button with bubble and pop-up; 20 new tests, 62 Overview and 43 Messages regressions pass. Not checked on screen.
 # Overview chat and empty By client (Dec 24)
