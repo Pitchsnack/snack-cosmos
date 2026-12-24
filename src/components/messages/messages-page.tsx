@@ -9,7 +9,7 @@ import { listPipeline, type PipelineRow } from "@/lib/pipeline.functions";
 import { listAdvisorPipeline, type AdvDeal } from "@/lib/advisor-pipeline.functions";
 import {
   threadSummaries, threadMessages, markThreadRead, sendMessage, messageUploadUrl, messageFileUrl,
-  type MsgFile, type ThreadMessage, type DaMeta, type Member, type Role,
+  type MsgFile, type ThreadMessage, type ThreadSummary, type DaMeta, type Member, type Role,
 } from "@/lib/messages.functions";
 import { STEPS, currentStep, isCommercialDiscussion, stepDates, waitState } from "@/lib/pipeline-state";
 import { NdaDialog, LoiDialog, ReportViewer, InvestorProfile, SellerProfile } from "@/components/pipeline/pipeline-dialogs";
@@ -111,34 +111,21 @@ export function MessagesPage({ adminView = false }: { adminView?: boolean }) {
         });
       }
     }
-    for (const s of sums) {
-      const e = s.enq;
-      if (!e) continue;
-      const firm = e.isFirm;
-      out.push({
-        key: s.key, kind: "e", enq: e, meta: null, p: null, adv: null,
-        name: firm ? e.clientCompany : e.firm.name, person: null, sub: firm ? "" : e.firm.sub, codeName: null,
-        who: { label: [firm ? (e.clientSide === "seller" ? "Seller" : "Buyer") : tr("Advisor"), enqStatusLabel(e.status, firm, e.isNew), firm ? e.service : tr(e.service), ...(firm && e.toFirm ? [tr("to {firm}").replace("{firm}", e.toFirm)] : [])].join(" · "), dot: firm ? DOT[e.clientSide] : DOT.advisor },
-        unread: s.key === sel ? 0 : s.unread, last: s.last, startAt: null,
-      });
+    for (const s of sums.filter((s) => s.enq)) {
+      const c = summaryConversation(s, as, rows);
+      if (c) out.push({ ...c, unread: s.key === sel ? 0 : s.unread });
     }
-    for (const s of sums) {
-      const m = s.meta;
-      if (!m) continue;
-      const rel = relation(m, as);
-      out.push({
-        key: s.key, kind: "c", meta: m,
-        p: as === "advisor" ? null : rows.find((r) => r.id === m.dealId) ?? null,
-        adv: as === "advisor" ? advData?.deals.find((d) => d.dealId === m.dealId) ?? null : null,
-        name: m.other, person: null, sub: as === "advisor" ? "" : m.firm.sub, codeName: m.codeName,
-        who: { label: rel, dot: as === "advisor" ? DOT[m.withSide] : DOT.advisor },
-        unread: s.key === sel ? 0 : s.unread, last: s.last, startAt: m.joinedAt,
-      });
+    for (const s of sums.filter((s) => s.meta)) {
+      const c = summaryConversation(s, as, rows, advData?.deals);
+      if (c) out.push({ ...c, unread: s.key === sel ? 0 : s.unread });
     }
     const t = (c: Conv) => c.last?.at ?? c.startAt ?? "0";
     out.sort((a, b) => t(b).localeCompare(t(a)));
     const help = sums.find((s) => s.key.startsWith("a:"));
-    if (help) out.unshift({ key: help.key, kind: "a", p: null, adv: null, meta: null, who: null, name: tr("Help desk"), person: null, sub: "", codeName: null, unread: help.key === sel ? 0 : help.unread, last: help.last, startAt: null });
+    if (help) {
+      const c = summaryConversation(help, as);
+      if (c) out.unshift({ ...c, unread: help.key === sel ? 0 : help.unread });
+    }
     return out;
   }, [rows, advData, sums, as, sel, adminView, helpSums, language]);
 
@@ -250,6 +237,94 @@ export function MessagesPage({ adminView = false }: { adminView?: boolean }) {
         )}
       </div>
     </div>
+  );
+}
+
+/** Shared non-deal conversation projection for Messages and Overview. */
+function summaryConversation(
+  s: ThreadSummary,
+  as: Role,
+  rows: readonly PipelineRow[] = [],
+  deals: readonly AdvDeal[] = [],
+): Conv | null {
+  const base = {
+    key: s.key,
+    person: null,
+    p: null,
+    adv: null,
+    meta: null,
+    codeName: null,
+    unread: s.unread,
+    last: s.last,
+    startAt: null,
+  };
+  if (s.key.startsWith("a:"))
+    return { ...base, kind: "a", name: tr("Help desk"), sub: "", who: null };
+  const e = s.enq;
+  if (s.key.startsWith("e:") && e) {
+    const firm = e.isFirm;
+    return {
+      ...base,
+      kind: "e",
+      enq: e,
+      name: firm ? e.clientCompany : e.firm.name,
+      sub: firm ? "" : e.firm.sub,
+      who: {
+        label: [
+          firm ? (e.clientSide === "seller" ? "Seller" : "Buyer") : tr("Advisor"),
+          enqStatusLabel(e.status, firm, e.isNew),
+          firm ? e.service : tr(e.service),
+          ...(firm && e.toFirm ? [tr("to {firm}").replace("{firm}", e.toFirm)] : []),
+        ].join(" · "),
+        dot: firm ? DOT[e.clientSide] : DOT.advisor,
+      },
+    };
+  }
+  const m = s.meta;
+  if (s.key.startsWith("c:") && m)
+    return {
+      ...base,
+      kind: "c",
+      meta: m,
+      p: as === "advisor" ? null : (rows.find((r) => r.id === m.dealId) ?? null),
+      adv: as === "advisor" ? (deals.find((d) => d.dealId === m.dealId) ?? null) : null,
+      name: m.other,
+      sub: as === "advisor" ? "" : m.firm.sub,
+      codeName: m.codeName,
+      who: {
+        label: relation(m, as),
+        dot: as === "advisor" ? DOT[m.withSide] : DOT.advisor,
+      },
+      startAt: m.joinedAt,
+    };
+  return null;
+}
+
+/** One summary-backed Messages chat, without conversation navigation or a deal panel. */
+export function LockedThreadChat({
+  summary,
+  as,
+  onClose,
+  unread,
+}: {
+  summary: ThreadSummary;
+  as: Side;
+  onClose: () => void;
+  unread: number;
+}) {
+  const c = summaryConversation(summary, as);
+  if (!c) return null;
+  return (
+    <Chat
+      c={c}
+      as={as}
+      panel={false}
+      setPanel={() => {}}
+      onBack={() => {}}
+      hiddenMobile={false}
+      popupClose={onClose}
+      newCount={unread}
+    />
   );
 }
 
@@ -429,22 +504,57 @@ function Chat({ c, as, adminView = false, panel, setPanel, onBack, hiddenMobile,
   const pipeHref = as === "advisor" ? `/advisor/pipeline?deal=${meta?.dealId}` : `/marketplace/pipeline?deal=${meta?.dealId ?? p?.id}`;
   const shownNames = others.slice(0, 3);
 
-  const line2 = adminView && profile ? <span>{tr(cap(profile.role))} · {profile.company}</span> : c.kind === "a" ? (
-    <span>{tr("PitchSnack team · we usually reply within 1 business day")}</span>
-  ) : (
-    <>
-      {shownNames.map((m, i) => (
-        <span key={m.id}>
-          {i > 0 && <span className="text-[#9CA3AF]">, </span>}
-          {popup ? <Button variant="unstyled" size="unstyled" onClick={e => openContact(m, e.currentTarget)} className="font-semibold text-link hover:underline">{m.name}</Button> : <Link to="/marketplace/my-contact" className="font-semibold text-link hover:underline">{m.name}</Link>}
-        </span>
-      ))}
-      {others.length > 3 && <span className="text-[#9CA3AF]"> +{others.length - 3}</span>}
-      {!others.length && (c.person ?? "")}
-      {isC && meta && <> · {relation(meta, as)}</>}
-      {isE && c.enq ? <> · {enqStatusLabel(c.enq.status, c.enq.isFirm, c.enq.isNew)} · {c.enq.isFirm ? c.enq.service : tr(c.enq.service)}{c.enq.isFirm && c.enq.toFirm ? <> · {tr("to {firm}").replace("{firm}", c.enq.toFirm)}</> : null}</> : discussionStage ? <> · {tr('Negotiate & Commercial Discussion')}</> : step < 6 ? <> · {STEPS[step]}</> : <> · Completed</>}
-    </>
-  );
+  const line2 =
+    adminView && profile ? (
+      <span>
+        {tr(cap(profile.role))} · {profile.company}
+      </span>
+    ) : c.kind === "a" ? (
+      <span>{tr("PitchSnack team · we usually reply within 1 business day")}</span>
+    ) : (
+      <>
+        {shownNames.map((m, i) => (
+          <span key={m.id}>
+            {i > 0 && <span className="text-[#9CA3AF]">, </span>}
+            {popup ? (
+              <Button
+                variant="unstyled"
+                size="unstyled"
+                onClick={(e) => openContact(m, e.currentTarget)}
+                className="font-semibold text-link hover:underline"
+              >
+                {m.name}
+              </Button>
+            ) : (
+              <Link to="/marketplace/my-contact" className="font-semibold text-link hover:underline">
+                {m.name}
+              </Link>
+            )}
+          </span>
+        ))}
+        {others.length > 3 && <span className="text-[#9CA3AF]"> +{others.length - 3}</span>}
+        {!others.length && (c.person ?? "")}
+        {isC && meta && <> · {relation(meta, as)}</>}
+        {isE && c.enq ? (
+          <>
+            {" "}
+            · {enqStatusLabel(c.enq.status, c.enq.isFirm, c.enq.isNew)} ·{" "}
+            {c.enq.isFirm ? c.enq.service : tr(c.enq.service)}
+            {c.enq.isFirm && c.enq.toFirm ? (
+              <> · {tr("to {firm}").replace("{firm}", c.enq.toFirm)}</>
+            ) : null}
+          </>
+        ) : p || adv ? (
+          discussionStage ? (
+            <> · {tr("Negotiate & Commercial Discussion")}</>
+          ) : step < 6 ? (
+            <> · {STEPS[step]}</>
+          ) : (
+            <> · Completed</>
+          )
+        ) : null}
+      </>
+    );
 
   const waitText = () => {
     if (adv) {

@@ -51,6 +51,10 @@ import {
   type ChatLine,
 } from "@/lib/pipeline-overview";
 
+const LockedThreadChat = lazy(() =>
+  import("@/components/messages/messages-page").then((m) => ({ default: m.LockedThreadChat })),
+);
+
 const LockedDealChat = lazy(() =>
   import("@/components/messages/messages-page").then((m) => ({ default: m.LockedDealChat })),
 );
@@ -209,7 +213,7 @@ export function PipelineOverviewPage() {
         : (lines[0]?.name ?? ""));
 
   const [stage, setStage] = useState<OverviewStage | null>(null);
-  const [chat, setChat] = useState<{ p: PipelineRow; unread: number } | null>(null);
+  const [chat, setChat] = useState<ChatLine | null>(null);
 
   if (!enabled) return null;
   return (
@@ -270,7 +274,7 @@ export function PipelineOverviewPage() {
             rows={rows}
             seller={seller}
             several={several}
-            onChat={(p, unread) => setChat({ p, unread })}
+            onChat={setChat}
           />
         </div>
       </div>
@@ -299,9 +303,8 @@ export function PipelineOverviewPage() {
       {chat && (
         <OverviewChat
           c={c}
-          p={chat.p}
+          chat={chat}
           seller={seller}
-          unread={chat.unread}
           onClose={() => {
             setChat(null);
             void qc.invalidateQueries({ queryKey: ["messages"] });
@@ -371,8 +374,8 @@ function InterestPanel({
     more?: number;
   }[] = [];
   const byClient = clientViewRows(clients, by);
-  // Clients with no views are left out, so with no views at all there is no By client list.
-  if (several && picked === "all" && byClient.rows.length > 0)
+  // Keep the client column in place even before its first view.
+  if (several && picked === "all")
     groups.push({ title: c("By client", "ตามลูกค้า"), colour: "#93C5FD", ...byClient });
   groups.push(
     seller
@@ -489,6 +492,9 @@ function InterestPanel({
         {groups.map((g) => (
           <div key={g.title} data-break={g.title}>
             <h4>{g.title}</h4>
+            {g.title === c("By client", "ตามลูกค้า") && !g.rows.length && (
+              <p className="ov-foot">{c("No views yet.", "ยังไม่มีการเข้าชม")}</p>
+            )}
             {g.rows.map((r, n) => (
               <div className="ov-bar" key={`${n}:${r.label}`}>
                 <span title={r.label}>{r.label}</span>
@@ -905,15 +911,11 @@ function MessagesPanel({
   rows: PipelineRow[];
   seller: boolean;
   several: boolean;
-  onChat: (p: PipelineRow, unread: number) => void;
+  onChat: (chat: ChatLine) => void;
 }) {
-  const navigate = useNavigate();
   const chats = unreadChats(sums, rows, seller, c("Help desk", "ฝ่ายช่วยเหลือ"));
   const total = chats.reduce((a, x) => a + x.unread, 0);
-  const openChat = (x: ChatLine) =>
-    x.p
-      ? onChat(x.p, x.unread)
-      : void navigate({ to: "/marketplace/messages", search: { thread: x.key } });
+  const openChat = onChat;
   return (
     <Panel name="messages" className="ov-messages">
       <div className="ov-ph">
@@ -960,18 +962,16 @@ function MessagesPanel({
   );
 }
 
-/** Today's Messages chat for one deal, in a pop-up, with a way on to the Messages page. */
+/** The same Messages chat for any thread, with an explicit link to the Messages page. */
 function OverviewChat({
   c,
-  p,
+  chat,
   seller,
-  unread,
   onClose,
 }: {
   c: C;
-  p: PipelineRow;
+  chat: ChatLine;
   seller: boolean;
-  unread: number;
   onClose: () => void;
 }) {
   const opener = useRef<HTMLElement | null>(
@@ -999,16 +999,25 @@ function OverviewChat({
               </DialogTitle>
             }
           >
-            <LockedDealChat
-              p={p}
-              as={seller ? "seller" : "buyer"}
-              onClose={onClose}
-              unread={unread}
-            />
+            {chat.p ? (
+              <LockedDealChat
+                p={chat.p}
+                as={seller ? "seller" : "buyer"}
+                onClose={onClose}
+                unread={chat.unread}
+              />
+            ) : (
+              <LockedThreadChat
+                summary={chat.summary}
+                as={seller ? "seller" : "buyer"}
+                onClose={onClose}
+                unread={chat.unread}
+              />
+            )}
           </Suspense>
         </div>
         <div className="ov-dialog-foot">
-          <Link className="ov-link" to="/marketplace/messages" search={{ thread: `p:${p.id}` }}>
+          <Link className="ov-link" to="/marketplace/messages" search={{ thread: chat.key }}>
             {c("Open in Messages ›", "เปิดในหน้าข้อความ ›")}
           </Link>
         </div>

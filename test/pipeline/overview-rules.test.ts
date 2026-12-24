@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { pipelineCounts, signedPipelineOpen } from "../../src/lib/pipeline-pages";
 import { dealStageCounts } from "../../src/lib/pipeline-search";
 import {
+  unreadChats,
   AGE_DAYS,
   buyerTypeGroup,
   changePct,
@@ -389,5 +390,43 @@ describe("Interest", () => {
         null,
       ].map(buyerTypeGroup),
     ).toEqual(["pe", "strategic", "strategic", "family", "individual", "other", "other"]);
+  });
+});
+
+describe("unreadChats", () => {
+  it("filters read chats, orders unread counts then names, and matches p: rows", () => {
+    const p = deal("matched");
+    const summary = (key: string, unread: number) => ({ key, unread, last: null, meta: null });
+    const matched = summary("p:matched", 2);
+    const lines = unreadChats(
+      [
+        summary("a:read", 0),
+        summary("a:negative", -1),
+        summary("p:missing", 9),
+        summary("a:help", 4),
+        matched,
+      ],
+      [p],
+      true,
+      "Help desk",
+    );
+    expect(lines.map((x) => [x.key, x.unread])).toEqual([
+      ["a:help", 4],
+      ["p:matched", 2],
+    ]);
+    expect(lines[1]).toMatchObject({
+      p,
+      name: p.parties.buyerOrg,
+      client: p.ownCompanyName,
+      summary: matched,
+    });
+    expect(unreadChats([matched], [p], false, "Help desk")[0]?.name).toBe(p.parties.sellerCompany);
+    const tied = unreadChats(
+      [summary("p:z", 2), summary("p:a", 2)],
+      [deal("z"), deal("a")],
+      true,
+      "Help desk",
+    );
+    expect(tied.map((x) => x.key)).toEqual(["p:a", "p:z"]);
   });
 });

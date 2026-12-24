@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PipelineRow } from "../../src/lib/pipeline.functions";
+import type { ThreadSummary } from "../../src/lib/messages.functions";
 import type { SellerInvitation } from "../../src/lib/invitations.functions";
 import { NOW, ago, deal, invitation } from "./overview-fixtures";
 
@@ -73,6 +74,7 @@ vi.mock("@tanstack/react-router", () => ({
       className={className}
       onClick={(e) => {
         e.preventDefault();
+        state.nav.push({ to, ...(search ? { search } : {}) });
         onClick?.(e);
       }}
     >
@@ -84,6 +86,19 @@ vi.mock("@tanstack/react-router", () => ({
   },
 }));
 vi.mock("@/components/messages/messages-page", () => ({
+  LockedThreadChat: ({
+    summary,
+    unread,
+    onClose,
+  }: {
+    summary: ThreadSummary;
+    unread: number;
+    onClose: () => void;
+  }) => (
+    <div data-locked-thread={summary.key} data-unread={unread}>
+      <button onClick={onClose}>Close chat</button>
+    </div>
+  ),
   LockedDealChat: ({ p, unread }: { p: PipelineRow; unread?: number }) => (
     <div data-locked-chat={p.id} data-unread={unread} />
   ),
@@ -269,10 +284,22 @@ describe("Overview with several clients", () => {
       4,
     );
   });
-  it("By client is left out while no client has a view", async () => {
-    await mount();
-    expect(panel("interest").querySelector('[data-break="By client"]')).toBeNull();
-  });
+  it.each(["en", "th"] as const)(
+    "By client keeps its heading and empty line in %s",
+    async (lang) => {
+      state.lang = lang;
+      await mount();
+      const box = panel("interest").querySelector(
+        `[data-break="${lang === "en" ? "By client" : "ตามลูกค้า"}"]`,
+      )!;
+      expect(box.querySelector("h4")?.textContent).toBe(lang === "en" ? "By client" : "ตามลูกค้า");
+      expect(box.querySelector("p.ov-foot")?.textContent).toBe(
+        lang === "en" ? "No views yet." : "ยังไม่มีการเข้าชม",
+      );
+      expect(panel("interest").querySelectorAll("[data-break]")).toHaveLength(4);
+      expect(box.querySelectorAll(".ov-bar")).toHaveLength(0);
+    },
+  );
   it("Open Messages is a normal button at the left, not full width", async () => {
     await mount();
     const open = [...panel("messages").querySelectorAll("a.ov-btn")].at(-1)!;
@@ -517,3 +544,88 @@ describe("Buyer tab and Thai", () => {
     expect(panel("clients").querySelector(".ov-ph b")?.textContent).toBe("ดีลตามลูกค้า");
   });
 });
+
+describe("Overview chat clicks on both tabs", () => {
+  beforeEach(several);
+  it.each([true, false])("every non-deal row opens its pop-up, seller=%s", async (seller) => {
+    state.seller = seller;
+    state.threads = nonDealThreads();
+    await mount();
+    for (const summary of nonDealThreads()) {
+      await click(panel("messages").querySelector(`[data-chat="${summary.key}"]`));
+      const box = dialog("chat")!;
+      expect(box).not.toBeNull();
+      expect(box.querySelector("[data-locked-thread]")?.getAttribute("data-locked-thread")).toBe(
+        summary.key,
+      );
+      expect(box.querySelector("[data-locked-thread]")?.getAttribute("data-unread")).toBe(
+        String(summary.unread),
+      );
+      expect(state.nav).toEqual([]);
+      const footer = box.querySelector(".ov-dialog-foot a")!;
+      expect(footer.getAttribute("data-search")).toBe(JSON.stringify({ thread: summary.key }));
+      await click(footer);
+      expect(state.nav).toEqual([{ to: "/marketplace/messages", search: { thread: summary.key } }]);
+      state.nav = [];
+      await click(box.querySelector("button"));
+      expect(dialog("chat")).toBeNull();
+    }
+  });
+  it.each([
+    [true, true],
+    [true, false],
+    [false, true],
+    [false, false],
+  ])("Open Messages navigates, seller=%s unread=%s", async (seller, unread) => {
+    state.seller = seller;
+    state.threads = unread ? nonDealThreads() : [];
+    await mount();
+    await click(panel("messages").querySelector("a.ov-open-messages"));
+    expect(state.nav).toEqual([{ to: "/marketplace/messages" }]);
+    expect(dialog("chat")).toBeNull();
+  });
+});
+
+function nonDealThreads(): ThreadSummary[] {
+  const firm = { id: "firm", name: "Advisory firm", sub: "Bangkok" };
+  return [
+    { key: "a:help", unread: 3, last: null, meta: null },
+    {
+      key: "c:deal:seller",
+      unread: 2,
+      last: null,
+      meta: {
+        key: "c:deal:seller",
+        dealId: "deal",
+        daId: "da",
+        clientSide: "seller",
+        withSide: "seller",
+        firm,
+        other: firm.name,
+        codeName: null,
+        ref: "PS-1",
+        sellerOrg: "Seller",
+        buyerOrg: "Buyer",
+        joinedAt: ago(1),
+        expiresAt: null,
+        closed: false,
+      },
+    },
+    {
+      key: "e:enquiry",
+      unread: 1,
+      last: null,
+      meta: null,
+      enq: {
+        key: "e:enquiry",
+        firm,
+        clientCompany: "Seller",
+        clientSide: "seller",
+        status: "new",
+        service: "Legal",
+        isNew: true,
+        isFirm: false,
+      },
+    },
+  ];
+}

@@ -1,3 +1,8 @@
+# Overview chat and empty By client (Dec 24)
+- [x] Open p:/a:/c:/e: chat rows in the shared Messages pop-up; preserve thread summaries, reading and explicit Messages links.
+- [x] Keep the empty By client heading with the bilingual No views yet line.
+- [x] Pass 62 Overview tests (including real non-deal Chat), 40 Messages/contact/draft regressions and 3 message-thread access tests; TypeScript/build and changed-code checks pass. Shared Messages lint remains inherited, with fewer findings. No sign-in, browser check, data or package change.
+
 # Three test-account sign-up emails (Dec 21)
 - [x] Diagnose missing buyer11, seller11 and advisor11 codes: all three auth accounts were confirmed immediately on Dec 20; no confirmation_sent_at or managed delivery event; recipients are not suppressed and sender setup is active.
 - [x] Correct the earlier request for codes: the sign-up screen still renders the email-code step for an immediate session while starting the company check; no auth settings, accounts, packages or application code changed.

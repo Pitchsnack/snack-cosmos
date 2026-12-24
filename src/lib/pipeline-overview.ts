@@ -489,6 +489,7 @@ export const BUYER_SURFACES = ["profile", "buyorder", "verification"] as const;
 /* ── Messages ──────────────────────────────────────────────────────────── */
 
 export type ChatLine = {
+  summary: ThreadSummary;
   key: string;
   name: string;
   client: string | null;
@@ -509,6 +510,7 @@ export function unreadChats(
       const p = rows.find((r) => r.id === s.key.slice(2)) ?? null;
       if (!p) continue;
       out.push({
+        summary: s,
         key: s.key,
         name: seller ? p.parties.buyerOrg : p.parties.sellerCompany,
         client: p.ownCompanyName ?? null,
@@ -517,6 +519,7 @@ export function unreadChats(
       });
     } else if (s.enq)
       out.push({
+        summary: s,
         key: s.key,
         name: s.enq.isFirm ? s.enq.clientCompany : s.enq.firm.name,
         client: null,
@@ -524,9 +527,16 @@ export function unreadChats(
         p: null,
       });
     else if (s.meta)
-      out.push({ key: s.key, name: s.meta.other, client: null, unread: s.unread, p: null });
+      out.push({
+        summary: s,
+        key: s.key,
+        name: s.meta.other,
+        client: null,
+        unread: s.unread,
+        p: null,
+      });
     else if (s.key.startsWith("a:"))
-      out.push({ key: s.key, name: help, client: null, unread: s.unread, p: null });
+      out.push({ summary: s, key: s.key, name: help, client: null, unread: s.unread, p: null });
   }
   return out.sort((a, b) => b.unread - a.unread || a.name.localeCompare(b.name));
 }
