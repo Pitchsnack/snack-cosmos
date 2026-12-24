@@ -1,0 +1,1 @@
+- Messages list grouping, held open chat and help-bubble rules live in browser-safe messages-list.ts; PitchSnack help reuses the shared Chat (bare) inside HelpButton, never a second chat view; Admin Messages keeps its own rows.

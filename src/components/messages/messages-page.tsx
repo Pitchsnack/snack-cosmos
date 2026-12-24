@@ -20,6 +20,8 @@ import { tr, useTranslation } from "@/i18n/language";
 import { Button } from "@/components/ui/button";
 import { adminHelpSummaries, setHelpDone, type HelpProfile } from "@/lib/admin-help.functions";
 import { HatMark } from "./hat-mark";
+import { HelpButton } from "./help-button";
+import { chatGroup, countText, groupChats, type ChatGroup, type HeldChat } from "@/lib/messages-list";
 import { DialogTitle } from "@/components/ui/dialog";
 import { draftKey, saveDraft, useChatDrafts, type ChatDraft } from "./chat-drafts";
 import { tf } from "@/components/advisor-browse/enquiry-dialogs";
@@ -35,7 +37,8 @@ type Side = "seller" | "buyer";
 type Conv = {
   profile?: HelpProfile; done?: { by: string; at: string } | null; key: string; kind: "p" | "a" | "c" | "e"; enq?: EnqMeta | null; name: string; person: string | null; sub: string; codeName: string | null;
   p: PipelineRow | null; adv: AdvDeal | null; meta: DaMeta | null;
-  who: { label: string; dot: string } | null;
+  /** `role` and `rest` draw the list row: a role pill, then the rest of the line. */
+  who: { label: string; dot: string; role?: Role; rest?: string } | null;
   unread: number; last: { body: string; mine: boolean; at: string; from: string | null } | null; startAt: string | null;
 };
 type Dialog = null | "nda" | "loi" | "report" | "profile" | "advProfile" | { advNda: { dealId: string; side: Side } };
@@ -45,7 +48,12 @@ const TAG: Record<Role, string> = { seller: "bg-[#FEF3DE] text-[#8A4B06]", buyer
 const TEXT: Record<Role, string> = { seller: "text-[#8A4B06]", buyer: "text-[#4338CA]", advisor: "text-[#0F766E]" };
 const BUBBLE: Record<Role, string> = { seller: "bg-[#FEF3DE] text-[#3A2606]", buyer: "bg-[#EEF0FF] text-[#1E1B4B]", advisor: "bg-[#E0F5F2] text-[#134E4A]" };
 const SEND: Record<Role, string> = { seller: "bg-[#F6A823] text-[#0E162F]", buyer: "bg-[#4338CA] text-white", advisor: "bg-[#0F766E] text-white" };
+/** The chat list's role pill. */
+const ROW_PILL: Record<Role, string> = { seller: "bg-[#FEF3DE] text-[#8A4B06]", buyer: "bg-[#EEF2FF] text-[#3730A3]", advisor: TAG.advisor };
+const GROUP_TITLE: Record<ChatGroup, string> = { unread: "Unread · {n}", read: "Read", none: "No messages yet · {n}" };
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
+/** A fixed day and month, such as 10 Dec. */
+const dayMonth = (s: string) => new Date(s).toLocaleDateString("en-GB", { day: "numeric", month: "short" }).replace("Sept", "Sep");
 
 function initials(s: string) {
   return s.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase() || "?";
@@ -106,7 +114,7 @@ export function MessagesPage({ adminView = false }: { adminView?: boolean }) {
           name: as === "seller" ? p.parties.buyerOrg : p.parties.sellerCompany,
           person: as === "seller" ? p.parties.buyerName : p.parties.sellerName,
           sub: p.counterparty.sub, codeName: p.parties.codeName,
-          who: as === "seller" ? { label: "Buyer", dot: DOT.buyer } : { label: "Seller", dot: DOT.seller },
+          who: as === "seller" ? { label: "Buyer", dot: DOT.buyer, role: "buyer", rest: p.parties.codeName ?? "" } : { label: "Seller", dot: DOT.seller, role: "seller", rest: p.parties.codeName ?? "" },
           unread: key === sel ? 0 : sm[key]?.unread ?? 0, last: sm[key]?.last ?? null, startAt: p.ndaApprovedAt,
         });
       }
@@ -119,26 +127,37 @@ export function MessagesPage({ adminView = false }: { adminView?: boolean }) {
       const c = summaryConversation(s, as, rows, advData?.deals);
       if (c) out.push({ ...c, unread: s.key === sel ? 0 : s.unread });
     }
-    const t = (c: Conv) => c.last?.at ?? c.startAt ?? "0";
-    out.sort((a, b) => t(b).localeCompare(t(a)));
-    const help = sums.find((s) => s.key.startsWith("a:"));
-    if (help) {
-      const c = summaryConversation(help, as);
-      if (c) out.unshift({ ...c, unread: help.key === sel ? 0 : help.unread });
-    }
     return out;
   }, [rows, advData, sums, as, sel, adminView, helpSums, language]);
+  // PitchSnack help is not a row: it opens from the hat button, or in the chat area from Open in Messages.
+  const helpConv: Conv | null = useMemo(() => {
+    const help = adminView ? undefined : sums.find((s) => s.key.startsWith("a:"));
+    const c = help ? summaryConversation(help, as) : null;
+    return c && help ? { ...c, unread: help.key === sel ? 0 : help.unread } : null;
+  }, [sums, as, sel, adminView, language]);
+  const [helpOpen, setHelpOpen] = useState(false);
+  const [helpNew, setHelpNew] = useState(0);
+  const [held, setHeld] = useState<HeldChat>(null);
+  const open = (c: Conv) => { setHeld({ key: c.key, group: chatGroup(c) }); setSel(c.key); setMobileChat(true); if (!adminView) setPanel(false); };
 
   const [q, setQ] = useState("");
   const [mobileChat, setMobileChat] = useState(false);
   const [panel, setPanel] = useState(false);
-  useEffect(() => { setPanel(false); setSel(null); }, [persona]);
+  useEffect(() => { setPanel(false); setSel(null); setHeld(null); setHelpOpen(false); }, [persona]);
   const [wanted, setWanted] = useState<string | null>(() => typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("thread"));
   useEffect(() => {
-    if (wanted === "help") { const help = convs.find(c => c.kind === "a"); if (help) { setSel(help.key); setMobileChat(true); setWanted(null); return; } }
-    if (wanted && convs.some((c) => c.key === wanted)) { setSel(wanted); setMobileChat(true); setWanted(null); return; }
-    if (!sel && convs.length && !wanted) setSel(convs[0].key);
-  }, [convs, sel, wanted]);
+    if (adminView) {
+      if (wanted && convs.some((c) => c.key === wanted)) { setSel(wanted); setMobileChat(true); setWanted(null); return; }
+      if (!sel && convs.length && !wanted) setSel(convs[0].key);
+      return;
+    }
+    if (wanted && helpConv && (wanted === "help" || wanted === helpConv.key)) { setHeld(null); setSel(helpConv.key); setMobileChat(true); setWanted(null); return; }
+    const want = wanted ? convs.find((c) => c.key === wanted) : undefined;
+    if (want) { open(want); setWanted(null); return; }
+    // The first chat as the list shows it: unread, then read, then no messages yet.
+    const first = groupChats(convs)[0]?.chats[0];
+    if (!sel && first && !wanted) { setHeld({ key: first.key, group: chatGroup(first) }); setSel(first.key); }
+  }, [convs, helpConv, sel, wanted]);
 
   const [tab, setTab] = useState<"open" | "done">("open");
   const doneN = adminView ? convs.filter((c) => c.done).length : 0;
@@ -148,7 +167,8 @@ export function MessagesPage({ adminView = false }: { adminView?: boolean }) {
     if (!s) return true;
     return [c.name, c.sub, c.person, c.codeName, c.who?.label, c.last?.body].some((x) => x?.toLowerCase().includes(s));
   });
-  const current = convs.find((c) => c.key === sel) ?? null;
+  const current = (helpConv && helpConv.key === sel ? helpConv : convs.find((c) => c.key === sel)) ?? null;
+  const groups = adminView ? [] : groupChats(shown, held);
 
   const card = useRef<HTMLDivElement>(null);
   const [cardH, setCardH] = useState<number | null>(null);
@@ -169,8 +189,10 @@ export function MessagesPage({ adminView = false }: { adminView?: boolean }) {
       return c.meta.clientSide === as ? `${c.meta.firm.name} joined as your advisor` : `${c.meta.firm.name} joined for ${c.meta.clientSide === "seller" ? c.meta.sellerOrg : c.meta.buyerOrg}`;
     }
     if (c.kind === "e") return c.enq?.isFirm ? "New enquiry" : tr("Enquiry sent");
+    if (c.kind === "p" && c.startAt && !adminView) return tr("No messages yet · NDA approved {date}").replace("{date}", dayMonth(c.startAt));
     return c.p ? "NDA approved. Say hello." : "Ask your advisor anything.";
   };
+  const panelOpen = panel && !!current && (!!current.p || !!current.adv || current.kind === "c");
 
   return (
     <div className="mx-auto w-full max-w-[1440px] px-6 pt-6 md:px-8">
@@ -194,21 +216,13 @@ export function MessagesPage({ adminView = false }: { adminView?: boolean }) {
           )}
           <div className="flex-1 space-y-0.5 overflow-y-auto p-2">
             {shown.length === 0 && <div className="py-8 text-center text-[13px] text-[#9CA3AF]">{adminView ? (helpPending ? tr("Loading…") : tr(convs.length ? "No conversations match." : "No messages yet.")) : convs.length ? "No conversations match." : "No conversations yet."}</div>}
-            {shown.map((c) => c.kind === "a" && !adminView ? (
-              <div key={c.key}>
-                <Button variant="unstyled" size="unstyled"
-                  onClick={() => { setSel(c.key); setMobileChat(true); if (!adminView) setPanel(false); }}
-                  aria-label={c.last ? (c.unread ? `${tr("Help desk")}, ${tr("new message")}, ${listTime(c.last.at)}` : `${tr("Help desk")}, ${listTime(c.last.at)}`) : tr("Help desk")}
-                  className={cn("flex h-11 w-full items-center rounded-[10px] pl-[14px] pr-3 text-left hover:bg-[#F2F3F6] dark:hover:bg-white/5", c.key === sel && "bg-[#F2F3F6] dark:bg-white/5")}
-                >
-                  <HatMark width={18} />
-                  <span className="ml-2 whitespace-nowrap text-[14px] font-medium text-[#374151] dark:text-[#E5E7EB]">{tr("Help desk")}</span>
-                  {c.unread > 0 && <span className="ml-auto h-2 w-2 shrink-0 rounded-full bg-[#2563EB] dark:bg-[#3B82F6]" />}
-                  <span className={cn("shrink-0 text-[12px] text-[#9CA3AF]", c.unread > 0 ? "ml-2" : "ml-auto pl-2")}>{c.last ? listTime(c.last.at) : ""}</span>
-                </Button>
-                <div className="mx-2 my-[5px] h-px bg-[#F0F1F4] dark:bg-white/10" />
+            {groups.map((g) => (
+              <div key={g.group} role="group" aria-label={tr(GROUP_TITLE[g.group]).replace(" · {n}", "")} data-chat-group={g.group}>
+                <div className="px-[14px] pb-1 pt-3 text-[11.5px] font-bold uppercase tracking-[.05em] text-[#6B7280]">{tr(GROUP_TITLE[g.group]).replace("{n}", String(g.chats.length))}</div>
+                {g.chats.map((c) => <ChatRow key={c.key} c={c} on={c.key === sel} onOpen={() => open(c)} preview={preview(c)} />)}
               </div>
-            ) : (
+            ))}
+            {adminView && shown.map((c) => (
               <Button variant="unstyled" size="unstyled"
                 key={c.key}
                 onClick={() => { setSel(c.key); setMobileChat(true); if (!adminView) setPanel(false); }}
@@ -234,6 +248,22 @@ export function MessagesPage({ adminView = false }: { adminView?: boolean }) {
           <Chat key={current.key} c={current} as={adminView ? "seller" : as} adminView={adminView} panel={panel && (adminView || !!current.p || !!current.adv || current.kind === "c")} setPanel={setPanel} onBack={() => setMobileChat(false)} hiddenMobile={!mobileChat} />
         ) : (
           <div className="hidden flex-1 place-items-center text-[13px] text-[#9CA3AF] min-[760px]:grid">Select a conversation</div>
+        )}
+        {helpConv && (
+          <HelpButton
+            threadKey={helpConv.key}
+            unread={helpConv.unread}
+            last={helpConv.last}
+            time={listTime}
+            open={helpOpen}
+            onOpen={() => { setHelpNew(helpConv.unread); setHelpOpen(true); }}
+            onClose={() => setHelpOpen(false)}
+            onOpenInMessages={() => { setHelpOpen(false); setHeld(null); setSel(helpConv.key); setMobileChat(true); setPanel(false); }}
+            panel={panelOpen}
+            lifted={mobileChat && !!current}
+          >
+            <Chat c={helpConv} as={as} panel={false} setPanel={() => {}} onBack={() => {}} hiddenMobile={false} popupClose={() => setHelpOpen(false)} bare newCount={helpNew} />
+          </HelpButton>
         )}
       </div>
     </div>
@@ -277,6 +307,12 @@ function summaryConversation(
           ...(firm && e.toFirm ? [tr("to {firm}").replace("{firm}", e.toFirm)] : []),
         ].join(" · "),
         dot: firm ? DOT[e.clientSide] : DOT.advisor,
+        role: firm ? e.clientSide : "advisor",
+        rest: [
+          enqStatusLabel(e.status, firm, e.isNew),
+          firm ? e.service : tr(e.service),
+          ...(firm && e.toFirm ? [tr("to {firm}").replace("{firm}", e.toFirm)] : []),
+        ].join(" · "),
       },
     };
   }
@@ -294,6 +330,8 @@ function summaryConversation(
       who: {
         label: relation(m, as),
         dot: as === "advisor" ? DOT[m.withSide] : DOT.advisor,
+        role: as === "advisor" ? m.withSide : "advisor",
+        rest: [relation(m, as), m.codeName].filter((x) => x && x.toLowerCase() !== (as === "advisor" ? m.withSide : "advisor")).join(" · "),
       },
       startAt: m.joinedAt,
     };
@@ -345,7 +383,7 @@ type Item =
   | { kind: "group"; id: string; sender: string; mine: boolean; msgs: ThreadMessage[] }
   | { kind: "card"; id: string; card: { t: "q"; x: EnquiryThread["enquiries"][number] } | { t: "r"; x: EnquiryThread["proposals"][number] } };
 
-function Chat({ c, as, adminView = false, panel, setPanel, onBack, hiddenMobile, popupClose, initialDraft, newCount = 0 }: { c: Conv; as: Role; adminView?: boolean; panel: boolean; setPanel: (b: boolean) => void; onBack: () => void; hiddenMobile: boolean; popupClose?: () => void; initialDraft?: string; newCount?: number }) {
+function Chat({ c, as, adminView = false, panel, setPanel, onBack, hiddenMobile, popupClose, initialDraft, newCount = 0, bare = false }: { c: Conv; as: Role; adminView?: boolean; panel: boolean; setPanel: (b: boolean) => void; onBack: () => void; hiddenMobile: boolean; popupClose?: () => void; initialDraft?: string; newCount?: number; /** The host draws the header (PitchSnack help pop-up). */ bare?: boolean }) {
   const popup = !!popupClose;
   const { language: chatLang } = useTranslation();
   const drafts = useChatDrafts();
@@ -572,7 +610,7 @@ function Chat({ c, as, adminView = false, panel, setPanel, onBack, hiddenMobile,
   return (
     <div data-chat-popup={popup || undefined} data-chat-role={as} className={cn("relative flex min-h-0 min-w-0 flex-1", hiddenMobile && "max-[759px]:hidden")}>
       <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
-        <div className={cn("chat-header flex h-16 shrink-0 items-center gap-3 border-b border-[#F0F1F4] px-7", popup && "pipeline-chat-header")}>
+        {!bare && <div className={cn("chat-header flex h-16 shrink-0 items-center gap-3 border-b border-[#F0F1F4] px-7", popup && "pipeline-chat-header")}>
           {popup && <span className="pipeline-chat-tile" data-side={as === "seller" ? "buyer" : "seller"}>{c.p?.counterparty.logoUrl ? <img src={c.p.counterparty.logoUrl} alt="" /> : initials(c.name)}</span>}
           {!popup && <Button variant="unstyled" size="unstyled" onClick={onBack} className="-ml-2 flex items-center text-[13px] font-medium text-[#2563EB] min-[760px]:hidden"><ChevronLeft className="h-4 w-4" />Messages</Button>}
           <div className="min-w-0 flex-1">
@@ -607,7 +645,7 @@ function Chat({ c, as, adminView = false, panel, setPanel, onBack, hiddenMobile,
             </Button>
           )}
           {popupClose && <Button variant="ghost" size="icon" className="pbox-x shrink-0" aria-label={tr("Close")} title={tr("Close")} onClick={popupClose}><X size={18} /></Button>}
-        </div>
+        </div>}
         {people && (
           <div ref={peopleBox} id="people-in-chat" role="dialog" aria-label={tr("People in this chat")} className="absolute right-7 top-[60px] z-20 w-[300px] max-w-[calc(100%-32px)] rounded-xl border border-[#E5E7EB] bg-white px-4 pb-3 pt-0.5 shadow-[0_12px_32px_rgba(16,24,40,.14)]">
             <div className="mb-1 mt-3 text-[10.5px] font-bold uppercase tracking-[.07em] text-[#9CA3AF]">{tr("People in this chat")} · {members.length}</div>
@@ -671,6 +709,12 @@ function Chat({ c, as, adminView = false, panel, setPanel, onBack, hiddenMobile,
               </div>
             );
           })}
+          {c.kind === "p" && !adminView && data && !data.closed && msgs.length === 0 && (
+            <div data-chat-empty className="px-6 py-14 text-center">
+              <div className="text-[14px] font-bold text-[#151A28]">{tr("No messages yet")}</div>
+              <div className="mt-1 text-[13px] text-[#6B7280]">{tr("Say hello to {name} to start the conversation.").replace("{name}", c.name)}</div>
+            </div>
+          )}
           {adminView && c.done && (
             <div className="py-2 text-center">
               <span className="inline-block rounded-full border border-[#D1FADF] bg-[#F6FEF9] px-3 py-1 text-[11.5px] text-[#15803D]">✓ {tr("Marked as done by {admin} · {time}").replace("{admin}", c.done.by).replace("{time}", `${new Date(c.done.at).toLocaleDateString(undefined, { weekday: "short" })} ${hm(c.done.at)}`)}</span>
@@ -947,10 +991,34 @@ function Composer({ placeholder, as, onSend, autoFocus=false, draft, onDraft }: 
   );
 }
 
+/** One chat in the grouped list: unread rows get the orange edge, bold text and the count. */
+function ChatRow({ c, on, onOpen, preview }: { c: Conv; on: boolean; onOpen: () => void; preview: string }) {
+  const un = c.unread > 0;
+  const none = c.kind === "p" && !c.last;
+  const time = c.last ? listTime(c.last.at) : none && c.startAt ? dayMonth(c.startAt) : c.kind === "c" && c.startAt ? listTime(c.startAt) : "";
+  return (
+    <Button variant="unstyled" size="unstyled" onClick={onOpen} data-chat-row={c.key} data-unread={un || undefined} data-no-messages={none || undefined} aria-current={on || undefined}
+      className={cn("block h-auto w-full rounded-l-[3px] rounded-r-[10px] border-l-[3px] py-[11px] pb-3 pl-[11px] pr-3 text-left", un ? "border-[#F2A93B]" : "border-transparent", on ? "bg-[#F2F3F6]" : "hover:bg-[#F7F8FA]")}>
+      <div className="flex items-center">
+        <span data-row-name className={cn("min-w-0 truncate text-[14px]", un ? "font-extrabold text-[#111827]" : none ? "font-medium text-[#4B5563]" : "font-medium text-[#111827]")}>{c.name}</span>
+        <RowCount n={c.unread} />
+        <span data-row-time className={cn("ml-auto shrink-0 pl-2 text-[11.5px]", un ? "font-bold text-[#B45309]" : none ? "text-[#9CA3AF]" : "text-[#6B7280]")}>{time}</span>
+      </div>
+      {c.who?.role && (
+        <div className="my-[3px] flex items-center gap-1.5 text-[12px] leading-4 text-[#6B7280]">
+          <span data-row-role={c.who.role} className={cn("inline-flex shrink-0 items-center rounded-full px-[7px] py-px text-[10.5px] font-bold uppercase", ROW_PILL[c.who.role])}>{tr(cap(c.who.role))}</span>
+          <span className="truncate">{c.who.rest}</span>
+        </div>
+      )}
+      <div data-row-preview className={cn("mt-0.5 truncate text-[13px]", un ? "font-semibold text-[#1F2937]" : none ? "italic text-[#9CA3AF]" : "text-[#6B7280]")}>{preview}</div>
+    </Button>
+  );
+}
+
 function RowCount({ n }: { n: number }) {
   const bump = useBump(n);
   if (!n) return null;
-  return <span key={bump} className={cn("ml-2 grid h-[18px] min-w-[18px] shrink-0 place-items-center rounded-full bg-[#F6A823] px-1.5 text-[10.5px] font-bold text-[#0E162F]", bump && "mkt-bump")}>{n > 9 ? "9+" : n}</span>;
+  return <span key={bump} className={cn("ml-2 grid h-[18px] min-w-[18px] shrink-0 place-items-center rounded-full bg-[#F6A823] px-1.5 text-[10.5px] font-bold text-[#0E162F]", bump && "mkt-bump")}>{countText(n)}</span>;
 }
 
 function HelpProfilePanel({ profile: p, files, onFile, onClose }: { profile: HelpProfile; files: (MsgFile & { at: string })[]; onFile: (f: MsgFile) => void; onClose: () => void }) {

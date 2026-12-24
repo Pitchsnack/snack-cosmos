@@ -1,3 +1,4 @@
+- [x] Messages: Unread · Read · No messages yet groups, unread row look, role pill, empty-chat state and PitchSnack help hat button with bubble and pop-up; 20 new tests, 62 Overview and 43 Messages regressions pass. Not checked on screen.
 # Overview chat and empty By client (Dec 24)
 - [x] Open p:/a:/c:/e: chat rows in the shared Messages pop-up; preserve thread summaries, reading and explicit Messages links.
 - [x] Keep the empty By client heading with the bilingual No views yet line.
