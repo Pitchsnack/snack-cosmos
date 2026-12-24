@@ -254,10 +254,12 @@ export function MessagesPage({ adminView = false }: { adminView?: boolean }) {
       {adminView && helpError && <p role="alert" className="text-destructive">{tr("Unable to open Help desk messages.")}</p>}
       <div ref={card} style={{ height: cardH ?? undefined }} className={cn(adminView && "admin-messages", "relative mt-5 flex h-[calc(100vh-260px)] min-h-[520px] overflow-hidden rounded-[14px] border border-[#E5E7EB] bg-white")}>
         <div className={cn("flex w-full shrink-0 flex-col border-r border-[#F0F1F4] min-[760px]:w-[300px]", mobileChat && "max-[759px]:hidden")}>
-          <label className="flex h-14 shrink-0 items-center gap-2 border-b border-[#F0F1F4] px-5">
-            <Search className="h-4 w-4 text-[#9CA3AF]" />
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={adminView ? tr("Search name, company or message") : "Search"} aria-label="Search conversations" className="w-full bg-transparent text-[13.5px] outline-none placeholder:text-[#9CA3AF]" />
-          </label>
+          {adminView && (
+            <label className="flex h-14 shrink-0 items-center gap-2 border-b border-[#F0F1F4] px-5">
+              <Search className="h-4 w-4 text-[#9CA3AF]" />
+              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr("Search name, company or message")} aria-label="Search conversations" className="w-full bg-transparent text-[13.5px] outline-none placeholder:text-[#9CA3AF]" />
+            </label>
+          )}
           {adminView && (
             <div role="tablist" className="flex shrink-0 gap-5 border-b border-[#F0F1F4] px-5">
               {(["open", "done"] as const).map((t) => (
@@ -269,14 +271,19 @@ export function MessagesPage({ adminView = false }: { adminView?: boolean }) {
             </div>
           )}
           {!adminView && (
-            <div data-list-bar className="flex shrink-0 items-center gap-2 border-b border-[#F0F1F4] px-3 py-2 text-[12px] text-[#6B7280]">
+            <div data-list-top className="shrink-0 border-b border-[#E4E6EC] px-4 py-[14px]">
+            <label data-list-search className="flex h-10 w-full items-center gap-2 rounded-[10px] border border-[#E4E6EC] bg-white pl-3 pr-3 focus-within:border-[#C7CBD6]">
+              <Search className="h-4 w-4 shrink-0 text-[#9CA3AF]" />
+              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search" aria-label="Search conversations" className="w-full min-w-0 bg-transparent text-[13.5px] outline-none placeholder:text-[#9CA3AF]" />
+            </label>
+            <div data-list-bar className="mt-3 flex min-h-8 flex-wrap items-center justify-end gap-x-2 gap-y-2 text-[12.5px] text-[#6B7280]">
               {several && (
                 <>
-                  <span id="messages-group-by">{tr("Group by")}</span>
-                  <div role="group" aria-labelledby="messages-group-by" data-group-by={archView ? "" : groupBy} className={cn("inline-flex rounded-[9px] border border-[#E4E6EC] bg-white p-0.5", archView && "opacity-50")}>
+                  <span id="messages-group-by" className="shrink-0">{tr("Group by")}</span>
+                  <div role="group" aria-labelledby="messages-group-by" data-group-by={archView ? "" : groupBy} className={cn("mr-auto inline-flex h-8 shrink-0 items-center rounded-[9px] border border-[#E4E6EC] bg-white p-0.5", archView && "opacity-50")}>
                     {(["status", "client"] as const).map((g) => (
                       <Button key={g} variant="unstyled" size="unstyled" aria-pressed={!archView && groupBy === g} onClick={() => pickGroup(g)}
-                        className={cn("rounded-[6px] px-2.5 py-1 text-[12px]", !archView && groupBy === g ? "bg-[#1E2A4A] font-semibold text-white" : "text-[#6B7280] hover:text-[#111827]")}>
+                        className={cn("rounded-[6px] px-3 py-1.5 text-[12.5px] leading-none", !archView && groupBy === g ? "bg-[#1E2A4A] font-semibold text-white" : "text-[#6B7280] hover:text-[#111827]")}>
                         {tr(g === "status" ? "Status" : "Client")}
                       </Button>
                     ))}
@@ -284,16 +291,17 @@ export function MessagesPage({ adminView = false }: { adminView?: boolean }) {
                 </>
               )}
               <Button variant="unstyled" size="unstyled" data-archived-toggle aria-pressed={archView} onClick={() => setArchView(!archView)}
-                className={cn("ml-auto rounded-lg border px-2.5 py-1 text-[12px] font-semibold", archView ? "border-[#1E2A4A] bg-[#1E2A4A] text-white" : "border-[#E4E6EC] bg-white text-[#374151] hover:bg-[#F7F8FA]")}>
+                className={cn("ml-auto inline-flex h-8 shrink-0 items-center rounded-lg border px-3 py-1.5 text-[12.5px] font-semibold leading-none", archView ? "border-[#1E2A4A] bg-[#1E2A4A] text-white" : "border-[#E4E6EC] bg-white text-[#374151] hover:bg-[#F7F8FA]")}>
                 {archivedN ? tr("Archived · {n}").replace("{n}", String(archivedN)) : tr("Archived")}
               </Button>
             </div>
+            </div>
           )}
-          <div className="flex-1 space-y-0.5 overflow-y-auto p-2">
+          <div data-chat-list className={cn("flex-1 overflow-y-auto", adminView ? "space-y-0.5 p-2" : "px-2 pb-2 pt-[14px]")}>
             {archView && (
               <div role="group" aria-label={tr("Archived")} data-archived-view>
-                <div className="px-[14px] pb-1 pt-3 text-[11.5px] font-bold uppercase tracking-[.05em] text-[#6B7280]">{tr("Archived · {n}").replace("{n}", String(archived.length))}</div>
-                {archived.length === 0 && <div className="px-[14px] py-3 text-[13.5px] text-[#6B7280]">{tr("No archived chats.")}</div>}
+                <div className="px-2 pb-1.5 text-[11.5px] font-bold uppercase tracking-[.05em] text-[#6B7280]">{tr("Archived · {n}").replace("{n}", String(archived.length))}</div>
+                {archived.length === 0 && <div className="px-2 py-3 text-[13.5px] text-[#6B7280]">{tr("No archived chats.")}</div>}
                 {archived.map((c) => <ChatRow key={c.key} {...rowProps(c)} />)}
               </div>
             )}
@@ -322,8 +330,8 @@ export function MessagesPage({ adminView = false }: { adminView?: boolean }) {
             )}
             {!archView && live.length === 0 && <div className="py-8 text-center text-[13px] text-[#9CA3AF]">{adminView ? (helpPending ? tr("Loading…") : tr(convs.length ? "No conversations match." : "No messages yet.")) : convs.length ? "No conversations match." : "No conversations yet."}</div>}
             {groups.map((g) => (
-              <div key={g.group} role="group" aria-label={tr(GROUP_TITLE[g.group]).replace(" · {n}", "")} data-chat-group={g.group}>
-                <div className="px-[14px] pb-1 pt-3 text-[11.5px] font-bold uppercase tracking-[.05em] text-[#6B7280]">{tr(GROUP_TITLE[g.group]).replace("{n}", String(g.chats.length))}</div>
+              <div key={g.group} role="group" aria-label={tr(GROUP_TITLE[g.group]).replace(" · {n}", "")} data-chat-group={g.group} className="mt-4 first:mt-0">
+                <div className="px-2 pb-1.5 text-[11.5px] font-bold uppercase tracking-[.05em] text-[#6B7280]">{tr(GROUP_TITLE[g.group]).replace("{n}", String(g.chats.length))}</div>
                 {g.chats.map((c) => <ChatRow key={c.key} {...rowProps(c)} />)}
               </div>
             ))}
@@ -1139,7 +1147,7 @@ function ChatRow({ c, on, onOpen, preview, line, onArchive }: { c: Conv; on: boo
   return (
     <div className="group/row relative">
       <Button variant="unstyled" size="unstyled" onClick={onOpen} data-chat-row={c.key} data-unread={un || undefined} data-no-messages={none || undefined} data-archived={arch ? arch.reason : undefined} aria-current={on || undefined}
-        className={cn("block h-auto w-full rounded-l-[3px] rounded-r-[10px] border-l-[3px] py-[11px] pb-3 pl-[11px] pr-3 text-left", un ? "border-[#F2A93B]" : "border-transparent", on ? "bg-[#F2F3F6]" : "hover:bg-[#F7F8FA]")}>
+        className={cn("block h-auto w-full rounded-l-[3px] rounded-r-[10px] border-l-[3px] py-3 pl-[5px] pr-2 text-left", un ? "border-[#F2A93B]" : "border-transparent", on ? "bg-[#F2F3F6]" : "hover:bg-[#F7F8FA]")}>
         <div className="flex items-center">
           <span data-row-name className={cn("min-w-0 truncate text-[14px]", arch ? "font-medium text-[#6B7280]" : un ? "font-extrabold text-[#111827]" : none ? "font-medium text-[#4B5563]" : "font-medium text-[#111827]")}>{c.name}</span>
           <RowCount n={c.unread} />
