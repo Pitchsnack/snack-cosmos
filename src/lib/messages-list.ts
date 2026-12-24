@@ -33,6 +33,16 @@ export function groupChats<T extends ListChat>(
   })).filter((g) => g.chats.length > 0);
 }
 
+/** Default selection never opens an unread conversation, even when there are only unread chats. */
+export function initialChat<T extends ListChat>(chats: readonly T[]): T | null {
+  const groups = groupChats(chats);
+  return (
+    groups.find((g) => g.group === "read")?.chats[0] ??
+    groups.find((g) => g.group === "none")?.chats[0] ??
+    null
+  );
+}
+
 /** The count on a pill or on the help button: n, or 9+. */
 export const countText = (n: number) => (n > 9 ? "9+" : String(n));
 

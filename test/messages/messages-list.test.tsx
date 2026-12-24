@@ -9,6 +9,7 @@ import {
   countText,
   groupChats,
   helpDismissKey,
+  initialChat,
   showHelpBubble,
 } from "../../src/lib/messages-list";
 import { TH } from "../../src/i18n/th";
@@ -20,10 +21,12 @@ const state = vi.hoisted(() => ({
   persona: "seller",
   read: vi.fn(),
   load: vi.fn(),
+  phone: false,
+  summaries: vi.fn(),
 }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
 vi.mock("@/lib/messages.functions", () => ({
-  threadSummaries: async () => state.sums,
+  threadSummaries: () => state.summaries(),
   threadMessages: state.load,
   markThreadRead: state.read,
   sendMessage: vi.fn(),
@@ -142,6 +145,12 @@ const fab = () => document.querySelector<HTMLButtonElement>("[data-help-button]"
 
 beforeEach(() => {
   window.localStorage.clear();
+  window.history.replaceState({}, "", "/marketplace/messages");
+  state.phone = false;
+  state.summaries.mockImplementation(async () => state.sums);
+  vi.spyOn(window, "matchMedia").mockImplementation(
+    () => ({ matches: state.phone }) as MediaQueryList,
+  );
   state.persona = "seller";
   state.rows = [
     deal(1, "PML VENTURES", "Project Monsoon Foundry", "2026-09-01T00:00:00Z"),
@@ -206,6 +215,7 @@ afterEach(async () => {
   await act(async () => root?.unmount());
   host?.remove();
   document.body.innerHTML = "";
+  vi.restoreAllMocks();
   vi.clearAllMocks();
 });
 
@@ -254,6 +264,16 @@ describe("list rules", () => {
       "read",
     );
   });
+  it("default selection prefers the most recent read, then no messages, never unread", () => {
+    const unread = c("u", 2, "2026-12-24");
+    const old = c("old", 0, "2026-01-01");
+    const recent = c("recent", 0, "2026-12-01");
+    const empty = c("empty", 0, null, "2026-12-23");
+    expect(initialChat([unread, old, empty, recent])).toBe(recent);
+    expect(initialChat([unread, empty])).toBe(empty);
+    expect(initialChat([unread])).toBeNull();
+    expect(initialChat([])).toBeNull();
+  });
   it("counts as n or 9+ and shows the bubble only for an unread, undismissed reply", () => {
     expect([countText(1), countText(9), countText(10)]).toEqual(["1", "9", "9+"]);
     const last = { at: "2026-12-21T10:05:00Z", mine: false };
@@ -285,6 +305,69 @@ describe("list rules", () => {
 });
 
 describe("Messages chat list", () => {
+  it("waits for thread summaries before choosing a default chat", async () => {
+    let resolve!: (s: unknown[]) => void;
+    state.summaries.mockImplementation(
+      () =>
+        new Promise((r) => {
+          resolve = r;
+        }),
+    );
+    await mount();
+    expect(document.querySelector(".chat-header")).toBeNull();
+    expect(state.read).not.toHaveBeenCalled();
+    await act(async () => resolve(state.sums));
+    await settle();
+    expect(row(key(4)).getAttribute("aria-current")).toBe("true");
+    expect(state.read).not.toHaveBeenCalledWith({ data: { key: key(1) } });
+  });
+
+  it.each(["none", "unread", "empty"])("selects safely with only %s chats", async (kind) => {
+    const ids = kind === "none" ? [5, 6] : kind === "unread" ? [1, 2] : [];
+    state.rows = (state.rows as { id: string }[]).filter((r) =>
+      ids.some((n) => key(n) === `p:${r.id}`),
+    );
+    state.sums = (state.sums as ThreadSummary[]).filter((s) => ids.some((n) => key(n) === s.key));
+    await mount();
+    if (kind === "none") {
+      expect(row(key(5)).getAttribute("aria-current")).toBe("true");
+      expect(state.read).toHaveBeenCalledWith({ data: { key: key(5) } });
+    } else {
+      expect(document.querySelector(".chat-header")).toBeNull();
+      expect(document.querySelector('[data-chat-row][aria-current="true"]')).toBeNull();
+      expect(state.read).not.toHaveBeenCalled();
+    }
+  });
+
+  it("does not mount or mark any chat read on a phone until tapped", async () => {
+    state.phone = true;
+    await mount();
+    expect(document.querySelector(".chat-header")).toBeNull();
+    expect(state.read).not.toHaveBeenCalled();
+    await click(row(key(1)));
+    expect(row(key(1)).getAttribute("aria-current")).toBe("true");
+    expect(state.read).toHaveBeenCalledWith({ data: { key: key(1) } });
+  });
+
+  it.each([false, true])("a named unread thread opens even on phone=%s", async (phone) => {
+    state.phone = phone;
+    window.history.replaceState({}, "", `/marketplace/messages?thread=${key(1)}`);
+    await mount();
+    expect(row(key(1)).getAttribute("aria-current")).toBe("true");
+    expect(state.read).toHaveBeenCalledWith({ data: { key: key(1) } });
+    expect(state.read).not.toHaveBeenCalledWith({ data: { key: key(4) } });
+  });
+
+  it.each(["seller", "buyer"])("header and row share the exact pill on %s", async (persona) => {
+    state.persona = persona;
+    await mount();
+    const header = document.querySelector(".chat-header [data-role-pill]")!;
+    const list = row(key(4)).querySelector("[data-role-pill]")!;
+    expect(header.getAttribute("data-role-pill")).toBe(persona === "seller" ? "buyer" : "seller");
+    expect(header.className).toBe(list.className);
+    expect(header.textContent).toBe(list.textContent);
+  });
+
   it("shows the three groups in order, without Help desk, and the open chat doesn't jump", async () => {
     await mount();
     expect(
@@ -295,8 +378,10 @@ describe("Messages chat list", () => {
     expect(rowKeys()).toEqual([key(1), key(2), key(4), key(3), key(5), key(6)]);
     expect(document.querySelector(`[data-chat-row="${HELP}"]`)).toBeNull();
     expect(rowKeys().some((k) => k?.startsWith("a:"))).toBe(false);
-    // The first chat opened and was marked read, but stays under Unread.
-    expect(row(key(1)).getAttribute("aria-current")).toBe("true");
+    // The latest read chat opens; unread chats remain untouched until clicked.
+    expect(row(key(4)).getAttribute("aria-current")).toBe("true");
+    expect(state.read).not.toHaveBeenCalledWith({ data: { key: key(1) } });
+    await click(row(key(1)));
     expect(state.read).toHaveBeenCalledWith({ data: { key: key(1) } });
     await refresh();
     expect(rowKeys(group("unread")!)).toEqual([key(1), key(2)]);
@@ -410,6 +495,10 @@ describe("Messages chat list", () => {
     expect(pill.textContent).toBe("Advisor");
     expect(pill.className).toContain("bg-[#E0F5F2] text-[#0F766E]");
     expect(pill.nextElementSibling?.textContent).toBe("Your advisor · Project Monsoon Foundry");
+    await click(row(k));
+    const header = document.querySelector('.chat-header [data-role-pill="advisor"]')!;
+    expect(header.className).toBe(pill.className);
+    expect(header.textContent).toBe(pill.textContent);
   });
 
   it("a chat with no messages shows its NDA date, and the empty state when opened", async () => {
@@ -528,8 +617,10 @@ describe("PitchSnack help button", () => {
     expect(fab().querySelector(".help-fab-count")).toBeNull();
     expect(document.querySelector("[data-help-bubble]")).toBeNull();
     // The deal chat that was open stays as it was.
-    expect(row(key(1)).getAttribute("aria-current")).toBe("true");
-    expect(document.querySelector(".chat-header")?.textContent).toContain("PML VENTURES");
+    expect(row(key(4)).getAttribute("aria-current")).toBe("true");
+    expect(document.querySelector(".chat-header")?.textContent).toContain(
+      "บริษัท รวยเกินเรื่อง จำกัด",
+    );
 
     await click(pop.querySelector('button[aria-label="Close"]'));
     expect(document.querySelector("[data-help-popup]")).toBeNull();
@@ -551,7 +642,7 @@ describe("PitchSnack help button", () => {
       );
     });
     expect(document.querySelector("[data-help-popup]")).toBeNull();
-    expect(row(key(1)).getAttribute("aria-current")).toBe("true");
+    expect(row(key(4)).getAttribute("aria-current")).toBe("true");
   });
 
   it("Open in Messages › shows Help desk in the main chat area and closes the pop-up", async () => {

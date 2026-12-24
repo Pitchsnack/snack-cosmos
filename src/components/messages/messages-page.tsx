@@ -21,7 +21,8 @@ import { Button } from "@/components/ui/button";
 import { adminHelpSummaries, setHelpDone, type HelpProfile } from "@/lib/admin-help.functions";
 import { HatMark } from "./hat-mark";
 import { HelpButton } from "./help-button";
-import { chatGroup, countText, groupChats, type ChatGroup, type HeldChat } from "@/lib/messages-list";
+import { RolePill } from "./role-pill";
+import { chatGroup, countText, groupChats, initialChat, type ChatGroup, type HeldChat } from "@/lib/messages-list";
 import { DialogTitle } from "@/components/ui/dialog";
 import { draftKey, saveDraft, useChatDrafts, type ChatDraft } from "./chat-drafts";
 import { tf } from "@/components/advisor-browse/enquiry-dialogs";
@@ -48,8 +49,6 @@ const TAG: Record<Role, string> = { seller: "bg-[#FEF3DE] text-[#8A4B06]", buyer
 const TEXT: Record<Role, string> = { seller: "text-[#8A4B06]", buyer: "text-[#4338CA]", advisor: "text-[#0F766E]" };
 const BUBBLE: Record<Role, string> = { seller: "bg-[#FEF3DE] text-[#3A2606]", buyer: "bg-[#EEF0FF] text-[#1E1B4B]", advisor: "bg-[#E0F5F2] text-[#134E4A]" };
 const SEND: Record<Role, string> = { seller: "bg-[#F6A823] text-[#0E162F]", buyer: "bg-[#4338CA] text-white", advisor: "bg-[#0F766E] text-white" };
-/** The chat list's role pill. */
-const ROW_PILL: Record<Role, string> = { seller: "bg-[#FEF3DE] text-[#8A4B06]", buyer: "bg-[#EEF2FF] text-[#3730A3]", advisor: TAG.advisor };
 const GROUP_TITLE: Record<ChatGroup, string> = { unread: "Unread · {n}", read: "Read", none: "No messages yet · {n}" };
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 /** A fixed day and month, such as 10 Dec. */
@@ -97,9 +96,9 @@ export function MessagesPage({ adminView = false }: { adminView?: boolean }) {
   const tFn = useServerFn(threadSummaries);
   const hFn = useServerFn(adminHelpSummaries);
   const { data: helpSums = [], error: helpError, isPending: helpPending } = useQuery({ queryKey: ["messages", "admin-help"], queryFn: () => hFn(), enabled: adminView, refetchInterval: 5000 });
-  const { data: rows = [] } = useQuery({ queryKey: ["pipeline", persona], queryFn: () => pFn({ data: { as: persona as Side } }), enabled: !adminView && as !== "advisor" });
-  const { data: advData } = useQuery({ queryKey: ["advisor-pipeline"], queryFn: () => aFn(), enabled: !adminView && as === "advisor" });
-  const { data: sums = [] } = useQuery({ queryKey: ["messages", "threads", persona], queryFn: () => tFn({ data: { as } }), enabled: !adminView, refetchInterval: 2500, refetchIntervalInBackground: true });
+  const { data: rows = [], isPending: rowsPending } = useQuery({ queryKey: ["pipeline", persona], queryFn: () => pFn({ data: { as: persona as Side } }), enabled: !adminView && as !== "advisor" });
+  const { data: advData, isPending: advisorPending } = useQuery({ queryKey: ["advisor-pipeline"], queryFn: () => aFn(), enabled: !adminView && as === "advisor" });
+  const { data: sums = [], isPending: summariesPending } = useQuery({ queryKey: ["messages", "threads", persona], queryFn: () => tFn({ data: { as } }), enabled: !adminView, refetchInterval: 2500, refetchIntervalInBackground: true });
 
   const [sel, setSel] = useState<string | null>(null);
   const convs: Conv[] = useMemo(() => {
@@ -154,10 +153,12 @@ export function MessagesPage({ adminView = false }: { adminView?: boolean }) {
     if (wanted && helpConv && (wanted === "help" || wanted === helpConv.key)) { setHeld(null); setSel(helpConv.key); setMobileChat(true); setWanted(null); return; }
     const want = wanted ? convs.find((c) => c.key === wanted) : undefined;
     if (want) { open(want); setWanted(null); return; }
-    // The first chat as the list shows it: unread, then read, then no messages yet.
-    const first = groupChats(convs)[0]?.chats[0];
+    // Wait for summaries: a deal without its summary can otherwise look like an empty chat.
+    if (summariesPending || (as === "advisor" ? advisorPending : rowsPending)) return;
+    if (window.matchMedia("(max-width: 759px)").matches) return;
+    const first = initialChat(convs);
     if (!sel && first && !wanted) { setHeld({ key: first.key, group: chatGroup(first) }); setSel(first.key); }
-  }, [convs, helpConv, sel, wanted]);
+  }, [convs, helpConv, sel, wanted, summariesPending, rowsPending, advisorPending, as]);
 
   const [tab, setTab] = useState<"open" | "done">("open");
   const doneN = adminView ? convs.filter((c) => c.done).length : 0;
@@ -617,7 +618,7 @@ function Chat({ c, as, adminView = false, panel, setPanel, onBack, hiddenMobile,
             <div className="flex items-center gap-2">
               {c.kind === "a" && !adminView && <HatMark width={20} />}
               {popup ? <DialogTitle id="pipeline-chat-title" className="pipeline-chat-name">{c.name}</DialogTitle> : <span className="truncate text-[15px] font-semibold text-[#111827]">{c.name}</span>}
-              {otherRole && <RoleTag role={otherRole} />}
+              {otherRole && <RolePill role={otherRole} />}
             </div>
             <div className="truncate text-[12.5px] text-[#6B7280]">{line2}</div>
           </div>
@@ -1006,7 +1007,7 @@ function ChatRow({ c, on, onOpen, preview }: { c: Conv; on: boolean; onOpen: () 
       </div>
       {c.who?.role && (
         <div className="my-[3px] flex items-center gap-1.5 text-[12px] leading-4 text-[#6B7280]">
-          <span data-row-role={c.who.role} className={cn("inline-flex shrink-0 items-center rounded-full px-[7px] py-px text-[10.5px] font-bold uppercase", ROW_PILL[c.who.role])}>{tr(cap(c.who.role))}</span>
+          <RolePill role={c.who.role} row />
           <span className="truncate">{c.who.rest}</span>
         </div>
       )}
