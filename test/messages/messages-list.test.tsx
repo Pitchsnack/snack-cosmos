@@ -5,6 +5,12 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ThreadSummary } from "../../src/lib/messages.functions";
 import {
+  ARCHIVE_REASON_TEXT,
+  OTHER_CLIENTS,
+  autoArchiveReason,
+  clientGroups,
+  clientLine,
+  messagesGroupKey,
   chatGroup,
   countText,
   groupChats,
@@ -23,6 +29,7 @@ const state = vi.hoisted(() => ({
   load: vi.fn(),
   phone: false,
   summaries: vi.fn(),
+  archive: vi.fn(),
 }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
 vi.mock("@/lib/messages.functions", () => ({
@@ -30,6 +37,7 @@ vi.mock("@/lib/messages.functions", () => ({
   threadMessages: state.load,
   markThreadRead: state.read,
   sendMessage: vi.fn(),
+  setThreadArchived: (x: unknown) => state.archive(x),
   messageUploadUrl: vi.fn(),
   messageFileUrl: vi.fn(),
 }));
@@ -79,7 +87,9 @@ import { MessagesPage } from "../../src/components/messages/messages-page";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
-const deal = (n: number, buyer: string, project: string, nda: string) => ({
+type Own = { id: string; name: string; ref: string };
+const deal = (n: number, buyer: string, project: string, nda: string, own?: Own) => ({
+  ...(own ? { ownClient: { id: own.id, ref: own.ref }, ownCompanyName: own.name } : {}),
   id: `0000000${n}-0000-4000-8000-000000000000`,
   ndaApprovedAt: nda,
   hiddenProfileId: "abcd1234",
@@ -141,6 +151,11 @@ const rowKeys = (scope: ParentNode = document) =>
 const row = (k: string) => document.querySelector(`[data-chat-row="${k}"]`)!;
 const part = (k: string, name: string) => row(k).querySelector(`[data-row-${name}]`)!;
 const group = (g: string) => document.querySelector(`[data-chat-group="${g}"]`);
+/** The chat list and the chat header: the two places the code name must not appear. */
+const listAndHeader = () =>
+  [...document.querySelectorAll("[data-chat-row], .chat-header")]
+    .map((e) => e.textContent)
+    .join(" | ");
 const fab = () => document.querySelector<HTMLButtonElement>("[data-help-button]")!;
 
 beforeEach(() => {
@@ -169,6 +184,20 @@ beforeEach(() => {
     sum(key(1), 2, msg("Could you share the audited accounts?", "2026-12-21T10:42:00Z")),
     sum(HELP, 2, msg("Your verification is approved.", "2026-12-21T10:05:00Z")),
   ];
+  state.archive.mockImplementation(
+    async ({ data }: { data: { key: string; archived: boolean } }) => {
+      state.sums = (state.sums as ThreadSummary[]).map((s) =>
+        s.key === data.key
+          ? {
+              ...s,
+              unread: data.archived ? 0 : s.unread,
+              archived: data.archived ? { reason: "user", at: "2026-12-24T00:00:00Z" } : null,
+            }
+          : s,
+      );
+      return { ok: true };
+    },
+  );
   state.read.mockImplementation(async ({ data }: { data: { key: string } }) => {
     state.sums = (state.sums as ThreadSummary[]).map((s) =>
       s.key === data.key ? { ...s, unread: 0 } : s,
@@ -457,10 +486,12 @@ describe("Messages chat list", () => {
         expect(pill.textContent).toBe(word);
         expect(pill.className).toContain(colours);
         expect(pill.className).toContain("uppercase");
-        expect(pill.nextElementSibling?.textContent).toMatch(/^Project /);
+        // One company or profile: nothing follows the pill, and the code name is gone.
+        expect(pill.nextElementSibling).toBeNull();
         expect(r.querySelector(".h-1\\.5.w-1\\.5")).toBeNull();
       }
       expect(document.body.textContent).not.toContain("⇄");
+      expect(listAndHeader()).not.toContain("Project Monsoon Foundry");
     },
   );
 
@@ -653,5 +684,447 @@ describe("PitchSnack help button", () => {
     expect(document.querySelector(".chat-header")?.textContent).toContain("Help desk");
     expect(document.querySelector('[data-chat-row][aria-current="true"]')).toBeNull();
     expect(document.querySelector(`[data-chat-row="${HELP}"]`)).toBeNull();
+  });
+});
+
+/* ---- Real names, Group by client and Archive ---- */
+
+const PTICH: Own = { id: "s1", name: "PtichSnack", ref: "PS-1004" };
+const PACK: Own = { id: "s2", name: "Thai Packaging Manufacturer", ref: "PS-1005" };
+const FOODS: Own = { id: "s3", name: "Siam Foods", ref: "PS-1006" };
+const INV_A: Own = { id: "i1", name: "Investor A", ref: "INV-1048" };
+const INV_B: Own = { id: "i2", name: "Investor B", ref: "INV-1052" };
+/** Control: deals 1–4 for one client, 5 and 6 for two clients with one chat each. */
+const severalClients = (a: Own, b: Own, c: Own) => {
+  const own = [a, a, a, a, b, c];
+  state.rows = (state.rows as Record<string, unknown>[]).map((r, i) => ({
+    ...r,
+    ownClient: { id: own[i]!.id, ref: own[i]!.ref },
+    ownCompanyName: own[i]!.name,
+  }));
+};
+const oneClient = (c: Own) => {
+  state.rows = (state.rows as Record<string, unknown>[]).map((r) => ({
+    ...r,
+    ownClient: { id: c.id, ref: c.ref },
+    ownCompanyName: c.name,
+  }));
+};
+const text = (el: Element | null | undefined) =>
+  (el?.textContent ?? "").replace(/\s+/g, " ").trim();
+const rowClient = (k: string) => row(k).querySelector("[data-row-client]");
+const headClient = () => document.querySelector(".chat-header [data-head-client]");
+const groupBy = () => document.querySelector("[data-group-by]");
+const pressed = () =>
+  [...(groupBy()?.querySelectorAll("button") ?? [])]
+    .filter((b) => b.getAttribute("aria-pressed") === "true")
+    .map((b) => b.textContent);
+const archivedButton = () => document.querySelector<HTMLButtonElement>("[data-archived-toggle]")!;
+const section = (id: string) => document.querySelector(`[data-client-group="${id}"]`)!;
+const sections = () =>
+  [...document.querySelectorAll("[data-client-group]")].map((s) =>
+    s.getAttribute("data-client-group"),
+  );
+const header = (id: string) =>
+  section(id).querySelector<HTMLButtonElement>("button[aria-expanded]")!;
+const openMenu = async (k: string) => {
+  const b = document.querySelector<HTMLButtonElement>(`[data-chat-menu="${k}"]`);
+  expect(b).toBeTruthy();
+  await act(async () => {
+    b!.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0, ctrlKey: false }));
+  });
+  await settle();
+  return document.querySelector<HTMLElement>("[data-chat-archive]");
+};
+const archive = async (k: string, want: "archive" | "unarchive" = "archive") => {
+  const item = await openMenu(k);
+  expect(item?.getAttribute("data-chat-archive")).toBe(want);
+  expect(item?.textContent).toBe(want === "archive" ? "Archive" : "Unarchive");
+  await click(item);
+  await refresh();
+};
+
+describe("real names, client grouping and archive rules", () => {
+  it("picks what follows the role pill per account and tab", () => {
+    const line = (several: boolean, side: "seller" | "buyer", underClientHeader = false) =>
+      clientLine({ several, side, underClientHeader });
+    expect(line(true, "seller")).toBe("for");
+    expect(line(true, "buyer")).toBe("for");
+    expect(line(true, "seller", true)).toBeNull();
+    expect(line(true, "buyer", true)).toBeNull();
+    expect(line(false, "seller")).toBeNull();
+    expect(line(false, "buyer")).toBe("ref");
+  });
+
+  it("groups by client: unread clients first, then the latest message; one-chat clients under Other", () => {
+    const c = (key: string, client: Own | null, unread: number, at: string | null) => ({
+      key,
+      unread,
+      last: at ? { at } : null,
+      startAt: "2026-01-01T00:00:00Z",
+      client,
+    });
+    const out = clientGroups([
+      c("a1", PTICH, 0, "2026-12-20T00:00:00Z"),
+      c("a2", PTICH, 0, null),
+      c("b1", PACK, 0, "2026-12-01T00:00:00Z"),
+      c("b2", PACK, 3, "2026-12-02T00:00:00Z"),
+      c("b3", PACK, 0, "2026-12-05T00:00:00Z"),
+      c("c1", FOODS, 1, "2026-12-03T00:00:00Z"),
+      c("d1", INV_A, 0, "2026-12-04T00:00:00Z"),
+      c("e1", null, 0, "2026-12-06T00:00:00Z"),
+    ]);
+    // Packaging has unread, so it leads although PtichSnack's last message is newer.
+    expect(out.groups.map((g) => [g.client.name, g.unread, g.chats.map((x) => x.key)])).toEqual([
+      ["Thai Packaging Manufacturer", 3, ["b2", "b3", "b1"]],
+      ["PtichSnack", 0, ["a1", "a2"]],
+    ]);
+    expect(out.other).toMatchObject({ clients: 2, unread: 1 });
+    expect(out.other?.chats.map((x) => x.key)).toEqual(["c1", "d1"]);
+    expect(out.loose.map((x) => x.key)).toEqual(["e1"]);
+    expect(clientGroups([c("a1", PTICH, 0, null), c("a2", PTICH, 0, null)]).other).toBeNull();
+  });
+
+  it("decides the automatic archive reason", () => {
+    const now = Date.parse("2026-12-24T00:00:00Z");
+    const live = { ended: false, endedAt: null, withdrawn: false, paidAt: null };
+    const r = (x: Partial<Parameters<typeof autoArchiveReason>[0]>) =>
+      autoArchiveReason({
+        unread: 0,
+        lastAt: "2026-12-20T00:00:00Z",
+        startAt: "2026-06-01T00:00:00Z",
+        deal: live,
+        now,
+        ...x,
+      });
+    expect(r({})).toBeNull();
+    expect(r({ deal: { ...live, ended: true, withdrawn: true } })).toBe("deal_withdrawn");
+    expect(r({ deal: { ...live, ended: true } })).toBe("deal_ended");
+    expect(r({ deal: { ...live, paidAt: "2026-12-21T00:00:00Z" } })).toBe("deal_paid");
+    // A message after payment keeps the chat until it has been quiet for 90 days.
+    expect(r({ deal: { ...live, paidAt: "2026-12-19T00:00:00Z" } })).toBeNull();
+    expect(
+      r({ deal: { ...live, paidAt: "2026-01-01T00:00:00Z" }, lastAt: "2026-09-24T00:00:00Z" }),
+    ).toBe("inactive_90d");
+    expect(r({ lastAt: "2026-09-25T00:00:01Z" })).toBeNull();
+    expect(r({ lastAt: "2026-09-25T00:00:00Z" })).toBe("inactive_90d");
+    // No messages: the 90 days count from the NDA date.
+    expect(r({ lastAt: null, startAt: "2026-09-25T00:00:00Z" })).toBe("inactive_90d");
+    expect(r({ lastAt: null, startAt: "2026-12-01T00:00:00Z" })).toBeNull();
+    expect(r({ lastAt: null, startAt: null, deal: null })).toBeNull();
+    expect(r({ unread: 1, deal: { ...live, ended: true, withdrawn: true } })).toBeNull();
+    expect(
+      r({ deal: { ...live, paidAt: "2026-12-21T00:00:00Z" }, skipped: ["deal_paid"] }),
+    ).toBeNull();
+  });
+
+  it("has the brief's Thai wording", () => {
+    expect(TH).toMatchObject({
+      "Group by": "จัดกลุ่มตาม",
+      Status: "สถานะ",
+      Client: "ลูกค้า",
+      "for {client}": "สำหรับ {client}",
+      "{n} chats": "{n} แชท",
+      "1 chat": "1 แชท",
+      Other: "อื่น ๆ",
+      "{n} clients · 1 chat each": "ลูกค้า {n} ราย · รายละ 1 แชท",
+      "Archived · {n}": "เก็บถาวร · {n}",
+      Archive: "เก็บถาวร",
+      Unarchive: "นำกลับมา",
+      "No archived chats.": "ไม่มีแชทที่เก็บถาวร",
+      [ARCHIVE_REASON_TEXT.user]: "คุณเก็บถาวรไว้",
+      [ARCHIVE_REASON_TEXT.deal_withdrawn]: "เก็บถาวรอัตโนมัติ · ดีลถูกถอน",
+      [ARCHIVE_REASON_TEXT.deal_ended]: "เก็บถาวรอัตโนมัติ · ดีลสิ้นสุด",
+      [ARCHIVE_REASON_TEXT.deal_paid]: "เก็บถาวรอัตโนมัติ · ชำระเงินแล้ว",
+      [ARCHIVE_REASON_TEXT.inactive_90d]: "เก็บถาวรอัตโนมัติ · ไม่มีข้อความ 90 วัน",
+    });
+    expect(Object.values(ARCHIVE_REASON_TEXT)).toEqual([
+      "Archived by you",
+      "Auto-archived · deal withdrawn",
+      "Auto-archived · deal ended",
+      "Auto-archived · deal paid",
+      "Auto-archived · no messages for 90 days",
+    ]);
+  });
+});
+
+describe("real names instead of code names", () => {
+  it("one company on the Seller tab: just the pill on the row and the contact in the header, no switch", async () => {
+    oneClient(PTICH);
+    await mount();
+    expect(groupBy()).toBeNull();
+    for (const k of rowKeys()) expect(rowClient(k!)).toBeNull();
+    expect(headClient()).toBeNull();
+    expect(listAndHeader()).not.toContain("Project Monsoon Foundry");
+    expect(listAndHeader()).not.toContain("PS-1004");
+  });
+
+  it("one profile on the Buyer tab: the INV reference as a tag on the row and in the header", async () => {
+    state.persona = "buyer";
+    oneClient(INV_A);
+    await mount();
+    expect(groupBy()).toBeNull();
+    for (const k of rowKeys()) {
+      expect(text(rowClient(k!))).toBe("INV-1048");
+      expect(rowClient(k!)?.querySelector("[data-ref-tag]")?.className).toContain("bg-[#E9ECF2]");
+    }
+    expect(text(headClient())).toBe("INV-1048");
+    expect(listAndHeader()).not.toContain("Investor A");
+    expect(listAndHeader()).not.toContain("Project Monsoon Foundry");
+  });
+
+  it.each([
+    [
+      "seller",
+      PTICH,
+      PACK,
+      FOODS,
+      "for PtichSnack PS-1004",
+      "for Thai Packaging Manufacturer PS-1005",
+    ],
+    ["buyer", INV_A, INV_B, FOODS, "for Investor A INV-1048", "for Investor B INV-1052"],
+  ] as const)(
+    "several clients on the %s tab, Group by Status: for {client} {ref} on the row and in the header",
+    async (persona, a, b, c, first, second) => {
+      state.persona = persona;
+      severalClients(a, b, c);
+      await mount();
+      expect(pressed()).toEqual(["Status"]);
+      expect(text(rowClient(key(1)))).toBe(first);
+      expect(text(rowClient(key(5)))).toBe(second);
+      expect(rowClient(key(1))?.querySelector("b")?.className).toContain("text-[#374151]");
+      expect(rowClient(key(1))?.querySelector("[data-ref-tag]")?.textContent).toBe(a.ref);
+      // The open chat is deal 4, the latest read one.
+      expect(text(document.querySelector(".chat-header"))).toContain(`· ${first}`);
+      expect(listAndHeader()).not.toContain("Project Monsoon Foundry");
+    },
+  );
+});
+
+describe("Group by client", () => {
+  beforeEach(() => severalClients(PTICH, PACK, FOODS));
+
+  it("is offered only with two or more clients, and Status is the default", async () => {
+    await mount();
+    expect(text(document.querySelector("[data-list-bar]"))).toContain("Group by");
+    expect([...groupBy()!.querySelectorAll("button")].map((b) => b.textContent)).toEqual([
+      "Status",
+      "Client",
+    ]);
+    expect(pressed()).toEqual(["Status"]);
+    expect(group("unread")).toBeTruthy();
+    expect(sections()).toEqual([]);
+  });
+
+  it("shows a closed header per client with 2+ chats, then Other, with reference, count and unread", async () => {
+    await mount();
+    await click(groupBy()!.querySelectorAll("button")[1]);
+    expect(pressed()).toEqual(["Client"]);
+    expect(group("unread")).toBeNull();
+    expect(sections()).toEqual(["s1", OTHER_CLIENTS]);
+    expect(rowKeys()).toEqual([]);
+    for (const id of sections()) expect(header(id!).getAttribute("aria-expanded")).toBe("false");
+    // Deals 1 (2 unread) and 2 (1 unread) are PtichSnack's; the open chat (4) counts nothing.
+    expect(text(header("s1"))).toBe("▸PtichSnackPS-10044 chats3");
+    expect(header("s1").className).toContain("bg-[#F8FAFC]");
+    expect(text(header(OTHER_CLIENTS))).toBe("▸Other2 clients · 1 chat each");
+  });
+
+  it("opens several headers; chats are indented, unread first, with just the pill; Other rows name the client", async () => {
+    await mount();
+    await click(groupBy()!.querySelectorAll("button")[1]);
+    await click(header("s1"));
+    await click(header(OTHER_CLIENTS));
+    expect(header("s1").getAttribute("aria-expanded")).toBe("true");
+    expect(text(header("s1"))).toContain("▾");
+    const body = section("s1").querySelector("[data-client-chats]")!;
+    expect(body.className).toContain("ml-[22px]");
+    expect(body.className).toContain("border-l-2");
+    // Unread (latest first), then read, then no messages yet.
+    expect(rowKeys(body)).toEqual([key(1), key(2), key(4), key(3)]);
+    for (const k of rowKeys(body)) {
+      expect(rowClient(k!)).toBeNull();
+      expect(row(k!).querySelector("[data-row-role]")).toBeTruthy();
+    }
+    expect(rowKeys(section(OTHER_CLIENTS))).toEqual([key(5), key(6)]);
+    expect(text(rowClient(key(5)))).toBe("for Thai Packaging Manufacturer PS-1005");
+    expect(text(rowClient(key(6)))).toBe("for Siam Foods PS-1006");
+    await click(header("s1"));
+    expect(section("s1").querySelector("[data-client-chats]")).toBeNull();
+    expect(header(OTHER_CLIENTS).getAttribute("aria-expanded")).toBe("true");
+  });
+
+  it("puts a client with unread chats before one with a newer message", async () => {
+    // Deals 5 and 6 share a client that only has unread; PtichSnack keeps read chats 3 and 4.
+    const own = [PTICH, PTICH, PTICH, PTICH, PACK, PACK];
+    state.rows = (state.rows as Record<string, unknown>[]).map((r, i) => ({
+      ...r,
+      ownClient: { id: own[i]!.id, ref: own[i]!.ref },
+      ownCompanyName: own[i]!.name,
+    }));
+    state.sums = (state.sums as ThreadSummary[]).map((s) =>
+      s.key === key(1) || s.key === key(2)
+        ? { ...s, unread: 0 }
+        : s.key === key(5)
+          ? { ...s, unread: 1, last: msg("Hello", "2026-11-01T00:00:00Z") }
+          : s,
+    );
+    await mount();
+    await click(groupBy()!.querySelectorAll("button")[1]);
+    expect(sections()).toEqual(["s2", "s1"]);
+  });
+
+  it("remembers the choice per user and tab", async () => {
+    await mount();
+    await click(groupBy()!.querySelectorAll("button")[1]);
+    const mine = messagesGroupKey(HELP.slice(2), "seller");
+    expect(window.localStorage.getItem(mine)).toBe("client");
+    await act(async () => root?.unmount());
+    host.remove();
+    await mount();
+    expect(pressed()).toEqual(["Client"]);
+    // Every header starts closed again on a new visit.
+    expect(rowKeys()).toEqual([]);
+    expect(messagesGroupKey("someone-else", "seller")).not.toBe(mine);
+    expect(messagesGroupKey(HELP.slice(2), "buyer")).not.toBe(mine);
+  });
+});
+
+describe("Archive", () => {
+  it("every chat row has a ⋮ menu with Archive; Help desk is not a row", async () => {
+    await mount();
+    const menus = [...document.querySelectorAll("[data-chat-menu]")];
+    expect(menus.map((m) => m.getAttribute("data-chat-menu")).sort()).toEqual(
+      [1, 2, 3, 4, 5, 6].map(key).sort(),
+    );
+    expect(document.querySelector(`[data-chat-menu="${HELP}"]`)).toBeNull();
+    // Hidden until hover or focus where there is a mouse; always there on touch.
+    expect(menus[0]!.className).toContain("[@media(hover:hover)]:opacity-0");
+    expect(menus[0]!.className).toContain("group-hover/row:opacity-100");
+    expect(menus[0]!.className).toContain("focus-visible:opacity-100");
+  });
+
+  it("archiving takes the chat out of the list at once and into Archived · 1", async () => {
+    await mount();
+    expect(archivedButton().textContent).toBe("Archived");
+    await archive(key(3));
+    expect(state.archive).toHaveBeenCalledWith({ data: { key: key(3), archived: true } });
+    expect(rowKeys()).not.toContain(key(3));
+    expect(archivedButton().textContent).toBe("Archived · 1");
+    expect(archivedButton().getAttribute("aria-pressed")).toBe("false");
+  });
+
+  it("the Archived view shows only archived chats with the tag and reason, and Unarchive puts one back", async () => {
+    severalClients(PTICH, PACK, FOODS);
+    state.sums = (state.sums as ThreadSummary[]).map((s) =>
+      s.key === key(6)
+        ? { ...s, archived: { reason: "deal_withdrawn", at: "2026-12-01T00:00:00Z" } }
+        : s.key === key(5)
+          ? { ...s, archived: { reason: "inactive_90d", at: "2026-12-02T00:00:00Z" } }
+          : s,
+    );
+    await mount();
+    await archive(key(3));
+    await click(archivedButton());
+    expect(archivedButton().getAttribute("aria-pressed")).toBe("true");
+    expect(archivedButton().className).toContain("bg-[#1E2A4A]");
+    // Group by greys out with neither choice selected.
+    expect(pressed()).toEqual([]);
+    expect(groupBy()!.className).toContain("opacity-50");
+    const view = document.querySelector("[data-archived-view]")!;
+    expect(text(view.firstElementChild)).toBe("Archived · 3");
+    expect(group("unread")).toBeNull();
+    // Latest message first; chats with no messages go by their NDA date.
+    expect(rowKeys(view)).toEqual([key(5), key(3), key(6)]);
+    const why = (k: string) => text(row(k).querySelector("[data-archived-why]"));
+    expect(why(key(3))).toBe("Archived by you");
+    expect(why(key(6))).toBe("Auto-archived · deal withdrawn");
+    expect(why(key(5))).toBe("Auto-archived · no messages for 90 days");
+    const tag = row(key(3)).querySelector("[data-archived-tag]")!;
+    expect(tag.textContent).toBe("Archived");
+    expect(tag.className).toContain("bg-[#F1F2F5]");
+    expect(part(key(3), "name").className).toContain("text-[#6B7280]");
+    expect(text(rowClient(key(3)))).toBe("for PtichSnack PS-1004");
+
+    await archive(key(3), "unarchive");
+    expect(state.archive).toHaveBeenLastCalledWith({ data: { key: key(3), archived: false } });
+    expect(rowKeys(view)).toEqual([key(5), key(6)]);
+    // Back: Status returns to the groups, with the chat in Read again.
+    await click(groupBy()!.querySelectorAll("button")[0]);
+    expect(document.querySelector("[data-archived-view]")).toBeNull();
+    expect(pressed()).toEqual(["Status"]);
+    expect(rowKeys(group("read")!)).toContain(key(3));
+    // Back the other way: a second click on Archived.
+    await click(archivedButton());
+    await click(archivedButton());
+    expect(document.querySelector("[data-archived-view]")).toBeNull();
+  });
+
+  it("says No archived chats. when there are none", async () => {
+    await mount();
+    await click(archivedButton());
+    expect(text(document.querySelector("[data-archived-view]"))).toBe(
+      "Archived · 0No archived chats.",
+    );
+    expect(rowKeys()).toEqual([]);
+  });
+
+  it("archived chats aren't in Client view", async () => {
+    severalClients(PTICH, PACK, FOODS);
+    await mount();
+    await archive(key(5));
+    await click(groupBy()!.querySelectorAll("button")[1]);
+    // Packaging's only chat is archived, so Other is down to one client.
+    expect(text(header(OTHER_CLIENTS))).toBe("▸Other1 client · 1 chat each");
+    await click(header(OTHER_CLIENTS));
+    expect(rowKeys()).toEqual([key(6)]);
+  });
+
+  it("a new message from the other party brings an archived chat back to Unread", async () => {
+    await mount();
+    await archive(key(3));
+    expect(rowKeys()).not.toContain(key(3));
+    // The database removed the archive row when the message arrived.
+    state.sums = (state.sums as ThreadSummary[]).map((s) =>
+      s.key === key(3)
+        ? {
+            ...s,
+            archived: null,
+            unread: 1,
+            last: msg("Are you still interested?", "2026-12-24T09:00:00Z"),
+          }
+        : s,
+    );
+    await refresh();
+    expect(rowKeys(group("unread")!)[0]).toBe(key(3));
+    expect(row(key(3)).getAttribute("data-unread")).toBe("true");
+    expect(row(key(3)).querySelector("[data-archived-tag]")).toBeNull();
+    expect(archivedButton().textContent).toBe("Archived");
+  });
+
+  it("search also finds archived chats, shown with the Archived tag", async () => {
+    await mount();
+    await archive(key(5));
+    const input = document.querySelector<HTMLInputElement>(
+      'input[aria-label="Search conversations"]',
+    )!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(
+        input,
+        "n-vest",
+      );
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await settle();
+    expect(rowKeys()).toEqual([key(5)]);
+    expect(row(key(5)).querySelector("[data-archived-tag]")?.textContent).toBe("Archived");
+  });
+
+  it("never opens an archived chat by itself on load", async () => {
+    state.sums = (state.sums as ThreadSummary[]).map((s) =>
+      s.key === key(4) ? { ...s, archived: { reason: "user", at: "2026-12-10T00:00:00Z" } } : s,
+    );
+    await mount();
+    expect(row(key(3)).getAttribute("aria-current")).toBe("true");
   });
 });

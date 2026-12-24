@@ -11,7 +11,8 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 export type MsgFile = { path: string; name: string; size: number; type: string };
 export type ThreadMessage = { id: string; senderId: string; mine: boolean; body: string; files: MsgFile[]; at: string };
-export type ThreadSummary = { key: string; last: { body: string; mine: boolean; at: string; from: string | null } | null; unread: number; meta: DaMeta | null; enq?: EnqMeta | null };
+export type ThreadSummary = { key: string; last: { body: string; mine: boolean; at: string; from: string | null } | null; unread: number; meta: DaMeta | null; enq?: EnqMeta | null; /** Set when the caller has this chat archived; never about anyone else. */ archived?: Archived | null };
+import type { Archived } from "./messages-list";
 import type { DaMeta, EnqMeta, Member, ThreadEvent, Role } from "./message-threads.server";
 import type { EnquiryThread } from "./advisor-enquiries.server";
 export type { DaMeta, EnqMeta, Member, ThreadEvent, Role, EnquiryThread };
@@ -110,7 +111,7 @@ export const threadSummaries = createServerFn({ method: "GET" })
     ]);
     const readAt = Object.fromEntries((reads ?? []).map((r: any) => [r.thread_key, r.read_at]));
     // Colleagues (same side) get their first name before the preview.
-    const { data: sides } = await sb.from("deal_pipelines").select("id, buyer_user_id").in("id", keys.filter((k) => k.startsWith("p:")).map((k) => k.slice(2)).concat(["00000000-0000-0000-0000-000000000000"]));
+    const { data: sides } = await sb.from("deal_pipelines").select("id, buyer_user_id, nda_approved_at").in("id", keys.filter((k) => k.startsWith("p:")).map((k) => k.slice(2)).concat(["00000000-0000-0000-0000-000000000000"]));
     const buyerOf = Object.fromEntries((sides ?? []).map((d: any) => [d.id, d.buyer_user_id]));
     const daIds = meta.map((m) => m.daId);
     const { data: daRows } = daIds.length ? await sb.from("deal_advisors").select("id, advisor_user_id").in("id", daIds) : { data: [] };
@@ -123,7 +124,7 @@ export const threadSummaries = createServerFn({ method: "GET" })
     const colleagueIds = [...new Set((msgs ?? []).filter((m: any) => isColleague(m.thread_key, m.sender_id)).map((m: any) => m.sender_id))];
     const { data: cu } = colleagueIds.length ? await sb.from("users").select("id, first_name, email").in("id", colleagueIds) : { data: [] };
     const firstOf = Object.fromEntries((cu ?? []).map((u: any) => [u.id, u.first_name || u.email]));
-    return keys.map((key) => {
+    const base = keys.map((key) => {
       const list = (msgs ?? []).filter((m: any) => m.thread_key === key);
       const l = list[0];
       const unread = list.filter((m: any) => m.sender_id !== context.userId && (!readAt[key] || m.created_at > readAt[key])).length;
@@ -135,6 +136,25 @@ export const threadSummaries = createServerFn({ method: "GET" })
         last: l ? { body: l.body || (l.files?.[0]?.name ? `📎 ${l.files[0].name}` : ""), mine: l.sender_id === context.userId, at: l.created_at, from: isColleague(key, l.sender_id) ? firstOf[l.sender_id] ?? null : null } : null,
       };
     });
+    // The caller's own archive, with the automatic rules applied to the chats they can see.
+    const ndaAt = Object.fromEntries((sides ?? []).map((d: any) => [d.id, d.nda_approved_at as string | null]));
+    const archived = await (await import("./message-archives.server")).syncArchives(sb, context.userId, base.map((t) => ({
+      key: t.key, unread: t.unread, lastAt: t.last?.at ?? null,
+      startAt: t.key.startsWith("p:") ? ndaAt[t.key.slice(2)] ?? null : t.meta?.joinedAt ?? null,
+      dealId: t.key.startsWith("p:") ? t.key.slice(2) : t.meta?.dealId ?? null,
+    })));
+    return base.map((t) => ({ ...t, archived: archived[t.key] ?? null }));
+  });
+
+/** Archive or unarchive a chat for the caller only; the other party is never told. */
+export const setThreadArchived = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ key: Key, archived: z.boolean() }).parse(d))
+  .handler(async ({ data, context }) => {
+    if (data.key.startsWith("a:")) throw new Error("This chat can't be archived");
+    await assertMember(context, data.key);
+    await (await import("./message-archives.server")).setArchived(await admin(), context.userId, data.key, data.archived);
+    return { ok: true };
   });
 
 /** Light unread total for the Messages menu badge. */

@@ -5559,6 +5559,50 @@ export type Database = {
           },
         ]
       }
+      message_archive_skips: {
+        Row: {
+          created_at: string
+          reason: string
+          thread_key: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          reason: string
+          thread_key: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          reason?: string
+          thread_key?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      message_archives: {
+        Row: {
+          archived_at: string
+          reason: string
+          thread_key: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          archived_at?: string
+          reason?: string
+          thread_key: string
+          user_id: string
+        }
+        Update: {
+          archived_at?: string
+          reason?: string
+          thread_key?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       notification_preferences: {
         Row: {
           created_at: string

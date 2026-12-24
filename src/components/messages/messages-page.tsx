@@ -2,13 +2,13 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Link } from "@tanstack/react-router";
-import { ArrowUp, Check, ChevronLeft, Copy, FileText, GitBranch, Lock, Paperclip, Search, Users, X } from "lucide-react";
+import { ArrowUp, Check, ChevronLeft, Copy, FileText, GitBranch, Lock, MoreVertical, Paperclip, Search, Users, X } from "lucide-react";
 import { toast } from "sonner";
 import { usePersona } from "@/hooks/use-marketplace";
 import { listPipeline, type PipelineRow } from "@/lib/pipeline.functions";
 import { listAdvisorPipeline, type AdvDeal } from "@/lib/advisor-pipeline.functions";
 import {
-  threadSummaries, threadMessages, markThreadRead, sendMessage, messageUploadUrl, messageFileUrl,
+  threadSummaries, threadMessages, markThreadRead, sendMessage, messageUploadUrl, messageFileUrl, setThreadArchived,
   type MsgFile, type ThreadMessage, type ThreadSummary, type DaMeta, type Member, type Role,
 } from "@/lib/messages.functions";
 import { STEPS, currentStep, isCommercialDiscussion, stepDates, waitState } from "@/lib/pipeline-state";
@@ -22,7 +22,12 @@ import { adminHelpSummaries, setHelpDone, type HelpProfile } from "@/lib/admin-h
 import { HatMark } from "./hat-mark";
 import { HelpButton } from "./help-button";
 import { RolePill } from "./role-pill";
-import { chatGroup, countText, groupChats, initialChat, type ChatGroup, type HeldChat } from "@/lib/messages-list";
+import {
+  ARCHIVE_REASON_TEXT, OTHER_CLIENTS, chatGroup, clientGroups, clientLine, countText, groupChats, initialChat, messagesGroupKey,
+  type Archived, type ChatClient, type ChatGroup, type HeldChat,
+} from "@/lib/messages-list";
+import { dealClients, hasClientChoice } from "@/lib/pipeline-clients";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { DialogTitle } from "@/components/ui/dialog";
 import { draftKey, saveDraft, useChatDrafts, type ChatDraft } from "./chat-drafts";
 import { tf } from "@/components/advisor-browse/enquiry-dialogs";
@@ -41,7 +46,14 @@ type Conv = {
   /** `role` and `rest` draw the list row: a role pill, then the rest of the line. */
   who: { label: string; dot: string; role?: Role; rest?: string } | null;
   unread: number; last: { body: string; mine: boolean; at: string; from: string | null } | null; startAt: string | null;
+  /** The reader's own side of the deal (business or investor profile); Messages rows only. */
+  client?: ChatClient | null;
+  /** What the chat header says after the contact name; unset in the Pipeline and Overview pop-ups. */
+  headLine?: "for" | "ref" | null;
+  /** Archived for this reader only. */
+  archived?: Archived | null;
 };
+type GroupBy = "status" | "client";
 type Dialog = null | "nda" | "loi" | "report" | "profile" | "advProfile" | { advNda: { dealId: string; side: Side } };
 
 const DOT: Record<Role, string> = { seller: "#F6A823", buyer: "#4338CA", advisor: "#0F766E" };
@@ -101,10 +113,13 @@ export function MessagesPage({ adminView = false }: { adminView?: boolean }) {
   const { data: sums = [], isPending: summariesPending } = useQuery({ queryKey: ["messages", "threads", persona], queryFn: () => tFn({ data: { as } }), enabled: !adminView, refetchInterval: 2500, refetchIntervalInBackground: true });
 
   const [sel, setSel] = useState<string | null>(null);
+  // Counted the same way as All deals: two or more clients on the tab, never a role check.
+  const several = !adminView && as !== "advisor" && hasClientChoice(dealClients(rows));
   const convs: Conv[] = useMemo(() => {
     if (adminView) return helpSums.map((s): Conv => ({ key: s.key, kind: "a", profile: s.profile, done: s.done, p: null, adv: null, meta: null, name: s.profile.name, person: null, sub: s.profile.company, codeName: null, who: { label: `${tr(cap(s.profile.role))} · ${s.profile.company}`, dot: DOT[s.profile.role] }, unread: s.unread, last: s.last, startAt: null }));
     const sm = Object.fromEntries(sums.map((s) => [s.key, s]));
     const out: Conv[] = [];
+    const clientOf = (p: PipelineRow | null): ChatClient | null => p?.ownClient ? { id: p.ownClient.id, name: p.ownCompanyName?.trim() || p.ownClient.ref || "—", ref: p.ownClient.ref } : null;
     if (as !== "advisor") {
       for (const p of rows.filter((r) => r.ndaApprovedAt)) {
         const key = `p:${p.id}`;
@@ -113,21 +128,23 @@ export function MessagesPage({ adminView = false }: { adminView?: boolean }) {
           name: as === "seller" ? p.parties.buyerOrg : p.parties.sellerCompany,
           person: as === "seller" ? p.parties.buyerName : p.parties.sellerName,
           sub: p.counterparty.sub, codeName: p.parties.codeName,
-          who: as === "seller" ? { label: "Buyer", dot: DOT.buyer, role: "buyer", rest: p.parties.codeName ?? "" } : { label: "Seller", dot: DOT.seller, role: "seller", rest: p.parties.codeName ?? "" },
+          // Deal chats only exist after the NDA, so the code name is no longer shown.
+          who: as === "seller" ? { label: "Buyer", dot: DOT.buyer, role: "buyer", rest: "" } : { label: "Seller", dot: DOT.seller, role: "seller", rest: "" },
           unread: key === sel ? 0 : sm[key]?.unread ?? 0, last: sm[key]?.last ?? null, startAt: p.ndaApprovedAt,
+          client: clientOf(p), headLine: clientLine({ several, side: as, underClientHeader: false }), archived: sm[key]?.archived ?? null,
         });
       }
     }
     for (const s of sums.filter((s) => s.enq)) {
       const c = summaryConversation(s, as, rows);
-      if (c) out.push({ ...c, unread: s.key === sel ? 0 : s.unread });
+      if (c) out.push({ ...c, unread: s.key === sel ? 0 : s.unread, archived: s.archived ?? null });
     }
     for (const s of sums.filter((s) => s.meta)) {
       const c = summaryConversation(s, as, rows, advData?.deals);
-      if (c) out.push({ ...c, unread: s.key === sel ? 0 : s.unread });
+      if (c) out.push({ ...c, unread: s.key === sel ? 0 : s.unread, client: clientOf(c.p), archived: s.archived ?? null });
     }
     return out;
-  }, [rows, advData, sums, as, sel, adminView, helpSums, language]);
+  }, [rows, advData, sums, as, sel, adminView, helpSums, language, several]);
   // PitchSnack help is not a row: it opens from the hat button, or in the chat area from Open in Messages.
   const helpConv: Conv | null = useMemo(() => {
     const help = adminView ? undefined : sums.find((s) => s.key.startsWith("a:"));
@@ -140,9 +157,32 @@ export function MessagesPage({ adminView = false }: { adminView?: boolean }) {
   const open = (c: Conv) => { setHeld({ key: c.key, group: chatGroup(c) }); setSel(c.key); setMobileChat(true); if (!adminView) setPanel(false); };
 
   const [q, setQ] = useState("");
+  // Group by is remembered per user and tab; the open client headers only while on the page.
+  const meId = sums.find((s) => s.key.startsWith("a:"))?.key.slice(2);
+  const groupKey = messagesGroupKey(meId, as);
+  const [groupBy, setGroupBy] = useState<GroupBy>("status");
+  const [openClients, setOpenClients] = useState<readonly string[]>([]);
+  const [archView, setArchView] = useState(false);
+  useEffect(() => {
+    try { setGroupBy(window.localStorage.getItem(groupKey) === "client" ? "client" : "status"); } catch { /* Storage is optional. */ }
+  }, [groupKey]);
+  const pickGroup = (g: GroupBy) => {
+    setArchView(false);
+    setGroupBy(g);
+    try { window.localStorage.setItem(groupKey, g); } catch { /* Storage is optional. */ }
+  };
+  const qc = useQueryClient();
+  const archFn = useServerFn(setThreadArchived);
+  const setArchived = async (c: Conv, archived: boolean) => {
+    const mark = (a: Archived | null) => qc.setQueriesData({ queryKey: ["messages", "threads"] }, (old: any) => Array.isArray(old) ? old.map((t: any) => (t.key === c.key ? { ...t, archived: a, ...(a ? { unread: 0 } : {}) } : t)) : old);
+    const before = c.archived ?? null;
+    mark(archived ? { reason: "user", at: new Date().toISOString() } : null);
+    try { await archFn({ data: { key: c.key, archived } }); } catch (e) { mark(before); toast.error((e as Error).message); }
+    await qc.invalidateQueries({ queryKey: ["messages"] });
+  };
   const [mobileChat, setMobileChat] = useState(false);
   const [panel, setPanel] = useState(false);
-  useEffect(() => { setPanel(false); setSel(null); setHeld(null); setHelpOpen(false); }, [persona]);
+  useEffect(() => { setPanel(false); setSel(null); setHeld(null); setHelpOpen(false); setArchView(false); setOpenClients([]); }, [persona]);
   const [wanted, setWanted] = useState<string | null>(() => typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("thread"));
   useEffect(() => {
     if (adminView) {
@@ -156,7 +196,7 @@ export function MessagesPage({ adminView = false }: { adminView?: boolean }) {
     // Wait for summaries: a deal without its summary can otherwise look like an empty chat.
     if (summariesPending || (as === "advisor" ? advisorPending : rowsPending)) return;
     if (window.matchMedia("(max-width: 759px)").matches) return;
-    const first = initialChat(convs);
+    const first = initialChat(convs.filter((c) => !c.archived));
     if (!sel && first && !wanted) { setHeld({ key: first.key, group: chatGroup(first) }); setSel(first.key); }
   }, [convs, helpConv, sel, wanted, summariesPending, rowsPending, advisorPending, as]);
 
@@ -166,10 +206,23 @@ export function MessagesPage({ adminView = false }: { adminView?: boolean }) {
     if (adminView && (tab === "done") !== !!c.done) return false;
     const s = q.trim().toLowerCase();
     if (!s) return true;
-    return [c.name, c.sub, c.person, c.codeName, c.who?.label, c.last?.body].some((x) => x?.toLowerCase().includes(s));
+    // A deal chat no longer shows its code name, so search matches what the row says instead.
+    return [c.name, c.sub, c.person, c.kind === "p" && !adminView ? null : c.codeName, c.who?.label, c.last?.body, several ? c.client?.name : null, c.kind === "p" ? c.client?.ref : null].some((x) => x?.toLowerCase().includes(s));
+  });
+  const searching = !!q.trim();
+  // Archived chats leave the lists; search still finds them, with the Archived tag.
+  const live = adminView ? shown : shown.filter((c) => searching || !c.archived);
+  const archived = shown.filter((c) => c.archived).sort((a, b) => (b.last?.at ?? b.startAt ?? "").localeCompare(a.last?.at ?? a.startAt ?? ""));
+  const archivedN = convs.filter((c) => c.archived).length;
+  const byClient = several && groupBy === "client" && !archView;
+  const clients = byClient ? clientGroups(live.map((c) => ({ ...c, client: c.client ?? null })), held) : null;
+  const rowProps = (c: Conv, underClientHeader = false) => ({
+    c, on: c.key === sel, onOpen: () => open(c), preview: preview(c),
+    line: c.kind === "p" ? clientLine({ several, side: as as Side, underClientHeader }) : null,
+    onArchive: (a: boolean) => setArchived(c, a),
   });
   const current = (helpConv && helpConv.key === sel ? helpConv : convs.find((c) => c.key === sel)) ?? null;
-  const groups = adminView ? [] : groupChats(shown, held);
+  const groups = adminView || archView || byClient ? [] : groupChats(live, held);
 
   const card = useRef<HTMLDivElement>(null);
   const [cardH, setCardH] = useState<number | null>(null);
@@ -215,12 +268,63 @@ export function MessagesPage({ adminView = false }: { adminView?: boolean }) {
               ))}
             </div>
           )}
+          {!adminView && (
+            <div data-list-bar className="flex shrink-0 items-center gap-2 border-b border-[#F0F1F4] px-3 py-2 text-[12px] text-[#6B7280]">
+              {several && (
+                <>
+                  <span id="messages-group-by">{tr("Group by")}</span>
+                  <div role="group" aria-labelledby="messages-group-by" data-group-by={archView ? "" : groupBy} className={cn("inline-flex rounded-[9px] border border-[#E4E6EC] bg-white p-0.5", archView && "opacity-50")}>
+                    {(["status", "client"] as const).map((g) => (
+                      <Button key={g} variant="unstyled" size="unstyled" aria-pressed={!archView && groupBy === g} onClick={() => pickGroup(g)}
+                        className={cn("rounded-[6px] px-2.5 py-1 text-[12px]", !archView && groupBy === g ? "bg-[#1E2A4A] font-semibold text-white" : "text-[#6B7280] hover:text-[#111827]")}>
+                        {tr(g === "status" ? "Status" : "Client")}
+                      </Button>
+                    ))}
+                  </div>
+                </>
+              )}
+              <Button variant="unstyled" size="unstyled" data-archived-toggle aria-pressed={archView} onClick={() => setArchView(!archView)}
+                className={cn("ml-auto rounded-lg border px-2.5 py-1 text-[12px] font-semibold", archView ? "border-[#1E2A4A] bg-[#1E2A4A] text-white" : "border-[#E4E6EC] bg-white text-[#374151] hover:bg-[#F7F8FA]")}>
+                {archivedN ? tr("Archived · {n}").replace("{n}", String(archivedN)) : tr("Archived")}
+              </Button>
+            </div>
+          )}
           <div className="flex-1 space-y-0.5 overflow-y-auto p-2">
-            {shown.length === 0 && <div className="py-8 text-center text-[13px] text-[#9CA3AF]">{adminView ? (helpPending ? tr("Loading…") : tr(convs.length ? "No conversations match." : "No messages yet.")) : convs.length ? "No conversations match." : "No conversations yet."}</div>}
+            {archView && (
+              <div role="group" aria-label={tr("Archived")} data-archived-view>
+                <div className="px-[14px] pb-1 pt-3 text-[11.5px] font-bold uppercase tracking-[.05em] text-[#6B7280]">{tr("Archived · {n}").replace("{n}", String(archived.length))}</div>
+                {archived.length === 0 && <div className="px-[14px] py-3 text-[13.5px] text-[#6B7280]">{tr("No archived chats.")}</div>}
+                {archived.map((c) => <ChatRow key={c.key} {...rowProps(c)} />)}
+              </div>
+            )}
+            {clients && (
+              <div data-client-view>
+                {clients.groups.map((g) => {
+                  const isOpen = searching || openClients.includes(g.client.id);
+                  return (
+                    <ClientSection key={g.client.id} id={g.client.id} open={isOpen} onToggle={() => setOpenClients(isOpen ? openClients.filter((x) => x !== g.client.id) : [...openClients, g.client.id])}
+                      name={g.client.name} refNo={g.client.ref} count={tr(g.chats.length === 1 ? "1 chat" : "{n} chats").replace("{n}", String(g.chats.length))} unread={g.unread}>
+                      {g.chats.map((c) => <ChatRow key={c.key} {...rowProps(c, true)} />)}
+                    </ClientSection>
+                  );
+                })}
+                {clients.other && (() => {
+                  const o = clients.other, isOpen = searching || openClients.includes(OTHER_CLIENTS);
+                  return (
+                    <ClientSection id={OTHER_CLIENTS} open={isOpen} onToggle={() => setOpenClients(isOpen ? openClients.filter((x) => x !== OTHER_CLIENTS) : [...openClients, OTHER_CLIENTS])}
+                      name={tr("Other")} refNo={null} count={language === "th" || o.clients !== 1 ? tr("{n} clients · 1 chat each").replace("{n}", String(o.clients)) : "1 client · 1 chat each"} unread={o.unread}>
+                      {o.chats.map((c) => <ChatRow key={c.key} {...rowProps(c)} />)}
+                    </ClientSection>
+                  );
+                })()}
+                {clients.loose.map((c) => <ChatRow key={c.key} {...rowProps(c)} />)}
+              </div>
+            )}
+            {!archView && live.length === 0 && <div className="py-8 text-center text-[13px] text-[#9CA3AF]">{adminView ? (helpPending ? tr("Loading…") : tr(convs.length ? "No conversations match." : "No messages yet.")) : convs.length ? "No conversations match." : "No conversations yet."}</div>}
             {groups.map((g) => (
               <div key={g.group} role="group" aria-label={tr(GROUP_TITLE[g.group]).replace(" · {n}", "")} data-chat-group={g.group}>
                 <div className="px-[14px] pb-1 pt-3 text-[11.5px] font-bold uppercase tracking-[.05em] text-[#6B7280]">{tr(GROUP_TITLE[g.group]).replace("{n}", String(g.chats.length))}</div>
-                {g.chats.map((c) => <ChatRow key={c.key} c={c} on={c.key === sel} onOpen={() => open(c)} preview={preview(c)} />)}
+                {g.chats.map((c) => <ChatRow key={c.key} {...rowProps(c)} />)}
               </div>
             ))}
             {adminView && shown.map((c) => (
@@ -573,6 +677,8 @@ function Chat({ c, as, adminView = false, panel, setPanel, onBack, hiddenMobile,
         ))}
         {others.length > 3 && <span className="text-[#9CA3AF]"> +{others.length - 3}</span>}
         {!others.length && (c.person ?? "")}
+        {c.kind === "p" && c.client && c.headLine === "for" && <span data-head-client> · <ForClient client={c.client} /></span>}
+        {c.kind === "p" && c.client?.ref && c.headLine === "ref" && <span data-head-client> <RefTag>{c.client.ref}</RefTag></span>}
         {isC && meta && <> · {relation(meta, as)}</>}
         {isE && c.enq ? (
           <>
@@ -992,27 +1098,81 @@ function Composer({ placeholder, as, onSend, autoFocus=false, draft, onDraft }: 
   );
 }
 
+/** The small grey reference tag: PS-… for a business, INV-… for an investor profile. */
+function RefTag({ children }: { children: React.ReactNode }) {
+  return <span data-ref-tag className="inline-flex shrink-0 items-center rounded-[6px] bg-[#E9ECF2] px-[6px] py-px text-[11px] font-bold text-[#374151]">{children}</span>;
+}
+
+/** "for {client} {ref}": whose deal this chat belongs to, for accounts with several clients. */
+function ForClient({ client }: { client: ChatClient }) {
+  const [before, after = ""] = tr("for {client}").split("{client}");
+  return (
+    <span data-for-client className="text-[#6B7280]">
+      {before}<b className="font-semibold text-[#374151]">{client.name}</b>{after}{client.ref && <> <RefTag>{client.ref}</RefTag></>}
+    </span>
+  );
+}
+
+/** One client's chats in Group by client: closed until the user opens it. */
+function ClientSection({ id, open, onToggle, name, refNo, count, unread, children }: { id: string; open: boolean; onToggle: () => void; name: string; refNo: string | null; count: string; unread: number; children: React.ReactNode }) {
+  return (
+    <div data-client-group={id}>
+      <Button variant="unstyled" size="unstyled" aria-expanded={open} onClick={onToggle}
+        className="-mx-2 flex h-auto w-[calc(100%+16px)] items-center gap-2 border-t border-[#E4E6EC] bg-[#F8FAFC] px-4 py-2.5 text-left text-[13.5px] hover:bg-[#F1F3F7]">
+        <span aria-hidden className="w-3 shrink-0 text-[11px] text-[#6B7280]">{open ? "▾" : "▸"}</span>
+        <b className="min-w-0 truncate text-[#111827]">{name}</b>
+        {refNo && <RefTag>{refNo}</RefTag>}
+        <span data-client-count className="ml-auto shrink-0 pl-2 text-[12px] text-[#6B7280]">{count}</span>
+        <RowCount n={unread} />
+      </Button>
+      {open && <div data-client-chats className="ml-[22px] border-l-2 border-[#E4E6EC]">{children}</div>}
+    </div>
+  );
+}
+
 /** One chat in the grouped list: unread rows get the orange edge, bold text and the count. */
-function ChatRow({ c, on, onOpen, preview }: { c: Conv; on: boolean; onOpen: () => void; preview: string }) {
+function ChatRow({ c, on, onOpen, preview, line, onArchive }: { c: Conv; on: boolean; onOpen: () => void; preview: string; line: "for" | "ref" | null; onArchive: (archived: boolean) => void }) {
   const un = c.unread > 0;
+  const arch = c.archived ?? null;
   const none = c.kind === "p" && !c.last;
   const time = c.last ? listTime(c.last.at) : none && c.startAt ? dayMonth(c.startAt) : c.kind === "c" && c.startAt ? listTime(c.startAt) : "";
   return (
-    <Button variant="unstyled" size="unstyled" onClick={onOpen} data-chat-row={c.key} data-unread={un || undefined} data-no-messages={none || undefined} aria-current={on || undefined}
-      className={cn("block h-auto w-full rounded-l-[3px] rounded-r-[10px] border-l-[3px] py-[11px] pb-3 pl-[11px] pr-3 text-left", un ? "border-[#F2A93B]" : "border-transparent", on ? "bg-[#F2F3F6]" : "hover:bg-[#F7F8FA]")}>
-      <div className="flex items-center">
-        <span data-row-name className={cn("min-w-0 truncate text-[14px]", un ? "font-extrabold text-[#111827]" : none ? "font-medium text-[#4B5563]" : "font-medium text-[#111827]")}>{c.name}</span>
-        <RowCount n={c.unread} />
-        <span data-row-time className={cn("ml-auto shrink-0 pl-2 text-[11.5px]", un ? "font-bold text-[#B45309]" : none ? "text-[#9CA3AF]" : "text-[#6B7280]")}>{time}</span>
-      </div>
-      {c.who?.role && (
-        <div className="my-[3px] flex items-center gap-1.5 text-[12px] leading-4 text-[#6B7280]">
-          <RolePill role={c.who.role} row />
-          <span className="truncate">{c.who.rest}</span>
+    <div className="group/row relative">
+      <Button variant="unstyled" size="unstyled" onClick={onOpen} data-chat-row={c.key} data-unread={un || undefined} data-no-messages={none || undefined} data-archived={arch ? arch.reason : undefined} aria-current={on || undefined}
+        className={cn("block h-auto w-full rounded-l-[3px] rounded-r-[10px] border-l-[3px] py-[11px] pb-3 pl-[11px] pr-3 text-left", un ? "border-[#F2A93B]" : "border-transparent", on ? "bg-[#F2F3F6]" : "hover:bg-[#F7F8FA]")}>
+        <div className="flex items-center">
+          <span data-row-name className={cn("min-w-0 truncate text-[14px]", arch ? "font-medium text-[#6B7280]" : un ? "font-extrabold text-[#111827]" : none ? "font-medium text-[#4B5563]" : "font-medium text-[#111827]")}>{c.name}</span>
+          <RowCount n={c.unread} />
+          <span data-row-time className={cn("ml-auto shrink-0 pl-2 text-[11.5px]", un ? "font-bold text-[#B45309]" : none ? "text-[#9CA3AF]" : "text-[#6B7280]")}>{time}</span>
         </div>
-      )}
-      <div data-row-preview className={cn("mt-0.5 truncate text-[13px]", un ? "font-semibold text-[#1F2937]" : none ? "italic text-[#9CA3AF]" : "text-[#6B7280]")}>{preview}</div>
-    </Button>
+        {c.who?.role && (
+          <div className="my-[3px] flex items-center gap-1.5 text-[12px] leading-4 text-[#6B7280]">
+            <RolePill role={c.who.role} row />
+            {line === "for" && c.client ? <span data-row-client className="truncate"><ForClient client={c.client} /></span>
+              : line === "ref" && c.client?.ref ? <span data-row-client><RefTag>{c.client.ref}</RefTag></span>
+              : c.who.rest ? <span className="truncate">{c.who.rest}</span> : null}
+          </div>
+        )}
+        <div data-row-preview className={cn("mt-0.5 truncate pr-6 text-[13px]", arch ? "text-[#9CA3AF]" : un ? "font-semibold text-[#1F2937]" : none ? "italic text-[#9CA3AF]" : "text-[#6B7280]")}>{preview}</div>
+        {arch && (
+          <div className="mt-1 flex items-center gap-1.5 pr-6 text-[12px] text-[#6B7280]">
+            <span data-archived-tag className="inline-flex shrink-0 rounded-[6px] bg-[#F1F2F5] px-1.5 py-px text-[10.5px] font-bold text-[#6B7280]">{tr("Archived")}</span>
+            <span data-archived-why className="truncate">{tr(ARCHIVE_REASON_TEXT[arch.reason])}</span>
+          </div>
+        )}
+      </Button>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button variant="unstyled" size="unstyled" data-chat-menu={c.key} aria-label={tr("More")} title={tr("More")}
+            className="absolute bottom-1.5 right-1.5 grid h-7 w-7 place-items-center rounded-md text-[#6B7280] hover:bg-[#E9ECF2] hover:text-[#111827] focus-visible:opacity-100 group-hover/row:opacity-100 group-focus-within/row:opacity-100 data-[state=open]:opacity-100 [@media(hover:hover)]:opacity-0">
+            <MoreVertical className="h-4 w-4" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="min-w-[130px]">
+          <DropdownMenuItem data-chat-archive={arch ? "unarchive" : "archive"} onSelect={() => onArchive(!arch)}>{tr(arch ? "Unarchive" : "Archive")}</DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
   );
 }
 
