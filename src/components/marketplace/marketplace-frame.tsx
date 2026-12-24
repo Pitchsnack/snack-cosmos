@@ -9,7 +9,7 @@ import { useVerificationCopy } from '@/components/company-verification/copy';
 import { useEffect, useState } from "react";
 import { BusinessesWantedRow } from "@/components/businesses-wanted/bw-menu";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Building2, LayoutGrid, Shield, Menu, Sun, Moon, UserCircle, Check, MapPin, Briefcase, Crown, FileBarChart, Calculator, Lock, GitBranch, Contact, MessageSquare, Star, ShieldAlert, Handshake, Send, Users } from "lucide-react";
+import { Building2, LayoutGrid, Shield, Menu, Sun, Moon, UserCircle, Check, MapPin, Briefcase, Crown, FileBarChart, Calculator, Lock, Contact, MessageSquare, Star, ShieldAlert, Handshake, Send, Users } from "lucide-react";
 import { isReportOrdered, PadlockTile, PitchsnackTag } from "@/components/my-business/locked-report-page";
 import { PipelineCountBadge, MessagesCountBadge, AdvisorPipelineCountBadge, InvitationsCountBadge } from "@/components/menu-count-badge";
 import { useMyAdvisorFirms } from "@/components/advisor/advisor-my-company";
@@ -401,8 +401,10 @@ export function PersonaCard({ collapsed = false }: { collapsed?: boolean }) {
 
 const MENU_LINK_BASE =
   "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-colors";
+/** The selected item: the role's light tint, its icon in the role's colour and 600 text. */
+export const MENU_ON = "menu-on";
 const MENU_LINK_ACTIVE = {
-  className: `${MENU_LINK_BASE} bg-[var(--role-accent)] text-[var(--role-on)] font-medium`,
+  className: `${MENU_LINK_BASE} ${MENU_ON}`,
 };
 const MENU_LINK_INACTIVE = {
   className: `${MENU_LINK_BASE} text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-foreground`,
@@ -431,15 +433,15 @@ export function marketplaceMenu(persona: Persona, opts: { team?: boolean } = {})
         ]
       : [{ to: "/marketplace/browse", label: "Browse investors", icon: LayoutGrid }, { to: "/marketplace/advisors", label: "Browse advisors", icon: Briefcase }, { to: "/marketplace/favourites", label: "My watchlist", icon: Star }];
   const workspace: MenuItem[] =
-    advisor ? [{ to: "/advisor/pipeline", label: "My Pipeline", icon: GitBranch }, { to: "/advisor/contacts", label: "Contacts", icon: Contact }, { to: "/advisor/messages", label: "Messages", icon: MessageSquare }] : persona === "seller"
+    advisor ? [{ to: "/advisor/pipeline", label: "Deal Management", icon: Handshake }, { to: "/advisor/contacts", label: "Contacts", icon: Contact }, { to: "/advisor/messages", label: "Messages", icon: MessageSquare }] : persona === "seller"
       ? [
-          { to: "/marketplace/pipeline", label: "Pipeline", icon: GitBranch },
+          { to: "/marketplace/pipeline", label: "Deal Management", icon: Handshake },
           { to: "/marketplace/my-contact", label: "Contacts", icon: Contact },
           { to: "/marketplace/messages", label: "Messages", icon: MessageSquare },
         ]
       : [
           { to: "/marketplace/advertisement", label: "Advertisement", icon: Megaphone },
-          { to: "/marketplace/pipeline", label: "Pipeline", icon: GitBranch },
+          { to: "/marketplace/pipeline", label: "Deal Management", icon: Handshake },
           { to: "/marketplace/my-contact", label: "Contacts", icon: Contact },
           { to: "/marketplace/messages", label: "Messages", icon: MessageSquare },
         ];
@@ -483,7 +485,7 @@ export function MarketplaceEmptyMenu({ collapsed = false }: { collapsed?: boolea
           aria-label={tip}
           data-flight-target={it.to === "/marketplace/favourites" ? "watchlist" : undefined}
           data-flight-rail={it.to === "/marketplace/favourites" ? "" : undefined}
-          activeProps={{ className: "bg-[var(--role-accent)] text-[var(--role-on)] font-medium" }}
+          activeProps={{ className: MENU_ON }}
           inactiveProps={{ className: "text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-foreground" }}
           className="relative flex items-center justify-center rounded-lg px-2 py-2.5 transition-colors"
         >

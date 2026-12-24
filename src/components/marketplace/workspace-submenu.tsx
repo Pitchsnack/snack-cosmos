@@ -116,7 +116,7 @@ export function WorkspaceSubmenu({ id, label, heading, groupLabel, icon: Icon, d
   if (collapsed) return <Popover open={fly} onOpenChange={changeFly}>
     <RailTip label={tooltip} disabled={fly}><PopoverTrigger asChild>
       <Button ref={trigger} variant="ghost" className={`pipeline-parent is-rail${company ? ' company-parent' : ''}`}
-        data-active={company && active || undefined} aria-label={tooltip} aria-expanded={fly}
+        data-active={(company || !toggleOnly) && active || undefined} data-tint={toggleOnly ? undefined : ''} aria-label={tooltip} aria-expanded={fly}
         aria-controls={flyId} data-keep-sidebar>{content}</Button>
     </PopoverTrigger></RailTip>
     <PopoverContent side="right" align="start" sideOffset={12} collisionPadding={8}
@@ -136,7 +136,8 @@ export function WorkspaceSubmenu({ id, label, heading, groupLabel, icon: Icon, d
   return <div ref={root} className={company ? 'company-submenu' : undefined}>
     <Button variant="ghost" className={`pipeline-parent${company ? ' company-parent' : ''}`}
       data-active={active && !open || undefined}
-      data-current={(company || toggleOnly) && active && open || undefined}
+      data-current={active && open || undefined}
+      data-tint={toggleOnly ? undefined : ''}
       aria-expanded={open} aria-controls={groupId}
       onClick={() => {
         if (toggleOnly) { setOpen(!open); return; }

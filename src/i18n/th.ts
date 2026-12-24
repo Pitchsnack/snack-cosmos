@@ -333,6 +333,7 @@ const TH_BASE: Record<string, string> = {
 
   // Pipeline & deal stages
   "My Pipeline": "ดีลของฉัน",
+  "Deal Management": "การจัดการดีล",
   "Find Investors Aligned With Your Business: 1 decision is waiting for you.": "ค้นหานักลงทุนที่เหมาะกับธุรกิจของคุณ: มี 1 รายการรอการตัดสินใจ",
   "Open my listing": "เปิดประกาศของฉัน",
   "Pending approval": "รออนุมัติ",

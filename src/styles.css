@@ -446,7 +446,15 @@ html:not(.dark) [data-mkt-view] {
   --mkt-card-shadow: 0 1px 2px rgba(16, 24, 40, 0.05);
 }
 html:not(.dark) [data-mkt-view] [data-mkt-lock] { background: #fef3de; color: #b7791f; }
-[data-mkt-view] a[data-status="active"] [data-mkt-badge] { background: #ffffff !important; color: var(--role-badge-fg) !important; }
+/* The selected menu item: a light tint, the icon in the role's colour, 600 text.
+   Dark (the default here): the role's colour at 16% over the menu, as the role pill uses. */
+[data-mkt-view] { --menu-on-tint: var(--role-pill-bg); --menu-on-icon: var(--role-pill-fg); --menu-on-ink: var(--sidebar-foreground); }
+html:not(.dark) [data-mkt-view] { --menu-on-ink: #151a28; }
+html:not(.dark) [data-mkt-view="seller"] { --menu-on-tint: #fef3dc; --menu-on-icon: #b45309; }
+html:not(.dark) [data-mkt-view="buyer"] { --menu-on-tint: #eef0fd; --menu-on-icon: #4338ca; }
+html:not(.dark) [data-mkt-view="advisor"] { --menu-on-tint: #e6f4f1; --menu-on-icon: #0f766e; }
+.menu-on, .menu-on:hover { background: var(--menu-on-tint); color: var(--menu-on-ink); font-weight: 600; }
+.menu-on > svg:first-child { color: var(--menu-on-icon); }
 [data-mkt-view] [data-mkt-badge][data-rail] { box-shadow: 0 0 0 1.5px #ffffff; }
 @keyframes mkt-bump { 0%, 100% { transform: scale(1); } 40% { transform: scale(1.4); } }
 .mkt-bump { animation: mkt-bump 0.6s ease-out; }
