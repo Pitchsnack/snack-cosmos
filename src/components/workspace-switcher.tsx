@@ -186,10 +186,9 @@ export function WorkspaceSwitcher({ compact = false }: { compact?: boolean }) {
           <Building2 className="h-4 w-4 shrink-0 text-muted-foreground" />
           {!compact && (
             <span className="hidden min-w-0 flex-col leading-tight sm:flex">
+              <span className="text-[11px] text-muted-foreground">{isControl && isMarket ? "Workspace" : roleLabel}</span>
               <span className="max-w-[160px] truncate text-sm font-medium">{label}</span>
-              <span className="max-w-[160px] truncate text-[11px] text-muted-foreground">
-                {roleLabel}
-              </span>
+
             </span>
           )}
           <ChevronsUpDown className="h-4 w-4 shrink-0 opacity-60" />

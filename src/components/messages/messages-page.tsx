@@ -1,3 +1,4 @@
+import { useControlClients } from "@/hooks/use-control-clients";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -103,12 +104,13 @@ export function MessagesPage({ adminView = false }: { adminView?: boolean }) {
   const { language } = useTranslation();
   const { persona } = usePersona();
   const as = persona as Role;
+  const control = useControlClients();
   const pFn = useServerFn(listPipeline);
   const aFn = useServerFn(listAdvisorPipeline);
   const tFn = useServerFn(threadSummaries);
   const hFn = useServerFn(adminHelpSummaries);
   const { data: helpSums = [], error: helpError, isPending: helpPending } = useQuery({ queryKey: ["messages", "admin-help"], queryFn: () => hFn(), enabled: adminView, refetchInterval: 5000 });
-  const { data: rows = [], isPending: rowsPending } = useQuery({ queryKey: ["pipeline", persona], queryFn: () => pFn({ data: { as: persona as Side } }), enabled: !adminView && as !== "advisor" });
+  const { data: rows = [], isPending: rowsPending } = useQuery({ queryKey: control.enabled ? ["pipeline", "messages", persona] : ["pipeline", persona], queryFn: () => pFn({ data: { as: persona as Side, ...(control.enabled ? {controlScope:false} : {}) } }), enabled: !adminView && as !== "advisor" });
   const { data: advData, isPending: advisorPending } = useQuery({ queryKey: ["advisor-pipeline"], queryFn: () => aFn(), enabled: !adminView && as === "advisor" });
   const { data: sums = [], isPending: summariesPending } = useQuery({ queryKey: ["messages", "threads", persona], queryFn: () => tFn({ data: { as } }), enabled: !adminView, refetchInterval: 2500, refetchIntervalInBackground: true });
 

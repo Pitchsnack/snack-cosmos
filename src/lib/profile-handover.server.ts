@@ -1,3 +1,4 @@
+import { PROFILE_COLUMNS } from "@/lib/profile-columns";
 /** Profile handover: server-only helpers. Callers check Control Admin or the owner first. */
 import { PARTS, type HandoverKind, type RunBy } from "./handover-parts";
 
@@ -87,7 +88,7 @@ export async function snapshot(sb: Sb, kind: HandoverKind, id: string): Promise<
   const lists: Record<string, string[]> = {};
   if (kind === "startup") {
     const [s, hp, media, founders] = await Promise.all([
-      sb.from("startups").select("*").eq("id", id).maybeSingle(),
+      sb.from("startups").select(PROFILE_COLUMNS.startups).eq("id", id).maybeSingle(),
       sb.from("hidden_profiles").select("*").eq("startup_id", id).maybeSingle(),
       sb.from("startup_media").select("*").eq("startup_id", id),
       sb.from("startup_founders").select("full_name").eq("startup_id", id),
@@ -97,13 +98,13 @@ export async function snapshot(sb: Sb, kind: HandoverKind, id: string): Promise<
     lists.founders = (founders.data ?? []).map((m: any) => m.full_name).filter(Boolean);
   } else if (kind === "investor") {
     const [i, bp] = await Promise.all([
-      sb.from("investors").select("*").eq("id", id).maybeSingle(),
+      sb.from("investors").select(PROFILE_COLUMNS.investors).eq("id", id).maybeSingle(),
       sb.from("buyer_profiles").select("*").eq("investor_id", id).maybeSingle(),
     ]);
     rows.i = i.data ?? {}; rows.bp = bp.data ?? {};
   } else {
     const [af, team, cr, docs] = await Promise.all([
-      sb.from("advisor_firms").select("*").eq("id", id).maybeSingle(),
+      sb.from("advisor_firms").select(PROFILE_COLUMNS.advisor_firms).eq("id", id).maybeSingle(),
       sb.from("advisor_firm_team").select("name").eq("firm_id", id),
       sb.from("advisor_firm_credentials").select("name").eq("firm_id", id),
       sb.from("advisor_firm_documents").select("name").eq("firm_id", id),

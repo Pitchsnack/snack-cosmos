@@ -1,3 +1,9 @@
+# Control workspace clients (approved Dec 26)
+- [ ] Protected profile-root links, saved choices, atomic audit/lead changes and lifecycle guards.
+- [ ] Control-only header, counts, My Company grouping/assign/move/client card and unchanged wizard saves.
+- [ ] Shared server filtering, deal/Overview/Messages root groups, Team and counterparty contacts/identity.
+- [ ] Reset only Dan to Platform Control; tests, TypeScript/code checks and verification.
+
 # Messages: real names, Group by client, Archive (Dec 24)
 - [x] Deal chats show client + reference instead of the code name; Group by Status | Client; per-person Archive with Archived view, unarchive on new message and automatic reasons. 51 list, 10 archive (database + server), 62 Overview, 38 Messages and 5 access/draft tests pass; build OK. Not checked on screen.
 - [ ] Waiting on Dan: automatic archive runs when the chat list loads rather than as a nightly job; confirm or ask for the job.

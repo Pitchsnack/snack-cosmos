@@ -1282,6 +1282,13 @@
       "when": 1798116001690,
       "tag": "0182_message_archives",
       "breakpoints": true
+    },
+    {
+      "idx": 183,
+      "version": "7",
+      "when": 1798312758940,
+      "tag": "0183_control_profile_client_groups",
+      "breakpoints": true
     }
   ]
 }

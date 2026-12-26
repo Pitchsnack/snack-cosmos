@@ -1,3 +1,4 @@
+import { PROFILE_COLUMNS } from "@/lib/profile-columns";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { optionalCompanyName } from "./company-name";
@@ -107,7 +108,7 @@ async function writeBp(r: Resolved, bp: Record<string, unknown>) {
 async function loadBuyerData(context: { userId: string }, r: Resolved) {
     const { sb, p, investorId } = r;
     const [{ data: inv }, { data: bv }, { data: links }, { data: up }, { data: au }] = await Promise.all([
-      sb.from("investors").select("*").eq("id", investorId).single(),
+      sb.from("investors").select(PROFILE_COLUMNS.investors).eq("id", investorId).single(),
       (await import("./profile-verification.server")).verificationByInvestor(sb, investorId, "status, decision_note, submitted_at").then((data: any) => ({ data })),
       sb.from("startup_investors").select("startups(id, startup_name)").eq("investor_id", investorId),
       sb.from("user_profiles").select("title").eq("user_id", r.bpUser ?? context.userId).maybeSingle(),
@@ -244,6 +245,8 @@ export const listMyInvestorProfileIds = createServerFn({ method: "GET" })
     const sb = await admin();
     const { roleOf } = await import("./plan-access.server");
     const [{ data: bp }, role] = await Promise.all([sb.from("buyer_profiles").select("investor_id").eq("user_id", context.userId).eq("is_primary", true).maybeSingle(), roleOf(context.userId)]);
+    const controlIds = await (await import("./control-client-groups.server")).controlInventoryIds(context.userId, "buyer");
+    if (controlIds) return { ids: controlIds, admin: role === "admin" };
     const ids: string[] = [];
     if (role === "admin") {
       const { data } = await sb.from("investors").select("id").eq("created_by", context.userId).eq("wizard->>admin_profile", "true").order("created_at", { ascending: false });
@@ -270,7 +273,7 @@ export const addInvestorProfile = createServerFn({ method: "POST" })
       return { id: r.investorId };
     }
     // Admin's first buyer-side profile is its own linked one; later ones are extra profiles.
-    if (!bp?.investor_id) { const r = await ensureLinked(context.userId); return { id: r.investorId }; }
+    if (!bp?.investor_id) { const r = await ensureLinked(context.userId); await (await import("./control-client-groups.server")).captureClientOrigin(context, "buyer", r.investorId); return { id: r.investorId }; }
     const [{ data: tenant }, { data: ref }, { data: me }] = await Promise.all([
       sb.from("tenants").select("id").eq("tenant_code", "control").maybeSingle(),
       sb.rpc("next_inv_ref"),
@@ -292,6 +295,7 @@ export const addInvestorProfile = createServerFn({ method: "POST" })
     if (profileError) throw new Error(profileError.message);
     // Owned like a seller business, so invitations, NDAs and deals reach Control for this profile.
     await sb.from("investor_ownership").insert({ tenant_id: tenant.id, investor_id: inv.id, owning_agent_user_id: context.userId });
+    await (await import("./control-client-groups.server")).captureClientOrigin(context, "buyer", inv.id);
     return { id: inv.id as string };
   });
 
@@ -454,7 +458,7 @@ export const submitMyBuyerForVerification = createServerFn({ method: "POST" })
     const r = await resolveBuyer(context.userId, data.id);
     if (r.directory && r.extra) throw new Error("This profile isn't yours.");
     const { sb, investorId } = r;
-    const { data: inv } = await sb.from("investors").select("*").eq("id", investorId).single();
+    const { data: inv } = await sb.from("investors").select(PROFILE_COLUMNS.investors).eq("id", investorId).single();
     const missing = [
       !inv.ticket_band && !inv.min_ticket_size && !inv.max_ticket_size && "Average investment",
     ].filter(Boolean);

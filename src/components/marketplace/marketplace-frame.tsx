@@ -1,3 +1,4 @@
+import { ControlTabCount } from "@/components/control/client-controls";
 import { PipelineSubmenu } from "@/components/pipeline/submenu";
 import { ApprovalSidebarBadge } from "@/components/approval/approval-banners";
 import { AccountCardMenu } from "@/components/marketplace/account-card-menu";
@@ -385,6 +386,7 @@ export function PersonaCard({ collapsed = false }: { collapsed?: boolean }) {
                   <span id={`tip-${p}`} role="tooltip" className={cn("pointer-events-none absolute top-[calc(100%+6px)] z-50 hidden w-[200px] rounded-[9px] bg-[#151A28] px-2.5 py-2 text-left text-[12px] font-normal leading-snug text-white group-hover:block group-focus-visible:block", p === "seller" ? "left-0" : p === "advisor" ? "right-0" : "left-1/2 -translate-x-1/2")}>{lockTip(p)}</span>
                 </>
               )}
+              <ControlTabCount kind={p} />
               {three ? t(p === "seller" ? "Seller" : p === "buyer" ? "Buyer" : "Advisor") : (
                 <>
                   <Icon className="h-[15px] w-[15px]" />
@@ -451,7 +453,7 @@ export function marketplaceMenu(persona: Persona, opts: { team?: boolean } = {})
   const company: MenuItem[] = [
     { to: persona === "seller" ? "/my-startups" : "/marketplace/my-company", label: "My Company page", icon: Building2, exact: false },
     ...(persona === "seller" ? [{ to: "/my-reports", label: "Reports", icon: FileBarChart }] : []),
-    ...(opts.team && !advisor ? [{ to: "/marketplace/my-company/team", label: "Team", icon: Users }] : []),
+    ...(opts.team ? [{ to: "/marketplace/my-company/team", label: "Team", icon: Users }] : []),
   ];
   // Account rows (My public profile, Notifications) live in the card's drop-down.
   const account: MenuItem[] = [];

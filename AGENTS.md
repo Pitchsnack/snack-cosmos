@@ -83,3 +83,4 @@
 - My Company posting box, footer and Draft-ready/Pending pills share post-online-banner.tsx; owner-status draft_ready needs setup-done, and the seller box reaches its footer's existing review pop-up via a window event so submission stays in one place.
 
 - Buyer side: buyer_profiles id PK, one primary/user; deals prefer investor_id; Control extras use investor_ownership.
+

@@ -247,19 +247,24 @@ async function userNames(ids: string[]) {
 /** Seller or buyer pipeline, depending on persona. */
 export const listPipeline = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => z.object({ as: z.enum(["seller", "buyer"]), id: z.string().uuid().optional(), media: z.boolean().optional() }).parse(d))
+  .inputValidator((d) => z.object({ as: z.enum(["seller", "buyer"]), id: z.string().uuid().optional(), media: z.boolean().optional(), controlScope: z.boolean().optional() }).parse(d))
   .handler(async ({ data, context }) => {
     const sb = await admin();
     let rows: any[] = [];
+    const cg = await import("./control-client-groups.server");
+    const control = await cg.controlFor(context.userId);
+    const scopeIds = control && data.controlScope !== false ? await cg.controlInventoryIds(context.userId, data.as) : null;
     if (data.as === "buyer") {
       let query = sb.from("deal_pipelines").select("*").eq("buyer_user_id", context.userId).not("status", "in", "(declined,withdrawn)");
+      if (scopeIds) query = query.in("investor_id", scopeIds.length ? scopeIds : ["00000000-0000-0000-0000-000000000000"]);
       if (data.id) query = query.eq("id", data.id);
       const r = await query.order("updated_at", { ascending: false });
       if (data.id && r.error) throw new Error("Could not reload this deal");
       rows = r.data ?? [];
     } else {
       // Only businesses the caller owns (not every business an Admin can see).
-      const ids = await (await import("@/lib/workspace-scope.server")).scopeStartupIds(context.userId, await (await import("./control-clients.server")).sellerStartupIdsFor(sb, context.userId));
+      const allIds = await (await import("@/lib/workspace-scope.server")).scopeStartupIds(context.userId, await (await import("./control-clients.server")).sellerStartupIdsFor(sb, context.userId));
+      const ids = scopeIds ? allIds.filter(id => scopeIds.includes(id)) : allIds;
       if (ids.length) {
         let query = sb.from("deal_pipelines").select("*").in("startup_id", ids).not("status", "in", "(declined,withdrawn)");
         if (data.id) query = query.eq("id", data.id);
@@ -487,7 +492,7 @@ export const listPipeline = createServerFn({ method: "GET" })
         };
       });
     }
-    return items;
+    return cg.projectPipelineClients(context, items, data.as);
   });
 
 /** Uses the same canonical waiting rules as the workspace. */

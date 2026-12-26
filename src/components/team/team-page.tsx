@@ -44,7 +44,7 @@ export function TeamPage() {
   const { isControl, isLoading } = usePermissions();
   const { role, persona } = usePersona();
   const { language } = useTranslation();
-  const allowed = isControl && role === "admin" && persona !== "advisor";
+  const allowed = isControl && role === "admin";
   if (isLoading) return <p className="p-8">{language === "th" ? "กำลังโหลด…" : "Loading…"}</p>;
   if (!allowed)
     return (
@@ -527,6 +527,7 @@ function TeamWorkspace() {
                     />
                   </th>
                   <th>{c("Client", "ลูกค้า")}</th>
+                  <th>{c("Holds", "รายการ")}</th>
                   <th>{c("Lead", "ผู้รับผิดชอบ")}</th>
                   <th>{c("The other side sees", "อีกฝ่ายเห็น")}</th>
                 </tr>
@@ -556,9 +557,10 @@ function TeamWorkspace() {
                         <span
                           className={`team-pill ${client.kind === "seller" ? "team-pill-seller" : "team-pill-buyer"}`}
                         >
-                          {client.kind === "seller" ? c("Seller", "ผู้ขาย") : c("Buyer", "ผู้ซื้อ")}
+                          {client.kind === "seller" ? c("Seller", "ผู้ขาย") : client.kind === "buyer" ? c("Buyer", "ผู้ซื้อ") : c("Advisor", "ที่ปรึกษา")}
                         </span>
                       </td>
+                      <td>{client.holds ?? "—"}</td>
                       <td>
                         <select
                           className={`team-select ${member ? "" : "team-select-warn"}`}
@@ -593,7 +595,7 @@ function TeamWorkspace() {
                 })}
                 {!paging.rows.length && (
                   <tr>
-                    <td colSpan={4} className="team-empty">
+                    <td colSpan={5} className="team-empty">
                       {filters.lead === "none" &&
                       none === 0 &&
                       !filters.search &&

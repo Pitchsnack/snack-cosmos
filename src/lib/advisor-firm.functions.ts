@@ -1,3 +1,4 @@
+import { PROFILE_COLUMNS } from "@/lib/profile-columns";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -82,7 +83,11 @@ export const listMyAdvisorFirms = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }): Promise<AdvisorFirm[]> => {
     const sb = context.supabase as any;
-    const { data: rows, error } = await sb.from("advisor_firms").select("*").eq("owner_user_id", context.userId).order("created_at");
+    const controlIds = await (await import("./control-client-groups.server")).controlInventoryIds(context.userId, "advisor");
+    const reader = controlIds ? (await import("@/integrations/supabase/client.server")).supabaseAdmin as any : sb;
+    let query = reader.from("advisor_firms").select(PROFILE_COLUMNS.advisor_firms);
+    query = controlIds ? query.in("id", controlIds.length ? controlIds : ["00000000-0000-0000-0000-000000000000"]) : query.eq("owner_user_id", context.userId);
+    const { data: rows, error } = await query.order("created_at");
     if (error) throw new Error(error.message);
     if (!rows?.length) return [];
     const { data: owner } = await sb.from("users").select("first_name,last_name").eq("id", context.userId).maybeSingle();
@@ -109,7 +114,7 @@ export const listMyAdvisorFirms = createServerFn({ method: "GET" })
 /** Firm cards by id with the service client (callers check access first). Private files and documents are left out. */
 export async function loadFirmCards(sb: any, ids: string[], fullAddressFor: Set<string> = new Set(), opts: { docs?: boolean } = {}): Promise<AdvisorFirm[]> {
   if (!ids.length) return [];
-  const { data: rows } = await sb.from("advisor_firms").select("*").in("id", ids);
+  const { data: rows } = await sb.from("advisor_firms").select(PROFILE_COLUMNS.advisor_firms).in("id", ids);
   if (!rows?.length) return [];
   const [fees, team, creds, reviews, docs] = await Promise.all([
     sb.from("advisor_firm_fees").select("*").in("firm_id", ids),
@@ -143,7 +148,7 @@ export const getAdvisorFirmForAdmin = createServerFn({ method: "GET" })
     const { data: ctl } = await (context.supabase as any).rpc("is_control", { _user_id: context.userId });
     if (!ctl) throw new Error("Admin only");
     const sb = context.supabase as any;
-    const { data: r } = await sb.from("advisor_firms").select("*").eq("id", data.id).single();
+    const { data: r } = await sb.from("advisor_firms").select(PROFILE_COLUMNS.advisor_firms).eq("id", data.id).single();
     const [fees, team, creds, docs, reviews] = await Promise.all([
       sb.from("advisor_firm_fees").select("*").eq("firm_id", data.id),
       sb.from("advisor_firm_team").select("*").eq("firm_id", data.id),
@@ -196,6 +201,7 @@ export const createAdvisorDraft = createServerFn({ method: "POST" })
       .insert({ ...(runBy?.run_by === "pitchsnack" ? runBy : {}), owner_user_id: context.userId, status: "draft", name: "", firm_type: "", country: "Thailand", email: ((context.claims as any)?.email as string | undefined) || null })
       .select("id").single();
     if (error) throw new Error(error.message);
+    await (await import("./control-client-groups.server")).captureClientOrigin(context, "advisor", data.id);
     return { id: data.id as string };
   });
 
@@ -452,7 +458,7 @@ export const enrichAdvisorFirm = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({ id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }): Promise<AdvisorEnrichResult> => {
     const sb = context.supabase as any;
-    const { data: f } = await sb.from("advisor_firms").select("*").eq("id", data.id).eq("owner_user_id", context.userId).maybeSingle();
+    const { data: f } = await sb.from("advisor_firms").select(PROFILE_COLUMNS.advisor_firms).eq("id", data.id).eq("owner_user_id", context.userId).maybeSingle();
     if (!f) throw new Error("Firm profile not found.");
     const out: AdvisorEnrichResult = { logo: false, legalName: null, thaiName: null, teamAdded: false, found: 0 };
     const patch: Record<string, unknown> = {};

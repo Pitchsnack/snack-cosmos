@@ -1,3 +1,4 @@
+import { PROFILE_COLUMNS } from "@/lib/profile-columns";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -17,19 +18,19 @@ async function owned(data: Input, context: { userId: string; supabase: any }): P
   if (data.role === "buyer") {
     const { resolveBuyer } = await import("./buyer-investor.functions");
     const buyer = await resolveBuyer(context.userId, data.id);
-    const { data: row } = await sb.from("investors").select("*").eq("id", data.id).single();
+    const { data: row } = await sb.from("investors").select(PROFILE_COLUMNS.investors).eq("id", data.id).single();
     return { sb, table: "investors", row, buyer };
   }
   if (data.role === "seller") {
     const { assertCanSetup } = await import("./seller-setup.server");
     await assertCanSetup(sb, context.supabase, context.userId, data.id);
-    const { data: row } = await sb.from("startups").select("*").eq("id", data.id).single();
+    const { data: row } = await sb.from("startups").select(PROFILE_COLUMNS.startups).eq("id", data.id).single();
     return { sb, table: "startups", row };
   }
   // RLS proves ownership before any privileged write; Control's separate read path is not a background-start path.
   const { data: allowed } = await context.supabase.from("advisor_firms").select("id").eq("id", data.id).eq("owner_user_id", context.userId).maybeSingle();
   if (!allowed) throw new Error("This firm profile isn't yours.");
-  const { data: row } = await sb.from("advisor_firms").select("*").eq("id", data.id).single();
+  const { data: row } = await sb.from("advisor_firms").select(PROFILE_COLUMNS.advisor_firms).eq("id", data.id).single();
   if (!row) throw new Error("Firm profile not found.");
   return { sb, table: "advisor_firms", row };
 }

@@ -327,6 +327,8 @@ export const listStartups = createServerFn({ method: "GET" })
       const { activeWorkspaceId } = await import("@/lib/workspace-scope.server");
       const ws = await activeWorkspaceId(context.userId);
       if (ws) q = q.eq("tenant_id", ws);
+      const groupScope = await (await import("./control-client-groups.server")).controlInventoryIds(context.userId, "seller");
+      if (groupScope) q = q.in("id", groupScope.length ? groupScope : ["00000000-0000-0000-0000-000000000000"]);
     }
 
     switch (data.sort) {

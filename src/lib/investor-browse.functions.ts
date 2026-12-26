@@ -1,3 +1,4 @@
+import { PROFILE_COLUMNS } from "@/lib/profile-columns";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -205,7 +206,7 @@ export async function loadSellerFavourites(userId: string) {
   if (approvedInv.length) {
     const invIds = approvedInv.map((i) => i.id);
     const [{ data: invs }, { data: bps }, { data: links }] = await Promise.all([
-      sb.from("investors").select("*").in("id", invIds),
+      sb.from("investors").select(PROFILE_COLUMNS.investors).in("id", invIds),
       sb
         .from("buyer_profiles")
         .select(

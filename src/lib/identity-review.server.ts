@@ -1,3 +1,4 @@
+import { PROFILE_COLUMNS } from "@/lib/profile-columns";
 import {
   applyIdentityFinding,
   buyerIdentityFacts,
@@ -37,7 +38,7 @@ export async function loadIdentityReview(sb: any, kind: IdentityReviewKind, item
     if (error) throw new Error(error.message);
     if (!hp) throw new Error("Listing not found");
     const [{ data: startup, error: startupError }, { data: founders, error: founderError }] = await Promise.all([
-      sb.from("startups").select("*").eq("id", hp.startup_id).maybeSingle(),
+      sb.from("startups").select(PROFILE_COLUMNS.startups).eq("id", hp.startup_id).maybeSingle(),
       sb.from("startup_founders").select("full_name").eq("startup_id", hp.startup_id),
     ]);
     if (startupError) throw new Error(startupError.message);

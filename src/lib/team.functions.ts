@@ -40,7 +40,7 @@ export const assignTeamLeads = createServerFn({ method: "POST" })
     z
       .object({
         clients: z
-          .array(z.object({ kind: z.enum(["seller", "buyer"]), id: z.string().uuid() }))
+          .array(z.object({ kind: z.enum(["seller", "buyer", "advisor"]), id: z.string().uuid() }))
           .min(1)
           .max(5000),
         memberId: z.string().uuid().nullable(),

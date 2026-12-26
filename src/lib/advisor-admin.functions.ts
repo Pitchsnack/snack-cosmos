@@ -1,3 +1,4 @@
+import { PROFILE_COLUMNS } from "@/lib/profile-columns";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -145,7 +146,7 @@ async function loadFirms(
   sb: any,
   ids?: string[],
 ): Promise<{ firms: AdminFirm[]; names: Record<string, string> }> {
-  let q = sb.from("advisor_firms").select("*").order("updated_at", { ascending: false });
+  let q = sb.from("advisor_firms").select(PROFILE_COLUMNS.advisor_firms).order("updated_at", { ascending: false });
   if (ids) q = q.in("id", ids);
   const { data: rows } = await q;
   const fIds = (rows ?? []).map((r: any) => r.id);
@@ -370,7 +371,7 @@ export const decideAdvisor = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await assertAdmin(context as Ctx);
     const sb = await admin();
-    const { data: f } = await sb.from("advisor_firms").select("*").eq("id", data.id).single();
+    const { data: f } = await sb.from("advisor_firms").select(PROFILE_COLUMNS.advisor_firms).eq("id", data.id).single();
     if (!f) throw new Error("Firm not found");
     const now = new Date().toISOString();
     let patch: Record<string, unknown> = {};

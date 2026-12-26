@@ -63,7 +63,7 @@ export async function loadTeam(ctx: Ctx): Promise<TeamWorkspaceDTO> {
   await requireControlAdmin(ctx);
   const [contact, clients, memberResult, leadResult] = await Promise.all([
     controlTeamContact(sb),
-    inventory(),
+    (await import("./control-client-groups.server")).loadClientWorkspace(ctx).then(dto => dto.groups.map(g => ({id:g.root.id,kind:g.root.kind,name:g.root.name,ref:g.root.ref,createdAt:g.root.since ?? g.root.updatedAt,leadId:g.leadId,holds:`${g.profiles.filter(p=>p.kind==="seller").length} businesses · ${g.profiles.filter(p=>p.kind==="buyer").length} investors · ${g.profiles.filter(p=>p.kind==="advisor").length} advisors`}))),
     sb
       .from("team_members")
       .select("id,name,position,work_email,work_phone,role")
@@ -192,7 +192,7 @@ export async function saveMember(
 
 export async function assignLeads(
   ctx: Ctx,
-  input: { clients: { kind: "seller" | "buyer"; id: string }[]; memberId: string | null },
+  input: { clients: { kind: "seller" | "buyer" | "advisor"; id: string }[]; memberId: string | null },
 ) {
   await requireControlAdmin(ctx);
   const requested = [
@@ -209,26 +209,11 @@ export async function assignLeads(
       .maybeSingle();
     if (!canLeadClient(member)) throw new Error("A viewer or removed member cannot lead a client");
   }
-  const allowed = new Set(
-    filterTeamClients(await inventory(), [], { search: "", side: "all", lead: "all" }).map(
-      teamClientKey,
-    ),
-  );
-  if (requested.some((client) => !allowed.has(teamClientKey(client))))
-    throw new Error("One or more clients are not in this workspace");
-  const now = new Date().toISOString();
-  const { error } = await sb.from("team_client_leads").upsert(
-    requested.map((client) => ({
-      workspace_key: "control",
-      client_kind: client.kind,
-      client_id: client.id,
-      member_id: input.memberId,
-      set_by: ctx.userId,
-      updated_at: now,
-    })),
-    { onConflict: "workspace_key,client_kind,client_id" },
-  );
-  if (error) throw new Error("The client leads could not be saved");
+  const dto = await (await import("./control-client-groups.server")).loadClientWorkspace(ctx);
+  const allowed = new Set(dto.groups.map(g=> `${g.root.kind}:${g.root.id}`));
+  if(requested.some(c=>!allowed.has(teamClientKey(c)))) throw new Error("Choose a client profile in this workspace");
+  for(const client of requested){const {error}=await ctx.supabase.rpc("control_group_lead",{_kind:client.kind,_id:client.id,_member:input.memberId});if(error)throw new Error("The client leads could not be saved");}
+
   return { ok: true, count: requested.length };
 }
 

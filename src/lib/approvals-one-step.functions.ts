@@ -1,3 +1,4 @@
+import { PROFILE_COLUMNS } from "@/lib/profile-columns";
 import { createServerFn } from "@tanstack/react-start";
 import { advisorRegistrationMissing } from "./advisor-firm";
 import { z } from "zod";
@@ -130,7 +131,7 @@ export const listOneStepApprovals = createServerFn({ method: "GET" })
 
     // ---- advisors: firms waiting or sent back
     const { data: firms } = await sb.from("advisor_firms")
-      .select("*").in("advisor_verification", ["pending", "more_info"]).order("verification_requested_at", { ascending: true });
+      .select(PROFILE_COLUMNS.advisor_firms).in("advisor_verification", ["pending", "more_info"]).order("verification_requested_at", { ascending: true });
 
     // ---- people
     const uids = new Set<string>();
@@ -403,7 +404,7 @@ export const decideOneStep = createServerFn({ method: "POST" })
     }
 
     // ---- advisor
-    const { data: f } = await sb.from("advisor_firms").select("*").eq("id", data.id).maybeSingle();
+    const { data: f } = await sb.from("advisor_firms").select(PROFILE_COLUMNS.advisor_firms).eq("id", data.id).maybeSingle();
     if (!f) throw new Error("Firm not found");
     const { data: u } = f.owner_user_id ? await sb.from("users").select("first_name, last_name, email").eq("id", f.owner_user_id).maybeSingle() : { data: null };
     const first = firstName(u);

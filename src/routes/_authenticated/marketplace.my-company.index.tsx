@@ -1,3 +1,5 @@
+import { ControlCompany } from "@/components/control/control-company";
+import { useControlClients } from "@/hooks/use-control-clients";
 import { createFileRoute } from "@tanstack/react-router";
 import { BuyerMyCompany } from "@/components/my-business/buyer-my-company";
 import { AdvisorMyCompany } from "@/components/advisor/advisor-my-company";
@@ -32,9 +34,10 @@ export const Route = createFileRoute("/_authenticated/marketplace/my-company/")(
 function Page() {
   const { persona } = usePersona();
   const { open } = Route.useSearch();
+  const control = useControlClients();
   return (
     <>
-      {persona === "advisor" ? <AdvisorMyCompany initialOpen={open} /> : <BuyerMyCompany />}
+      {control.enabled ? <ControlCompany kind={persona} /> : persona === "advisor" ? <AdvisorMyCompany initialOpen={open} /> : <BuyerMyCompany />}
       <ProfileEditPopup advisor={persona === "advisor"} />
     </>
   );

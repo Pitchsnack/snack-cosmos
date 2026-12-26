@@ -1,7 +1,7 @@
 import { parsePhoneNumberFromString } from "libphonenumber-js";
 
 export type TeamRole = "firm_admin" | "deal_lead" | "viewer";
-export type TeamClientKind = "seller" | "buyer";
+export type TeamClientKind = "seller" | "buyer" | "advisor";
 
 export type TeamContact = {
   team: string;
@@ -28,6 +28,7 @@ export type TeamClient = {
   ref: string;
   createdAt: string;
   leadId: string | null;
+  holds?: string;
 };
 
 export type TeamWorkspaceDTO = {

@@ -56,7 +56,8 @@ export async function sellerInterest(userId: string, days: number): Promise<Inte
   const sb: Sb = await admin();
   const { scopeStartupIds } = await import("@/lib/workspace-scope.server");
   const { sellerStartupIdsFor } = await import("@/lib/control-clients.server");
-  const ids = await scopeStartupIds(userId, await sellerStartupIdsFor(sb, userId));
+  const allIds = await scopeStartupIds(userId, await sellerStartupIdsFor(sb, userId));
+  const ids = await (await import("./control-client-groups.server")).scopeControlProfiles(userId,"seller",allIds);
   if (!ids.length) return { clients: [], by: {} };
   const [{ data: sts }, { data: hps }, { data: deals }] = await Promise.all([
     sb.from("startups").select("id, startup_name, buyer_company_reg").in("id", ids),
@@ -100,7 +101,7 @@ export async function sellerInterest(userId: string, days: number): Promise<Inte
   const connected = new Map<string, string[]>();
   for (const d of deals ?? [])
     if (d.nda_requested_at) push(connected, d.startup_id, bangkok(d.nda_requested_at));
-  return build(clients, views, connected, days);
+  return groupInterest(userId, build(clients, views, connected, days));
 }
 
 /** Buyer tab: people who opened the caller's investor profiles or their buy orders. */
@@ -111,7 +112,8 @@ export async function buyerInterest(userId: string, days: number): Promise<Inter
     .select("investor_id")
     .eq("user_id", userId)
     .not("investor_id", "is", null);
-  const ids = [...new Set((bps ?? []).flatMap((b) => (b.investor_id ? [b.investor_id] : [])))];
+  const allIds = [...new Set((bps ?? []).flatMap((b) => (b.investor_id ? [b.investor_id] : [])))];
+  const ids = await (await import("./control-client-groups.server")).scopeControlProfiles(userId,"buyer",allIds);
   if (!ids.length) return { clients: [], by: {} };
   const [{ data: invs }, { data: orders }, { data: invites }] = await Promise.all([
     sb.from("investors").select("id, investor_name").in("id", ids),
@@ -172,5 +174,14 @@ export async function buyerInterest(userId: string, days: number): Promise<Inter
   const connected = new Map<string, string[]>();
   for (const i of invites ?? [])
     if (i.investor_id && i.sent_at) push(connected, i.investor_id, bangkok(i.sent_at));
-  return build(clients, views, connected, days);
+  return groupInterest(userId, build(clients, views, connected, days));
+}
+
+async function groupInterest(userId:string,result:InterestData):Promise<InterestData>{
+ const cg=await import("./control-client-groups.server");if(!await cg.controlFor(userId))return result;
+ const dto=await cg.loadClientWorkspace({userId,supabase:await admin()});const out:InterestData={clients:[],by:{}};
+ for(const client of result.clients){const p=dto.profiles.find(p=>p.id===client.id);const g=p?.rootId?dto.groups.find(g=>g.root.id===p.rootId&&g.root.kind===p.rootKind):null;const id=g?.key??client.id,name=g?.root.name??client.name;
+ if(!out.clients.some(c=>c.id===id))out.clients.push({id,name});const stat=result.by[client.id];if(!stat)continue;const prior=out.by[id];if(!prior){out.by[id]={...stat,groups:{...stat.groups},surfaces:{...stat.surfaces},countries:{...stat.countries}};continue;}
+ for(const key of ["views","prev","connected","fresh","back","seconds","timed"] as const)prior[key]+=stat[key];for(const key of ["groups","surfaces","countries"] as const)for(const [k,v]of Object.entries(stat[key]))prior[key][k]=(prior[key][k]??0)+v;}
+ return out;
 }

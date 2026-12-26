@@ -1,3 +1,4 @@
+import { PROFILE_COLUMNS } from "@/lib/profile-columns";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -239,7 +240,7 @@ export const getSellerSetup = createServerFn({ method: "GET" })
     const sb = await admin();
     await assertCanSetup(sb, context.supabase, context.userId, data.id);
     const [{ data: s }, { data: o }, { data: hp }, { data: med }, {data:founders}] = await Promise.all([
-      sb.from("startups").select("*").eq("id", data.id).single(),
+      sb.from("startups").select(PROFILE_COLUMNS.startups).eq("id", data.id).single(),
       sb.from("startup_ownership").select("seller_relation").eq("startup_id", data.id).maybeSingle(),
       sb.from("hidden_profiles").select("deal_type, owner_stays, handover_months, asking_price, asking_price_thb, code_name, suggested_listing_name, headline, headline_th, description, description_th, description_story, description_story_th, listing_text_translations, ref_no, cover_art, highlights, highlights_th").eq("startup_id", data.id).maybeSingle(),
       sb.from("startup_media").select("slot, image_url").eq("startup_id", data.id).order("slot"),
@@ -450,7 +451,7 @@ export const applySellerEnrich = createServerFn({ method: "POST" })
     const { assertCanSetup } = await import("./seller-setup.server");
     const sb = await admin();
     await assertCanSetup(sb, context.supabase, context.userId, data.id);
-    const { data: s } = await sb.from("startups").select("*").eq("id", data.id).single();
+    const { data: s } = await sb.from("startups").select(PROFILE_COLUMNS.startups).eq("id", data.id).single();
     const r = data.r;
     const empty = (v: unknown) => v == null || (typeof v === "string" ? !v.trim() : Array.isArray(v) ? v.length === 0 : false);
     const patch: Record<string, unknown> = {};
@@ -504,6 +505,7 @@ export const addDraftBusiness = createServerFn({ method: "POST" })
       const { createSellerBusiness, sellerTenant } = await import("./seller-setup.server");
       if (!(await sellerTenant(sb, context.userId))) throw new Error("Only seller accounts can add a business here.");
       const id = await createSellerBusiness(sb, context.userId, { name: "", relation: null, fromSignup: [], setupDone: false });
+      await (await import("./control-client-groups.server")).captureClientOrigin(context, "seller", id);
       return { id };
     }
     // Admin: the active workspace (else its primary one), checked as the caller.
@@ -540,5 +542,6 @@ export const addDraftBusiness = createServerFn({ method: "POST" })
     if (r1.error) await undo(r1.error.message);
     if (ai) { const r2 = await sb.from("startup_ai_ownership").insert({ startup_id: id, tenant_id: tenantId, owning_ai_agent_id: ai }); if (r2.error) await undo(r2.error.message); }
     await sb.from("startup_activity").insert({ startup_id: id, tenant_id: tenantId, activity_type: "STARTUP_CREATED", activity_details: { name: null, by: "admin" }, created_by: context.userId });
-    return { id };
+    await (await import("./control-client-groups.server")).captureClientOrigin(context, "seller", id);
+      return { id };
   });

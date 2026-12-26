@@ -603,6 +603,9 @@ export type Database = {
           advisor_verification: string
           assigned_admin_id: string | null
           city: string | null
+          client_profile_id: string | null
+          client_profile_kind: string | null
+          client_started_at: string | null
           contact_name: string | null
           contact_position: string | null
           country: string | null
@@ -689,6 +692,9 @@ export type Database = {
           advisor_verification?: string
           assigned_admin_id?: string | null
           city?: string | null
+          client_profile_id?: string | null
+          client_profile_kind?: string | null
+          client_started_at?: string | null
           contact_name?: string | null
           contact_position?: string | null
           country?: string | null
@@ -774,6 +780,9 @@ export type Database = {
           advisor_verification?: string
           assigned_admin_id?: string | null
           city?: string | null
+          client_profile_id?: string | null
+          client_profile_kind?: string | null
+          client_started_at?: string | null
           contact_name?: string | null
           contact_position?: string | null
           country?: string | null
@@ -2421,6 +2430,57 @@ export type Database = {
           status?: string
         }
         Relationships: []
+      }
+      control_workspace_preferences: {
+        Row: {
+          client_id: string | null
+          client_kind: string | null
+          client_mode: string
+          creation_mode: string
+          initialized: boolean
+          member_id: string | null
+          member_mode: string
+          pending_origins: NonNullable<Json>
+          updated_at: string
+          user_id: string
+          workspace_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          client_id?: string | null
+          client_kind?: string | null
+          client_mode?: string
+          creation_mode?: string
+          initialized?: boolean
+          member_id?: string | null
+          member_mode?: string
+          pending_origins?: NonNullable<Json>
+          updated_at?: string
+          user_id: string
+          workspace_id?: string | null
+        }
+        Update: {
+          client_id?: string | null
+          client_kind?: string | null
+          client_mode?: string
+          creation_mode?: string
+          initialized?: boolean
+          member_id?: string | null
+          member_mode?: string
+          pending_origins?: NonNullable<Json>
+          updated_at?: string
+          user_id?: string
+          workspace_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "control_workspace_preferences_member_id_fkey"
+            columns: ["member_id"]
+            isOneToOne: false
+            referencedRelation: "team_members"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       dbd_call_logs: {
         Row: {
@@ -4906,6 +4966,9 @@ export type Database = {
           aum_exact_usd: number | null
           bio: string | null
           business_address: string | null
+          client_profile_id: string | null
+          client_profile_kind: string | null
+          client_started_at: string | null
           company_size_band: string | null
           company_type: string | null
           company_type_source: string
@@ -4976,6 +5039,9 @@ export type Database = {
           aum_exact_usd?: number | null
           bio?: string | null
           business_address?: string | null
+          client_profile_id?: string | null
+          client_profile_kind?: string | null
+          client_started_at?: string | null
           company_size_band?: string | null
           company_type?: string | null
           company_type_source?: string
@@ -5045,6 +5111,9 @@ export type Database = {
           aum_exact_usd?: number | null
           bio?: string | null
           business_address?: string | null
+          client_profile_id?: string | null
+          client_profile_kind?: string | null
+          client_started_at?: string | null
           company_size_band?: string | null
           company_type?: string | null
           company_type_source?: string
@@ -7735,6 +7804,9 @@ export type Database = {
           buyer_company_ref: string | null
           buyer_company_reg: string | null
           city: string | null
+          client_profile_id: string | null
+          client_profile_kind: string | null
+          client_started_at: string | null
           company_size: string | null
           company_type: string | null
           company_type_source: string
@@ -7809,6 +7881,9 @@ export type Database = {
           buyer_company_ref?: string | null
           buyer_company_reg?: string | null
           city?: string | null
+          client_profile_id?: string | null
+          client_profile_kind?: string | null
+          client_started_at?: string | null
           company_size?: string | null
           company_type?: string | null
           company_type_source?: string
@@ -7882,6 +7957,9 @@ export type Database = {
           buyer_company_ref?: string | null
           buyer_company_reg?: string | null
           city?: string | null
+          client_profile_id?: string | null
+          client_profile_kind?: string | null
+          client_started_at?: string | null
           company_size?: string | null
           company_type?: string | null
           company_type_source?: string
@@ -9273,6 +9351,27 @@ export type Database = {
         Returns: number
       }
       company_type_for_relation: { Args: { _rel: string }; Returns: string }
+      control_group_assign: {
+        Args: {
+          _id: string
+          _kind: string
+          _new?: boolean
+          _replacement_id?: string
+          _replacement_kind?: string
+          _target_id?: string
+          _target_kind?: string
+        }
+        Returns: undefined
+      }
+      control_group_lead: {
+        Args: { _id: string; _kind: string; _member: string }
+        Returns: undefined
+      }
+      control_profile_json: {
+        Args: { _id: string; _kind: string }
+        Returns: Json
+      }
+      control_profile_table: { Args: { _kind: string }; Returns: string }
       create_report_order: {
         Args: { _company: string; _due: string; _kind: string; _uid: string }
         Returns: {

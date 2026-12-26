@@ -1,0 +1,58 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- service rows are projected to private Control DTOs */
+import type { ClientChoice, ClientKind, ClientProfile, ClientWorkspace } from "./control-client-groups";
+import { buildClientGroups, EMPTY_CHOICE, memberGroups, profileKey, selectedProfiles } from "./control-client-groups";
+type Context = { userId: string; supabase: any };
+async function admin() { return (await import("@/integrations/supabase/client.server")).supabaseAdmin as any; }
+export async function requireControl(ctx:Context) { const {data,error}=await ctx.supabase.rpc("is_control",{_user_id:ctx.userId}); if(error||data!==true) throw new Error("Forbidden"); }
+export async function controlFor(userId:string) { const sb=await admin(); const {data,error}=await sb.rpc("is_control",{_user_id:userId}); if(error) throw new Error("Could not check workspace access"); return data===true; }
+async function all(sb:any,table:string,columns:string,configure:(q:any)=>any=(q)=>q) {
+  const out:any[]=[]; for(let offset=0;;offset+=1000) { const {data,error}=await configure(sb.from(table).select(columns)).order("id").range(offset,offset+999); if(error) throw new Error("Could not load client profiles"); out.push(...data??[]); if((data??[]).length<1000) return out; }
+}
+export async function loadClientWorkspace(ctx:Context):Promise<ClientWorkspace> {
+ await requireControl(ctx); const sb=await admin();
+ const [s,i,a,h,b,m,l,p,u,w]=await Promise.all([
+ all(sb,"startups","id,startup_name,registered_name,registered_number,created_at,updated_at,run_by,client_profile_kind,client_profile_id,client_started_at,tenant_id,email,sector,city,buyer_company_reg,buyer_company_ref",q=>q.eq("run_by","pitchsnack").is("buyer_company_reg",null).is("buyer_company_ref",null)),
+ all(sb,"investors","id,investor_name,legal_name,registration_no,created_at,updated_at,client_profile_kind,client_profile_id,client_started_at,tenant_id,email,country",q=>q.eq("run_by","pitchsnack")),
+ all(sb,"advisor_firms","id,name,legal_name,registration_no,ref_no,status,created_at,updated_at,client_profile_kind,client_profile_id,client_started_at,email,contact_name,city",q=>q.eq("run_by","pitchsnack")),
+ all(sb,"hidden_profiles","id,startup_id,ref_no,approval_status"),all(sb,"buyer_profiles","id,investor_id,ref_no,status"),
+ all(sb,"team_members","id,name,role,work_email",q=>q.eq("workspace_key","control").is("removed_at",null)),
+ sb.from("team_client_leads").select("client_kind,client_id,member_id").eq("workspace_key","control"),
+ sb.from("control_workspace_preferences").select("*").eq("user_id",ctx.userId).maybeSingle(),
+ sb.from("users").select("email,account_role").eq("id",ctx.userId).single(),
+ sb.from("workspace_context").select("active_tenant_id").eq("user_id",ctx.userId).maybeSingle()
+ ]);
+ const workspace=w.data?.active_tenant_id && w.data.active_tenant_id!=="9df87a29-e8ef-4dbc-9c63-28410d45b985" ? w.data.active_tenant_id:null;
+ const project=(r:any,kind:ClientKind):ClientProfile=>({id:r.id,kind,name:(r.registered_name||r.legal_name||r.startup_name||r.investor_name||r.name||"").trim() || (kind==="seller"?h.find((x:any)=>x.startup_id===r.id)?.ref_no:kind==="buyer"?b.find((x:any)=>x.investor_id===r.id)?.ref_no:r.ref_no)||"Not added",ref:kind==="seller"?h.find((x:any)=>x.startup_id===r.id)?.ref_no??"":kind==="buyer"?b.find((x:any)=>x.investor_id===r.id)?.ref_no??"":r.ref_no??"",rootKind:r.client_profile_kind??null,rootId:r.client_profile_id??null,since:r.client_started_at??null,live:kind==="seller"?h.find((x:any)=>x.startup_id===r.id)?.approval_status==="live":kind==="buyer"?b.find((x:any)=>x.investor_id===r.id)?.status==="live":r.status==="live",updatedAt:r.updated_at,workspaceId:r.tenant_id??null,registration:r.registered_number??r.registration_no??null,email:r.email??null,contact:r.contact_name??null,sector:r.sector??null,hq:r.city??r.country??null});
+ const profiles=[...s.map((r:any)=>project(r,"seller")),...i.map((r:any)=>project(r,"buyer")),...a.map((r:any)=>project(r,"advisor"))];
+ const groups=buildClientGroups(profiles,(l.data??[]).map((x:any)=>({kind:x.client_kind,id:x.client_id,memberId:x.member_id})));
+ const isAdmin=u.data?.account_role==="admin";
+ const matches=m.filter((x:any)=>x.work_email.toLowerCase()===u.data?.email?.toLowerCase());
+ const saved=p.data;
+ const choice:ClientChoice = saved?.initialized ? {clientMode:saved.client_mode,clientKind:saved.client_kind,clientId:saved.client_id,memberMode:saved.member_mode,memberId:saved.member_id}: {...EMPTY_CHOICE,memberMode:isAdmin?"everyone":"member",memberId:matches.length===1?matches[0].id:null};
+ if(choice.memberId && !m.some((x:any)=>x.id===choice.memberId)) choice.memberId=null;
+ const visibleProfiles=profiles.filter(x=>!workspace||x.kind==="advisor"||x.workspaceId===workspace);
+ const workspaceGroups=groups.filter(g=>visibleProfiles.some(x=>x.rootKind===g.root.kind&&x.rootId===g.root.id)).map(g=>({...g,profiles:g.profiles.filter(x=>visibleProfiles.some(p=>p.kind===x.kind&&p.id===x.id))}));
+ if(choice.clientMode==="client" && !memberGroups(workspaceGroups,choice).some(g=>g.root.id===choice.clientId&&g.root.kind===choice.clientKind)) {choice.clientMode="all";choice.clientKind=null;choice.clientId=null;}
+ const members=m.map((x:any)=>({id:x.id,name:x.name,role:x.role,email:x.work_email,count:workspaceGroups.filter(g=>g.leadId===x.id).length}));
+ return {profiles:visibleProfiles,groups:workspaceGroups,members,choice,admin:isAdmin};
+}
+export async function scopeControlProfiles(userId:string,kind:ClientKind,ids:string[]):Promise<string[]> {
+ if(!await controlFor(userId)) return ids; const sb=await admin(); const dto=await loadClientWorkspace({userId,supabase:sb}); const eligible=new Set(selectedProfiles(dto.profiles,dto.groups,dto.choice).filter(p=>p.kind===kind).map(p=>p.id)); return ids.filter(id=>eligible.has(id));
+}
+export async function controlInventoryIds(userId:string,kind:ClientKind):Promise<string[]|null> {if(!await controlFor(userId)) return null;const sb=await admin();const dto=await loadClientWorkspace({userId,supabase:sb});return selectedProfiles(dto.profiles,dto.groups,dto.choice).filter(p=>p.kind===kind).map(p=>p.id);}
+export async function projectPipelineClients(ctx:Context,rows:any[],side:"seller"|"buyer") {
+ if(!await controlFor(ctx.userId)) return rows;const dto=await loadClientWorkspace(ctx);
+ for(const r of rows) { const p=dto.profiles.find(p=>p.kind===side&&p.id===(side==="seller"?r.startupId:r.ownClient?.id)); const g=p?.rootId?dto.groups.find(g=>g.root.id===p.rootId&&g.root.kind===p.rootKind):null;
+ if(g){r.ownClient={id:g.key,ref:g.root.ref,logoUrl:null};r.ownCompanyName=g.root.name;} else if(p){r.ownClient={id:profileKey(p.kind,p.id),ref:p.ref,logoUrl:null};r.ownCompanyName=p.name;} }
+ return rows;
+}
+export async function captureClientOrigin(ctx:Context,kind:ClientKind,id:string) {
+ if(!await controlFor(ctx.userId)) return;const dto=await loadClientWorkspace(ctx);const sb=await admin();const {data:p}=await sb.from("control_workspace_preferences").select("pending_origins,creation_mode").eq("user_id",ctx.userId).maybeSingle();
+ const origin={...dto.choice,newClient:p?.creation_mode==="new",kind,id};
+ const {error}=await sb.from("control_workspace_preferences").upsert({user_id:ctx.userId,pending_origins:{...p?.pending_origins??{},[profileKey(kind,id)]:origin},creation_mode:"join"});if(error)throw new Error("Could not retain the client choice");
+}
+export async function finishClientOrigin(ctx:Context,kind:ClientKind,id:string) {
+ if(!await controlFor(ctx.userId)) return;const sb=await admin();const {data:p}=await sb.from("control_workspace_preferences").select("pending_origins").eq("user_id",ctx.userId).maybeSingle();const key=profileKey(kind,id);const o=p?.pending_origins?.[key];if(!o)return;
+ if(o.newClient || o.clientMode==="client") {const {error}=await ctx.supabase.rpc("control_group_assign",{_kind:kind,_id:id,_new:!!o.newClient,_target_kind:o.newClient?kind:o.clientKind,_target_id:o.newClient?id:o.clientId});if(error)throw new Error("Could not save the client grouping");}
+ const origins={...p.pending_origins};delete origins[key];const values:any={pending_origins:origins};if(o.newClient)Object.assign(values,{client_mode:"client",client_kind:kind,client_id:id,initialized:true});await sb.from("control_workspace_preferences").update(values).eq("user_id",ctx.userId);
+}
