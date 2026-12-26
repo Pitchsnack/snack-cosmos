@@ -1,3 +1,4 @@
+import { FacilitatedName } from "@/components/common/facilitated-name";
 import {KeepMountedDetails} from './keep-mounted-details';
 import {PipelineTrack} from './pipeline-track';
 import {DealChatDialog} from './deal-chat-dialog';
@@ -189,7 +190,7 @@ export function TrackingCard({ p, seller, open, onToggle, onEnded, t, starred, o
         <Avatar name={p.counterparty.name} logoUrl={p.counterparty.logoUrl} pending={pendingNda} />
         <div className="deal-card-identity">
           <div className="flex min-w-0 items-center gap-2 whitespace-nowrap">
-            <span className={cn("truncate text-[16px] font-bold", wd && "text-[#374151] dark:text-[#D1D5DB]")}>{p.counterparty.name}</span>
+            <span className={cn("truncate text-[16px] font-bold", wd && "text-[#374151] dark:text-[#D1D5DB]")}><FacilitatedName facilitated={!!p.counterparty.managed&&!pendingNda}>{p.counterparty.name}</FacilitatedName></span>
             {wd && <WithdrawnPill t={t} />}
 
           </div>

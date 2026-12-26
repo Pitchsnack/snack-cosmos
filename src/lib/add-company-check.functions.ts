@@ -188,8 +188,8 @@ export const applyAddCheck = createServerFn({ method: "POST" })
     await saveDbdAfterYes(sb, context.userId, reg, raw);
     await sb.from("registration_attempts").update({ result: "yes", held: null }).eq("id", data.attemptId);
     await sb.from("registration_attempts").update({ profile_id: data.profileId }).eq("session_key", data.session).eq("user_id", context.userId);
-    await (await import("./control-client-groups.server")).finishClientOrigin(context, data.kind, data.profileId);
-    return { ok: true };
+    const client = await (await import("./control-client-groups.server")).finishClientOrigin(context, data.kind, data.profileId);
+    return client ? { ok: true, client } : { ok: true };
   });
 
 /** Contact the PitchSnack team from + Add: sign-up's set-up request, filled in from the signed-in account. */

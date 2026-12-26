@@ -1,3 +1,4 @@
+import { FacilitatedName } from "@/components/common/facilitated-name";
 import { ManagedBadge, useCoverFit } from "@/components/common/managed-badge";
 import { fmtThb } from "@/lib/asking-price";
 import { MissingText } from "@/components/my-business/missing-info";
@@ -160,7 +161,7 @@ export function PublicListingCard({
       </SectorArt>
       <div className="flex flex-1 flex-col p-3.5">
         {tag && <div className="mb-1.5">{tag}</div>}
-        {priv && <div className={cn("truncate text-[16px] font-bold text-[#111827] transition-colors", interactive && "group-hover:text-accent")} title={priv.name}>{priv.name}</div>}
+        {priv && <div className={cn("truncate text-[16px] font-bold text-[#111827] transition-colors", interactive && "group-hover:text-accent")} title={priv.name}><FacilitatedName facilitated={!!l.managed&&!seller}>{priv.name}</FacilitatedName></div>}
         <h3 className={cn(priv ? "mt-0.5 line-clamp-2 text-[13.5px] font-medium leading-[1.35] text-[#374151]" : "line-clamp-2 text-[15px] font-bold leading-[1.3]", "transition-colors", interactive && !priv && "group-hover:text-accent")}>{localized.headline || (editable ? <MissingText small>{t("Add a headline")}</MissingText> : <span className="text-muted-foreground">{t("Add a headline")}</span>)}</h3>
         <div className="mt-2 flex flex-wrap gap-1">
           {l.certified && <VerificationBadge buyer={!seller} insideControl={!!interactive} />}

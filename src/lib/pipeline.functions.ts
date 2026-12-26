@@ -106,7 +106,7 @@ export type PipelineRow = {
   exclusivityUntil: string | null;
   updatedAt: string;
   parties: { sellerCompany: string; codeName: string | null; buyerOrg: string; buyerName: string | null; sellerName: string | null };
-  counterparty: { name: string; sub: string; person: string | null; verified: boolean; logoUrl: string | null; ref?: string | null; country?: string | null };
+  counterparty: { managed?: boolean; name: string; sub: string; person: string | null; verified: boolean; logoUrl: string | null; ref?: string | null; country?: string | null };
   /** This viewer's private commercial-discussion progress and active-NDA contact. */
   discussion?: DealDiscussion;
   askingPrice: number | null;
@@ -297,7 +297,7 @@ export const listPipeline = createServerFn({ method: "GET" })
     const bpByInvestor: Record<string, any> = Object.fromEntries((buyerProfiles ?? []).filter((b: any) => b.investor_id).map((b: any) => [b.investor_id, b]));
     const investorIds = [...new Set([...(buyerProfiles ?? []).map((b: any) => b.investor_id), ...rows.map((r) => r.investor_id)].filter(Boolean))] as string[];
     const { data: investorRows } = investorIds.length
-      ? await sb.from("investors").select("id, investor_name, investor_type, logo_url, country").in("id", investorIds)
+      ? await sb.from("investors").select("id, investor_name, investor_type, logo_url, country, run_by").in("id", investorIds)
       : empty;
     const investorMap: Record<string, any> = Object.fromEntries((investorRows ?? []).map((i: any) => [i.id, i]));
     const { data: investorVerifications } = investorIds.length
@@ -337,7 +337,7 @@ export const listPipeline = createServerFn({ method: "GET" })
     const [names, signedLogos, managed, cover] = await Promise.all([
       userNames([...new Set([...buyerIds, ...Object.values(ownerMap), ...rows.map((r) => r.loi_accepted_by).filter(Boolean)])] as string[]),
       signPipelineLogos(sb.storage.from("startup-media"), logoPaths),
-      data.media && rows.length ? (await import("./managed.server")).managedStartupIds(sb, stIds) : Promise.resolve(new Set<string>()),
+      rows.length ? (await import("./managed.server")).managedStartupIds(sb, stIds) : Promise.resolve(new Set<string>()),
       data.media && rows.length ? (await import("./cover-urls.server")).sectorCoverResolver() : Promise.resolve(null),
     ]);
     const coverUrls: Record<string, string | null> = {};
@@ -370,6 +370,7 @@ export const listPipeline = createServerFn({ method: "GET" })
         const bp = bpOf(r) ?? {};
         const inv = investorMap[bp.investor_id];
         return mapRow(r, {
+          managed: !control && revealed0 && inv?.run_by === "pitchsnack",
           name: revealed0 ? bv.company_name || names[r.buyer_user_id] || "Buyer" : bv.buyer_type || "Buyer",
           sub: bv.buyer_type || "Buyer",
           person: revealed0 ? names[r.buyer_user_id] ?? null : null,
@@ -382,6 +383,7 @@ export const listPipeline = createServerFn({ method: "GET" })
       const st = stMap[r.startup_id] ?? {};
       const revealed = ndaActive(r);
       return mapRow(r, {
+        managed: !control && revealed && managed.has(r.startup_id),
         name: revealed ? st.startup_name || hp.code_name : hp.code_name || hp.ref_no || "Business",
         sub: [st.sector, hp.region].filter(Boolean).join(" · "),
         person: null,

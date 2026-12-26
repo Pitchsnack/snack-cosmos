@@ -9363,6 +9363,19 @@ export type Database = {
         }
         Returns: undefined
       }
+      control_group_counts: {
+        Args: { _advisors: string[]; _buyers: string[]; _sellers: string[] }
+        Returns: Json
+      }
+      control_group_delete_draft: {
+        Args: {
+          _id: string
+          _kind: string
+          _replacement_id?: string
+          _replacement_kind?: string
+        }
+        Returns: undefined
+      }
       control_group_lead: {
         Args: { _id: string; _kind: string; _member: string }
         Returns: undefined

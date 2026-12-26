@@ -496,7 +496,7 @@ export const applySellerEnrich = createServerFn({ method: "POST" })
  */
 export const addDraftBusiness = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => z.object({ tenantId: z.string().uuid().nullable().optional() }).parse(d ?? {}))
+  .inputValidator((d) => z.object({ tenantId: z.string().uuid().nullable().optional(), originToken: z.string().uuid().optional() }).parse(d ?? {}))
   .handler(async ({ data, context }) => {
     const sb = await admin();
     const { roleOf } = await import("./plan-access.server");
@@ -505,7 +505,7 @@ export const addDraftBusiness = createServerFn({ method: "POST" })
       const { createSellerBusiness, sellerTenant } = await import("./seller-setup.server");
       if (!(await sellerTenant(sb, context.userId))) throw new Error("Only seller accounts can add a business here.");
       const id = await createSellerBusiness(sb, context.userId, { name: "", relation: null, fromSignup: [], setupDone: false });
-      await (await import("./control-client-groups.server")).captureClientOrigin(context, "seller", id);
+      await (await import("./control-client-groups.server")).captureClientOrigin(context, "seller", id, data.originToken);
       return { id };
     }
     // Admin: the active workspace (else its primary one), checked as the caller.
@@ -542,6 +542,6 @@ export const addDraftBusiness = createServerFn({ method: "POST" })
     if (r1.error) await undo(r1.error.message);
     if (ai) { const r2 = await sb.from("startup_ai_ownership").insert({ startup_id: id, tenant_id: tenantId, owning_ai_agent_id: ai }); if (r2.error) await undo(r2.error.message); }
     await sb.from("startup_activity").insert({ startup_id: id, tenant_id: tenantId, activity_type: "STARTUP_CREATED", activity_details: { name: null, by: "admin" }, created_by: context.userId });
-    await (await import("./control-client-groups.server")).captureClientOrigin(context, "seller", id);
+    await (await import("./control-client-groups.server")).captureClientOrigin(context, "seller", id, data.originToken);
       return { id };
   });

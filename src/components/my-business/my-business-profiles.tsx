@@ -561,3 +561,10 @@ function PublicMediaAlert({ id, onAdd }: { id: string; onAdd: () => void }) {
   const d = data as unknown as { logo_signed_url?: string | null; media?: { image_signed_url?: string | null }[] };
   return <LogoPhotoAlert className="-mt-[2px] mb-[14px]" hasLogo={!!d.logo_signed_url} hasPhoto={(d.media ?? []).some((m) => !!m.image_signed_url)} onAdd={onAdd} />;
 }
+
+/** Control grouping reuses the existing right panel without duplicating its left-hand cards. */
+export function SellerCompanyPanel({s}:{s:StartupListItem}) {
+ const [view,setView]=useState<View>("public");const setup=useSellerSetup(s.id);const navigate=useNavigate();const edit=useOpenSellerEdit();
+ if(setup.data&&!setup.data.setupDoneAt)return <DraftCompanyPanel role="seller" name={s.startup_name||tr("New business")} banner={<SellerSetupBanner setup={setup.data}/>} onEdit={()=>edit(s.id,"private","images")} onFinish={()=>void navigate({to:"/my-startups/setup/$id",params:{id:s.id}})} deleteDraft={{kind:"startup",id:s.id,invalidate:[["startups"]]}}/>;
+ return <div className="rounded-xl border border-border bg-card p-5"><div className="mb-3 flex gap-2"><Button variant={view==="public"?"secondary":"ghost"} onClick={()=>setView("public")}>{setupText("Listing view")}</Button><Button variant={view==="private"?"secondary":"ghost"} onClick={()=>setView("private")}>{setupText("Exclusive view")}</Button></div>{view==="public"?<PublicPanel s={s} pill={null}/>:<StartupDetailPanel id={s.id} workspace="my-startups" showPublication companyMenuEdit={()=>edit(s.id,"private","images")} companyMenuDeleteDraft={{kind:"startup",id:s.id,invalidate:[["startups"]]}} ownerMedia={()=>edit(s.id,"private","images","media")} afterFounders={<ReportOffers id={s.id}/>} financialsHeaderAction={<ReportHeaderAction id={s.id}/>} sectionEdit={k=><SectionEditLink tone="seller" label={k==="founders-add"?"Add founder":"Edit"} onClick={()=>{const [v,t]=sectionTab(k);edit(s.id,v,t,k==="photos"?"media":k);}}/>}/>}</div>;
+}

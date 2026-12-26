@@ -1,3 +1,6 @@
+import { useControlClients } from "@/hooks/use-control-clients";
+import { profileKey } from "@/lib/control-client-groups";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 /**
  * My Company ⋮ menu "Delete draft": red when the draft can be deleted, greyed out
  * otherwise, plus the confirm pop-up. The dialog is rendered by the host component
@@ -70,12 +73,16 @@ export function DeleteDraftDialog({ target, onClose }: { target: DeleteDraftTarg
   const qc = useQueryClient();
   const [busy, setBusy] = useState(false);
   const name = target?.name.trim() ?? "";
+  const clients=useControlClients();const [replacement,setReplacement]=useState("");
+  const kind=target?.kind==="startup"?"seller":target?.kind==="investor"?"buyer":"advisor";
+  const group=clients.enabled?clients.data?.groups.find(g=>g.root.id===target?.id&&g.root.kind===kind&&g.profiles.length>1):null;
+  const next=group?.profiles.find(p=>profileKey(p.kind,p.id)===replacement);
 
   const confirm = async () => {
     if (!target || busy) return;
     setBusy(true);
     try {
-      await deleteDraftProfile({ data: { kind: target.kind, id: target.id } });
+      await deleteDraftProfile({ data: { kind: target.kind, id: target.id, ...(next?{replacementKind:next.kind,replacementId:next.id}:{}) } });
       onClose();
       toast.success(tr("Draft deleted."));
       for (const key of target.invalidate) await qc.invalidateQueries({ queryKey: key as unknown[] });
@@ -103,13 +110,14 @@ export function DeleteDraftDialog({ target, onClose }: { target: DeleteDraftTarg
               : tr("This untitled draft and everything in it will be deleted. This can't be undone.")}
           </DialogDescription>
         </DialogHeader>
+        {group&&<><p>{tr("Choose the new client profile for {client}").replace("{client}",group.root.name)}</p><Select value={replacement} onValueChange={setReplacement}><SelectTrigger><SelectValue placeholder={tr("Client profile")}/></SelectTrigger><SelectContent>{group.profiles.filter(p=>p.kind!==kind||p.id!==target?.id).map(p=><SelectItem key={profileKey(p.kind,p.id)} value={profileKey(p.kind,p.id)}>{p.name} · {p.ref}</SelectItem>)}</SelectContent></Select></>}
         <DialogFooter className="gap-2 sm:justify-end">
           <Button variant="outline" autoFocus onClick={onClose} disabled={busy}>
             {tr("Cancel")}
           </Button>
           <Button
             className="bg-[#B91C1C] text-white hover:bg-[#991B1B] dark:bg-red-700 dark:hover:bg-red-800"
-            disabled={busy}
+            disabled={busy||!!group&&!next}
             onClick={() => void confirm()}
           >
             {busy ? tr("Deleting…") : tr("Delete draft")}

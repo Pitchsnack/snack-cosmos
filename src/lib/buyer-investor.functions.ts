@@ -262,7 +262,8 @@ export const listMyInvestorProfileIds = createServerFn({ method: "GET" })
  */
 export const addInvestorProfile = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
+  .inputValidator(d=>z.object({originToken:z.string().uuid().optional()}).parse(d??{}))
+  .handler(async ({ data, context }) => {
     const sb = await admin();
     const { roleOf, ONE_COMPANY_MSG } = await import("./plan-access.server");
     const role = await roleOf(context.userId);
@@ -273,7 +274,7 @@ export const addInvestorProfile = createServerFn({ method: "POST" })
       return { id: r.investorId };
     }
     // Admin's first buyer-side profile is its own linked one; later ones are extra profiles.
-    if (!bp?.investor_id) { const r = await ensureLinked(context.userId); await (await import("./control-client-groups.server")).captureClientOrigin(context, "buyer", r.investorId); return { id: r.investorId }; }
+    if (!bp?.investor_id) { const r = await ensureLinked(context.userId); await (await import("./control-client-groups.server")).captureClientOrigin(context, "buyer", r.investorId, data.originToken); return { id: r.investorId }; }
     const [{ data: tenant }, { data: ref }, { data: me }] = await Promise.all([
       sb.from("tenants").select("id").eq("tenant_code", "control").maybeSingle(),
       sb.rpc("next_inv_ref"),
@@ -295,7 +296,7 @@ export const addInvestorProfile = createServerFn({ method: "POST" })
     if (profileError) throw new Error(profileError.message);
     // Owned like a seller business, so invitations, NDAs and deals reach Control for this profile.
     await sb.from("investor_ownership").insert({ tenant_id: tenant.id, investor_id: inv.id, owning_agent_user_id: context.userId });
-    await (await import("./control-client-groups.server")).captureClientOrigin(context, "buyer", inv.id);
+    await (await import("./control-client-groups.server")).captureClientOrigin(context, "buyer", inv.id, data.originToken);
     return { id: inv.id as string };
   });
 

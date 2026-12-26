@@ -1,3 +1,4 @@
+import { FacilitatedName } from "@/components/common/facilitated-name";
 import { bizName } from "@/lib/biz-name";
 import { OwnershipPanelSlot, OwnershipMenuItem } from "@/components/handover/ownership";
 import { Fragment, useEffect, useRef, useState } from "react";
@@ -110,7 +111,7 @@ export function InvestorDetailPanel({
     label?: (text: string) => string;
     /** Edit link for a section heading (Buyer › My Company only). */
     /** Seller's view of a buyer (after an approved NDA): NDA line, header action, revenue section, no overview, wrapping facts. */
-    seller?: { ndaLine: React.ReactNode; action?: React.ReactNode; revenueTitle: string; aumTitle: string; ticketTitle: string; hideHeader?: boolean };
+    seller?: { ndaLine: React.ReactNode; action?: React.ReactNode; revenueTitle: string; aumTitle: string; ticketTitle: string; hideHeader?: boolean; facilitated?: boolean };
     sectionEdit?: (key: "focus" | "stages" | "industries" | "keywords" | "portfolio") => React.ReactNode;
   };
   showEdit?: boolean;
@@ -200,7 +201,7 @@ export function InvestorDetailPanel({
       {buyer?.topBar}
       {/* Header */}
       {!sv?.hideHeader && <header className={cn("flex items-start justify-between gap-4", compact && "pt-1", sv && "flex-wrap")}>
-        {sv ? <CompanyProfileIdentity name={i.investor_name} logo={i.logo_signed_url} meta={<>{i.country}{i.country && i.investor_type && <span aria-hidden> · </span>}{i.investor_type}</>} line={sv.ndaLine} /> : <div className={cn("flex items-start gap-4", sv && "min-w-0 flex-1 flex-col sm:flex-row")}>
+        {sv ? <CompanyProfileIdentity name={i.investor_name} nameContent={<FacilitatedName facilitated={sv.facilitated}>{i.investor_name}</FacilitatedName>} logo={i.logo_signed_url} meta={<>{i.country}{i.country && i.investor_type && <span aria-hidden> · </span>}{i.investor_type}</>} line={sv.ndaLine} /> : <div className={cn("flex items-start gap-4", sv && "min-w-0 flex-1 flex-col sm:flex-row")}>
           <div className="flex h-12 w-36 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border/60 bg-muted/30">
             {i.logo_signed_url ? (
               <img src={i.logo_signed_url} alt="" className="h-full w-full object-contain" />

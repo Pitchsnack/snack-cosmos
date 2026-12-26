@@ -1,3 +1,4 @@
+import { FacilitatedName } from "@/components/common/facilitated-name";
 import type { CardStats } from '@/lib/card-stats';
 import type { ReactNode } from 'react';
 import { BuyerCover, type CardInvestor } from '@/components/marketplace/buyer-browse-card';
@@ -60,7 +61,7 @@ export function StandardInvestorCard({ i, privateData, onClick, selected, topRig
     ? <p className="standard-card-want" title={`${language === 'th' ? 'ต้องการซื้อ:' : 'Wants to buy:'} ${publishedWant}`}><b>{language === 'th' ? 'ต้องการซื้อ:' : 'Wants to buy:'}</b> {publishedWant}</p>
     : undefined;
   return <StandardBrowseCard title={name ? `${name} (${typeText})` : typeText}
-    titleContent={name ? <span className="standard-investor-private-title"><span className="standard-investor-private-name">{name}</span><span className="standard-investor-private-type">({typeText})</span></span> : undefined}
+    titleContent={name ? <span className="standard-investor-private-title"><span className="standard-investor-private-name"><FacilitatedName facilitated={!!i.managed&&!ownerStatus}>{name}</FacilitatedName></span><span className="standard-investor-private-type">({typeText})</span></span> : undefined}
     refNo={i.refNo} place={contactPlace(p?.city || i.city || p?.country || i.country, language)} description={description}
     status={cardNdaStatus(i.status)} hideStatus={hideStatus} newDays={i.newDays} managed={i.managed} topRight={topRight} selected={selected} onOpen={onClick} className={cn('standard-investor-card', className)} sourceType={i.type ?? i.codeName} tag={tag} ownerStatus={ownerStatus} ndaBadges={ndaBadges} viewed={viewed} {...(stats ? { stats } : {})}
     lastLogin={lastLoginStep ?? i.lastLoginStep} lastLoginTooltip={t('When the buyer last logged in to PitchSnack')}

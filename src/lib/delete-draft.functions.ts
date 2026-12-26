@@ -22,6 +22,8 @@ import {
 const input = z.object({
   kind: z.enum(["startup", "investor", "advisor_firm"]),
   id: z.string().uuid(),
+  replacementKind: z.enum(["seller","buyer","advisor"]).optional(),
+  replacementId: z.string().uuid().optional(),
 });
 
 type Ctx = { supabase: any; userId: string };
@@ -143,7 +145,10 @@ export const deleteDraftProfile = createServerFn({ method: "POST" })
     if (!state.deletable) throw new Error("DRAFT_NOT_DELETABLE");
     const sb = await admin();
     const table = data.kind === "startup" ? "startups" : data.kind === "investor" ? "investors" : "advisor_firms";
-    const { error } = await sb.from(table).delete().eq("id", data.id);
+    const cg=await import("./control-client-groups.server");
+    const control=await cg.controlFor(context.userId);
+    const {data:groupProfile}=control?await sb.from(table).select("client_profile_id").eq("id",data.id).maybeSingle():{data:null};
+    const { error } = groupProfile?.client_profile_id ? await (context.supabase as any).rpc("control_group_delete_draft",{_kind:data.kind==="startup"?"seller":data.kind==="investor"?"buyer":"advisor",_id:data.id,_replacement_kind:data.replacementKind??null,_replacement_id:data.replacementId??null}) : await sb.from(table).delete().eq("id", data.id);
     if (error) {
       if (/violates foreign key|23503/i.test(error.message)) throw new Error("DRAFT_NOT_DELETABLE");
       throw new Error(error.message);

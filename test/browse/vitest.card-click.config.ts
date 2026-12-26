@@ -3,7 +3,7 @@ export default {
   esbuild: { jsx: "automatic" },
   test: {
     environment: "happy-dom",
-    setupFiles: ["test/browse/card-click.setup.tsx"],
+    setupFiles: ["test/browse/card-click.setup.tsx", "test/control/legacy-ui-fixture.ts"],
     include: ["test/browse/card-click-rule.test.tsx"],
   },
 };

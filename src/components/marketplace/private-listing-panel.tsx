@@ -1,3 +1,4 @@
+import { FacilitatedName } from "@/components/common/facilitated-name";
 import {useEffect,useState,type ReactNode} from 'react';
 import {POPUP_HEAD} from '@/components/marketplace/popup-close';
 import {Link} from '@tanstack/react-router';
@@ -52,7 +53,7 @@ export function PrivateListingPanel({ f, code, embedded=false, close }: { f: Fav
             {logo ? <img src={logo} alt="" className="h-full w-full object-contain" /> : ini}
           </div>
           <div className="min-w-0">
-            <div className="truncate text-[18px] font-bold leading-tight">{p.companyName}</div>
+            <div className="truncate text-[18px] font-bold leading-tight"><FacilitatedName facilitated={!!f.listing.managed}>{p.companyName}</FacilitatedName></div>
             <div className="mt-1 flex min-w-0 items-center gap-2">
               <span className="inline-flex h-[22px] flex-none items-center gap-1 rounded-full border border-[#BBF7D0] bg-[#ECFDF3] px-2 text-[11.5px] font-semibold text-[#15803D]"><BadgeCheck className="h-3.5 w-3.5" />{t("NDA approved")}</span>
               <span className="truncate text-[12.5px] text-[#6A7181]">{code}</span>

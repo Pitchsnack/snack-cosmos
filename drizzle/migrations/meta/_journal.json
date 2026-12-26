@@ -1289,6 +1289,27 @@
       "when": 1798312758940,
       "tag": "0183_control_profile_client_groups",
       "breakpoints": true
+    },
+    {
+      "idx": 184,
+      "version": "7",
+      "when": 1798313623531,
+      "tag": "0184_control_group_counts_and_lifecycle",
+      "breakpoints": true
+    },
+    {
+      "idx": 185,
+      "version": "7",
+      "when": 1798313855625,
+      "tag": "0185_control_client_atomic_draft_delete",
+      "breakpoints": true
+    },
+    {
+      "idx": 186,
+      "version": "7",
+      "when": 1798314333346,
+      "tag": "0186_control_client_retry_and_lead_guards",
+      "breakpoints": true
     }
   ]
 }

@@ -1,5 +1,5 @@
 export type ClientKind = "seller" | "buyer" | "advisor";
-export type ClientProfile = { id: string; kind: ClientKind; name: string; ref: string; rootKind: ClientKind | null; rootId: string | null; since: string | null; live: boolean; updatedAt: string; workspaceId: string | null; registration: string | null; email: string | null; contact: string | null; sector: string | null; hq: string | null };
+export type ClientProfile = { id: string; kind: ClientKind; name: string; ref: string; rootKind: ClientKind | null; rootId: string | null; since: string | null; live: boolean; updatedAt: string; workspaceId: string | null; registration: string | null; email: string | null; contact: string | null; type?: string | null; logoUrl?: string | null; sector: string | null; hq: string | null };
 export type ClientMember = { id: string; name: string; role: string; email: string; count: number };
 export type ClientGroup = { key: string; root: ClientProfile; profiles: ClientProfile[]; leadId: string | null; deals: number; unread: number };
 export type ClientChoice = { clientMode: "all" | "none" | "client"; clientKind: ClientKind | null; clientId: string | null; memberMode: "everyone" | "member"; memberId: string | null };

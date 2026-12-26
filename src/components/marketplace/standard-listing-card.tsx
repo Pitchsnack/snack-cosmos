@@ -1,3 +1,4 @@
+import { FacilitatedName } from "@/components/common/facilitated-name";
 import type { ReactNode } from 'react';
 import { Check } from 'lucide-react';
 import { SectorArt } from '@/components/hidden-profile/bits';
@@ -28,7 +29,7 @@ export function StandardListingCard({ l, deal, privateData, publicOnly, status, 
   const date = l.publishedAt ? new Date(l.publishedAt).toLocaleDateString(language === 'th' ? 'th-TH' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
   const initials = p?.companyName.split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
   const lt = listingText(l, language);
-  return <StandardBrowseCard title={p?.companyName || lt.headline} subtitle={p ? lt.headline : undefined} refNo={l.refNo} place={contactPlace(p?.location || l.location?.replace(/, Thailand$/, ''),language)}
+  return <StandardBrowseCard title={p?.companyName || lt.headline} titleContent={p && l.managed && !ownerStatus ? <FacilitatedName facilitated>{p.companyName}</FacilitatedName> : undefined} subtitle={p ? lt.headline : undefined} refNo={l.refNo} place={contactPlace(p?.location || l.location?.replace(/, Thailand$/, ''),language)}
     description={p ? p.description : lt.description} status={cardNdaStatus(status)} hideStatus={hideStatus} newDays={l.newDays} managed={l.managed} topRight={topRight} tag={tag} selected={selected} onOpen={onSelect} {...(stats ? { stats } : {})} viewed={viewed} className={className} ownerStatus={ownerStatus} ndaBadges={ndaBadges}
     lastLogin={discovery ? null : l.lastLoginStep} lastLoginTooltip={t('When the seller last logged in to PitchSnack')} beforeName={afterTypeRow} figureLabel={figureLabel} footerDate={footerDate}
     cover={(children) => p ? <div className="standard-card-private-cover">{p.photoUrl ? <img src={p.photoUrl} alt="" /> : <div className="standard-card-logo">{logo ? <img src={logo} alt="" /> : initials}</div>}{children}</div> : <SectorArt src={l.coverUrl} art={l.coverArt ?? l.sector} sector={l.sector} imageId={l.publicImageId} instantCached={discovery}>{children}</SectorArt>}

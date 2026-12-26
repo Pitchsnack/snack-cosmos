@@ -1,3 +1,4 @@
+import { PROFILE_COLUMNS } from "./profile-columns";
 /* eslint-disable @typescript-eslint/no-explicit-any -- service rows span the full generated buyer schema */
 /**
  * One-step buyer approval storage. Every ordinary and Control-added profile is
@@ -34,7 +35,7 @@ export async function findBuyerApprovalProfile(
   // Control-added profiles retain their established investor-id approval key.
   const { data: byInvestor, error: investorLookupError } = await sb
     .from("buyer_profiles")
-    .select("*, investors(*)")
+    .select(`*, investors(${PROFILE_COLUMNS.investors})`)
     .eq("investor_id", id)
     .maybeSingle();
   if (investorLookupError) throw new Error(investorLookupError.message);
@@ -43,7 +44,7 @@ export async function findBuyerApprovalProfile(
   // Primary buyer profiles retain their user-id approval key.
   const { data: primary, error } = await sb
     .from("buyer_profiles")
-    .select("*, investors(*)")
+    .select(`*, investors(${PROFILE_COLUMNS.investors})`)
     .eq("user_id", id)
     .eq("is_primary", true)
     .maybeSingle();
@@ -53,7 +54,7 @@ export async function findBuyerApprovalProfile(
 
 /** All Control-added profiles, optionally restricted to their current approval states. */
 export async function listAdminExtraBuyerApprovals(sb: any, states?: string[]) {
-  let query = sb.from("buyer_profiles").select("*, investors(*)").eq("is_primary", false);
+  let query = sb.from("buyer_profiles").select(`*, investors(${PROFILE_COLUMNS.investors})`).eq("is_primary", false);
   if (states?.length) query = query.in("approval_status", states);
   const { data, error } = await query;
   if (error) throw new Error(error.message);

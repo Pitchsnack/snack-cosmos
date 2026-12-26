@@ -187,7 +187,8 @@ export const createAdvisorFirmForAdmin = createServerFn({ method: "POST" })
 /** + Add Firm Profile: a new Draft with the next ADV reference. */
 export const createAdvisorDraft = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
+  .inputValidator(d=>z.object({originToken:z.string().uuid().optional()}).parse(d??{}))
+  .handler(async ({ data: input, context }) => {
     const sb = context.supabase as any;
     await requireAdvisor(sb, context.userId);
     const { assertCanAddCompany } = await import("./plan-access.server");
@@ -201,7 +202,7 @@ export const createAdvisorDraft = createServerFn({ method: "POST" })
       .insert({ ...(runBy?.run_by === "pitchsnack" ? runBy : {}), owner_user_id: context.userId, status: "draft", name: "", firm_type: "", country: "Thailand", email: ((context.claims as any)?.email as string | undefined) || null })
       .select("id").single();
     if (error) throw new Error(error.message);
-    await (await import("./control-client-groups.server")).captureClientOrigin(context, "advisor", data.id);
+    await (await import("./control-client-groups.server")).captureClientOrigin(context, "advisor", data.id, input.originToken);
     return { id: data.id as string };
   });
 

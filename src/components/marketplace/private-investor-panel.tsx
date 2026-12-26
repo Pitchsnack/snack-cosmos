@@ -34,6 +34,7 @@ export function PrivateInvestorPanel({ f, hideHeader = false, pipeline = false }
         seller: {
           ndaLine,
           hideHeader,
+          facilitated: !!f.managed,
           revenueTitle: th ? "รายได้ขั้นต่ำของกิจการเป้าหมาย" : "Min. target revenue",
           aumTitle: "AUM",
           ticketTitle: th ? "ขนาดเงินลงทุน" : "Ticket size",

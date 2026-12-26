@@ -50,13 +50,17 @@ export async function controlClientContacts(sb: any, refs: ManagedClientRef[]) {
   if (!wanted.length) return new Map<string, ManagedContactProjection>();
   // A saved lead counts only while the profile is a Control client.
   const C = await import("./control-clients.server");
-  const [ctlS, ctlI] = await Promise.all([
-    C.controlClientStartupIds(sb, wanted.filter((r) => r.kind === "seller").map((r) => r.id)),
-    C.controlClientInvestorIds(sb, wanted.filter((r) => r.kind === "buyer").map((r) => r.id)),
+  const [ctlS, ctlI, ctlA] = await Promise.all([
+    C.controlClientStartupIds(sb, wanted.filter(r=>r.kind==="seller").map(r=>r.id)),
+    C.controlClientInvestorIds(sb, wanted.filter(r=>r.kind==="buyer").map(r=>r.id)),
+    sb.from("advisor_firms").select("id").eq("run_by","pitchsnack").in("id",wanted.filter(r=>r.kind==="advisor").map(r=>r.id))
   ]);
-  wanted = wanted.filter((r) => (r.kind === "seller" ? ctlS : ctlI).has(r.id));
-  if (!wanted.length) return new Map<string, ManagedContactProjection>();
-  const ids = [...new Set(wanted.map((ref) => ref.id))];
+  const firms=new Set((ctlA.data??[]).map((r:any)=>r.id));
+  wanted=wanted.filter(r=>r.kind==="seller"?ctlS.has(r.id):r.kind==="buyer"?ctlI.has(r.id):firms.has(r.id));
+  if(!wanted.length)return new Map<string,ManagedContactProjection>();
+  const roots=new Map<string,{kind:TeamClientKind;id:string}>();
+  for(const kind of ["seller","buyer","advisor"] as const){const ids=wanted.filter(r=>r.kind===kind).map(r=>r.id);if(!ids.length)continue;const table=kind==="seller"?"startups":kind==="buyer"?"investors":"advisor_firms";const {data:rows,error}=await sb.from(table).select("id,client_profile_kind,client_profile_id").in("id",ids);if(error)throw new Error("Could not load the managed contact");for(const row of rows??[])roots.set(managedContactKey(kind,row.id),{kind:row.client_profile_kind??kind,id:row.client_profile_id??row.id});}
+  const ids=[...new Set([...roots.values()].map(r=>r.id))];
   const { data: leads } = await sb
     .from("team_client_leads")
     .select("client_kind,client_id,member_id")
@@ -82,7 +86,8 @@ export async function controlClientContacts(sb: any, refs: ManagedClientRef[]) {
   );
   const out = new Map<string, ManagedContactProjection>();
   for (const ref of wanted) {
-    const lead = leadMap.get(managedContactKey(ref.kind, ref.id));
+    const root = roots.get(managedContactKey(ref.kind, ref.id));
+    const lead = root ? leadMap.get(managedContactKey(root.kind, root.id)) : null;
     const member = lead?.member_id ? memberMap.get(lead.member_id) : null;
     out.set(managedContactKey(ref.kind, ref.id), {
       managed: true,
