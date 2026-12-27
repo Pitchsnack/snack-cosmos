@@ -7,7 +7,6 @@ import {
 import { POPUP_HEAD, PopupClose } from "@/components/marketplace/popup-close";
 import { useFavoriteStartups } from "@/hooks/use-favorites";
 import { useState, useEffect, useRef } from "react";
-import { ProfileFavoriteSwitch, ProfileSwitcher } from "@/components/my-business/profile-toolbar";
 import { StandardCardOwnerExtras } from "@/components/marketplace/standard-card-owner-extras";
 import { useNavigate } from "@tanstack/react-router";
 import { useControlClients, useRefreshControlClients } from "@/hooks/use-control-clients";
@@ -128,14 +127,6 @@ export function ControlCompany({ kind }: { kind: ClientKind }) {
     chosen = d.groups.find(
       (g) => g.root.id === d.choice.clientId && g.root.kind === d.choice.clientKind,
     );
-  // References follow creation order: keep the primary profile first in the picker,
-  // independently of the card list's recently-updated sorting.
-  const pickerProfiles = [...filtered].sort((a, b) =>
-    a.ref.localeCompare(b.ref, undefined, { numeric: true }),
-  );
-  const activeProfile = filtered.some((p) => p.id === selected)
-    ? selected
-    : (pickerProfiles[0]?.id ?? null);
   const toggle = (key: string) =>
     setOpenGroups((v) => (v.includes(key) ? v.filter((x) => x !== key) : [...v, key]));
   const sts = startup.data?.items ?? [];
@@ -447,36 +438,35 @@ export function ControlCompany({ kind }: { kind: ClientKind }) {
           )}
         </div>
       )}
-      <div className="control-company-toolbar flex flex-wrap md:flex-nowrap items-center gap-2">
-        <ProfileFavoriteSwitch
-          checked={favOnly}
-          count={
-            kind === "seller" ? profiles.filter((p) => favoriteStartups.ids.has(p.id)).length : 0
-          }
-          label={
-            favOnly
-              ? c("Show all my profiles", "แสดงโปรไฟล์ทั้งหมด")
-              : c("Show only favorites", "แสดงเฉพาะรายการโปรด")
-          }
-          onChange={() => setFavOnly(!favOnly)}
-        />
+      <div className="control-company-toolbar flex flex-wrap items-center gap-2">
+        <Button variant="ghost" aria-pressed={favOnly} onClick={() => setFavOnly(!favOnly)}>
+          ☆ {kind === "seller" ? profiles.filter((p) => favoriteStartups.ids.has(p.id)).length : 0}
+        </Button>
         <Button
-          variant={mode === "profiles" ? "default" : "outline"}
-          size="sm"
+          variant="outline"
           aria-pressed={mode === "profiles"}
-          className="h-9"
+          className={
+            mode === "profiles"
+              ? "bg-accent text-accent-foreground border-accent hover:bg-accent/90"
+              : ""
+          }
           onClick={() => setMode("profiles")}
         >
           {c("Profiles", "โปรไฟล์")}
         </Button>
         <ViewToggle value={mode === "profiles" ? ("" as never) : mode} onChange={setMode} />
-        <ProfileSwitcher
-          profiles={pickerProfiles.map((p) => ({ id: p.id, name: p.name, refNo: p.ref }))}
-          value={activeProfile}
-          label={c("Profile", "โปรไฟล์")}
-          placeholder={c("Profile", "โปรไฟล์")}
-          onChange={setSelected}
-        />
+        <Select value={selected ?? ""} onValueChange={setSelected}>
+          <SelectTrigger className="w-64">
+            <SelectValue placeholder={c("Profile", "โปรไฟล์")} />
+          </SelectTrigger>
+          <SelectContent>
+            {filtered.map((p) => (
+              <SelectItem key={p.id} value={p.id}>
+                {p.name} · {p.ref}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
         <ControlAddProfile kind={kind} />
       </div>
       <div className="control-company-filters">
@@ -583,11 +573,11 @@ export function ControlCompany({ kind }: { kind: ClientKind }) {
         <CompanyScrollLayout
           mode={mode}
           resetKey={`${kind}:${d.choice.clientMode}:${d.choice.clientId}:${search}:${status}`}
-          selectedKey={activeProfile ?? undefined}
+          selectedKey={selected ?? undefined}
           listLabel={c("Profiles", "โปรไฟล์")}
           panelLabel={c("Profile details", "รายละเอียดโปรไฟล์")}
           list={list}
-          panel={panel(activeProfile)}
+          panel={panel(selected)}
         />
       ) : (
         list

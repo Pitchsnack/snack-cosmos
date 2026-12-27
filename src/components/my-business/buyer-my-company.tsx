@@ -1,6 +1,5 @@
 import { POPUP_HEAD, POPUP_LEFT, POPUP_ACTS, PopupClose } from "@/components/marketplace/popup-close";
 import { CompanyScrollLayout } from "./company-scroll-layout";
-import { ProfileFavoriteSwitch, ProfileSwitcher } from "./profile-toolbar";
 import { DraftFooterText, PendingFooterText, POST_TEXT, PostOnlineBox, PostOnlineButton } from "@/components/my-business/post-online-banner";
 import { SetupRequestNotice } from "./setup-request-notice";
 import { CARD_COLUMN_GRID } from "@/components/my-business/card-column";
@@ -18,7 +17,7 @@ import { EditInfoPopup } from "@/components/common/edit-info-popup";
 import { BuyerInvestorEdit, type Data } from "@/components/my-business/buyer-investor-edit";
 import { useOpenProfileEdit } from "@/components/my-business/profile-edit-popup";
 import { useNavigate } from "@tanstack/react-router";
-import { BadgeCheck, Check, ChevronDown, Info, Lock, Eye, MoreVertical, Pencil, Plus, Trash2, Search, RefreshCw, Send, X } from "lucide-react";
+import { BadgeCheck, Check, ChevronDown, Info, Lock, Eye, MoreVertical, Pencil, Plus, Trash2, Search, RefreshCw, Send, Star, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -160,16 +159,17 @@ export function BuyerPill({ p, org, onItem, setup }: { p: BuyerProfile; org: Buy
 }
 
 /** Control: top dropdown to switch between its buyer profiles, like the seller business switcher. */
-function BuyerProfileSwitcher({ primaryId, value, onChange }: { primaryId: string | null; value: string | null; onChange: (id: string | null) => void }) {
+function ProfileSwitcher({ primaryId, value, onChange }: { primaryId: string | null; value: string | null; onChange: (id: string | null) => void }) {
   const { language } = useTranslation();
   const fn = useServerFn(myActingProfiles);
   const { data } = useQuery({ queryKey: ["pipeline", "acting-profiles"], queryFn: () => fn(), staleTime: 60_000 });
   if (!data?.length) return null;
   const cur = value ?? primaryId ?? "";
   return (
-    <ProfileSwitcher profiles={data} value={cur} label={language === "th" ? "โปรไฟล์ผู้ซื้อ" : "Buyer profile"}
-      placeholder={language === "th" ? "โปรไฟล์ร่าง" : "Draft profile"}
-      onChange={(id) => onChange(id === primaryId ? null : id)} />
+    <select aria-label={language === "th" ? "โปรไฟล์ผู้ซื้อ" : "Buyer profile"} value={cur} onChange={(e) => onChange(e.target.value === primaryId ? null : e.target.value)}
+      className="h-9 max-w-[260px] rounded-md border border-input bg-background px-2 text-xs font-medium">
+      {data.map((x) => <option key={x.id} value={x.id}>{x.name || (language === "th" ? "โปรไฟล์ร่าง" : "Draft profile")}{x.refNo ? ` · ${x.refNo}` : ""}</option>)}
+    </select>
   );
 }
 
@@ -312,11 +312,17 @@ export function BuyerMyCompany() {
           <p className="mt-1 text-sm text-muted-foreground">{setupText(`${total} investor profile${total === 1 ? "" : "s"} you own or manage`)}</p>
         </div>
         <div className="flex items-center gap-2">
-          <ProfileFavoriteSwitch checked={favOnly} count={0} label={favOnly ? "Show all my investor profiles" : "Show only favorites"} onChange={() => setFavOnly((v) => !v)} />
+          <button type="button" role="switch" aria-checked={favOnly} aria-label={favOnly ? "Show all my investor profiles" : "Show only favorites"}
+            onClick={() => setFavOnly((v) => !v)}
+            className={cn("inline-flex h-9 items-center gap-1.5 rounded-md border px-3 text-xs font-medium transition-colors",
+              favOnly ? "border-accent/50 bg-accent/10 text-accent" : "border-input bg-background text-muted-foreground hover:text-foreground")}>
+            <Star className={cn("h-4 w-4", favOnly && "fill-accent")} />
+            <span className={cn("rounded-full px-1.5 py-0.5 text-[10px] font-semibold", favOnly ? "bg-accent/20 text-accent" : "bg-muted text-muted-foreground")}>0</span>
+          </button>
           <Button variant={layout === "profiles" ? "default" : "outline"} size="sm" className="h-9" onClick={() => setLayout("profiles")}>{setupText("Profiles")}</Button>
           <ViewToggle value={layout === "profiles" ? ("" as never) : layout} onChange={(l) => { setLayout(l); if (l === "split") setView("private"); }} />
           {addProfile.dialog}
-          {isAdmin && extraIds.length > 0 && <BuyerProfileSwitcher primaryId={inv.data?.investor.id ?? null} value={selectedExtra} onChange={(id) => { setView("private"); opener.open(id ?? PRIMARY); }} />}
+          {isAdmin && extraIds.length > 0 && <ProfileSwitcher primaryId={inv.data?.investor.id ?? null} value={selectedExtra} onChange={(id) => { setView("private"); opener.open(id ?? PRIMARY); }} />}
           {isAdmin
             ? <AddInvestorProfileButton onClick={() => void addProfile.run()} busy={addProfile.busy} />
             : <AddInvestorProfileButton onClick={() => (setup ? openWizard() : setNewOpen(true))} />}

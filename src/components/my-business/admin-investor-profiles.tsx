@@ -1,9 +1,11 @@
+import { setupText } from "@/i18n/language";
 import { CARD_COLUMN_GRID } from "@/components/my-business/card-column";
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { finishAddYes } from "@/lib/add-company-finish";
 import { useServerFn } from "@tanstack/react-start";
 import { useNavigate } from "@tanstack/react-router";
+import { Loader2, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -65,7 +67,13 @@ export function useAddInvestorProfile() {
   return { run, busy, dialog };
 }
 
-export { AddInvestorProfileButton } from "./profile-toolbar";
+export function AddInvestorProfileButton({ onClick, busy }: { onClick: () => void; busy?: boolean }) {
+  return (
+    <Button className="bg-accent text-accent-foreground hover:bg-accent/90" disabled={busy} aria-busy={busy} onClick={onClick}>
+      {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Plus className="mr-2 h-4 w-4" />} {setupText("Add Investor Profile")}
+    </Button>
+  );
+}
 
 function ticketValue(value: string | null | undefined): number | null {
   if (!value) return null;

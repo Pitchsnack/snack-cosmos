@@ -10,10 +10,7 @@ vi.mock("@/hooks/use-session-context", () => ({
   useSessionContext: () => ({ data: { activeWorkspace: { tenantId: null } } }),
 }));
 vi.mock("@/hooks/use-control-clients", () => ({ useRefreshControlClients: () => async () => {} }));
-vi.mock("@/i18n/language", () => ({
-  useTranslation: () => ({ language: "en" }),
-  setupText: (s: string) => s,
-}));
+vi.mock("@/i18n/language", () => ({ useTranslation: () => ({ language: "en" }) }));
 vi.mock("@/lib/control-client-groups.functions", () => ({
   prepareControlClient: async () => ({ token: "held" }),
 }));
