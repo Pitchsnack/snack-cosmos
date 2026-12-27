@@ -47,7 +47,13 @@ vi.mock("@/lib/control-client-groups.functions", () => ({
 vi.mock("@/components/control/control-add-profile", () => ({
   ControlAddProfile: ({ kind }: { kind: string }) => <button>Add {kind}</button>,
 }));
-vi.mock("@/hooks/use-startups", () => ({ useStartups: () => ({ data: { items: [] } }) }));
+vi.mock("@/hooks/use-startups", () => ({
+  useStartups: () => ({
+    data: {
+      items: (state.dto as ClientWorkspace)?.profiles?.filter((p) => p.kind === "seller") ?? [],
+    },
+  }),
+}));
 vi.mock("@/hooks/use-hidden-profiles", () => ({
   useHiddenProfiles: () => ({ byStartup: new Map() }),
 }));
@@ -56,7 +62,21 @@ vi.mock("@/components/advisor/advisor-my-company", () => ({
   FirmPanel: () => null,
 }));
 vi.mock("@/components/advisor/advisor-firm-card", () => ({ FirmCard: () => null }));
-vi.mock("@/components/my-business/seller-owner-card", () => ({ SellerOwnerCardData: () => null }));
+vi.mock("@/components/my-business/seller-owner-card", async () => {
+  const { StandardCardOwnerExtras } = await import("@/components/marketplace/standard-browse-card");
+  return {
+    SellerOwnerCardData: () => (
+      <StandardCardOwnerExtras.Consumer>
+        {(extra) => (
+          <>
+            {extra?.afterName}
+            {extra?.footer}
+          </>
+        )}
+      </StandardCardOwnerExtras.Consumer>
+    ),
+  };
+});
 vi.mock("@/components/my-business/admin-investor-profiles", () => ({
   AdminInvestorProfiles: () => null,
 }));
@@ -256,6 +276,33 @@ describe("Control-only workspace UI", () => {
     );
     expect(h.querySelectorAll(".control-tab-count")).toHaveLength(2);
     expect(h.textContent).toBe("21");
+  });
+  it.each(["seller", "buyer", "advisor"] as const)(
+    "keeps %s reference toolbar rows and amber warning",
+    async (kind) => {
+      const h = await render(<ControlCompany kind={kind} />);
+      expect(h.querySelector(".control-company-toolbar")).toBeTruthy();
+      expect(h.querySelector(".control-company-filters input")).toBeTruthy();
+      expect(
+        h.querySelector(".control-company-toolbar button[aria-pressed=true]")?.textContent,
+      ).toBe("Profiles");
+      expect(
+        h.querySelector(".control-client-warning")?.classList.contains("control-amber-chip"),
+      ).toBe(true);
+    },
+  );
+  it("draws a tile, two-line copy and amber tags in the folded unassigned header", async () => {
+    const h = await render(<ControlCompany kind="seller" />);
+    const group = h.querySelector(".control-group-heading.needs-client");
+    expect(group?.querySelector(".control-group-avatar")?.textContent).toBe("!");
+    expect(group?.querySelector(".control-group-copy b")?.textContent).toBe("No client yet");
+    expect(group?.querySelector(".control-group-copy small")?.textContent).toContain(
+      "1 businesses · assign each to a client",
+    );
+    expect(group?.querySelector(".control-group-tags .control-amber-chip")?.textContent).toBe(
+      "Needs a client",
+    );
+    expect(group?.querySelector(".control-quiet-chip")?.textContent).toBe("1 not live");
   });
   it("starts every My Company group closed and warning opens No client yet", async () => {
     const h = await render(<ControlCompany kind="seller" />);

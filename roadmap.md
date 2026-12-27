@@ -1,3 +1,7 @@
+# Control My Company reference correction (Dec 27)
+- [ ] Match the two toolbar rows, amber warning, group headers and card footer without changing records.
+- [ ] Verify three tabs / three layouts / 1440, 1024, 390px; capture Seller Grid and Split; report saved workspace evidence.
+
 # Control workspace switcher (Dec 27)
 - [x] Reset only Dan to Platform Control with one audit entry.
 - [x] Immediate selection/close, failure message and authoritative saved label without membership.

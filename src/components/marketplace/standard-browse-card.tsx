@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { ChevronDown, CircleCheck, Clock, EyeOff, FileText, Lock, LockOpen, LogIn } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ManagedBadge, useCoverFit } from '@/components/common/managed-badge';
@@ -10,6 +10,8 @@ import { cardValue } from '@/lib/marketplace-contacts';
 import { OWNER_STATUS_LABEL, type OwnerStatus } from '@/lib/owner-status';
 import { CardStatsPill } from '@/components/marketplace/card-stats-pill';
 import { statsReserve, viewedWords, type CardStats } from '@/lib/card-stats';
+
+export const StandardCardOwnerExtras = createContext<{ afterName: ReactNode; footer: ReactNode } | null>(null);
 
 export type StandardFigure = { label: string; value?: string | null; second?: string | null; /** Replaces the value text (e.g. a value with a "+n" badge). */ node?: ReactNode };
 export function StandardBrowseCard({ title, subtitle, refNo, place, description, cover, status = 'hidden', hideStatus, newDays, managed, topRight, badges, figures, fit, focusRow, descriptionContent, afterName, beforeName, figureLabel, footerDate, textRow, more, selected, onOpen, className, sourceType, tag, lastLogin, lastLoginTooltip, hideRef, subtitleContent, titleContent, defaultExpanded, style, ownerStatus, ownerStatusOnCover = true, ndaBadges, stats, viewed }: {
@@ -38,6 +40,7 @@ export function StandardBrowseCard({ title, subtitle, refNo, place, description,
   viewed?: string | undefined;
 }) {
   const { t, language } = useTranslation();
+  const ownerExtras = useContext(StandardCardOwnerExtras);
   const [expanded, setExpanded] = useState(!!defaultExpanded);
   const article = useRef<HTMLElement>(null);
   const id = useId();
@@ -99,14 +102,14 @@ export function StandardBrowseCard({ title, subtitle, refNo, place, description,
       </>)}
     </div>
     <div className="standard-card-body" id={id}>
-      <div ref={textBox} className={cn('standard-card-text', afterName && 'standard-card-text-with-after')} data-card-text>
+      <div ref={textBox} className={cn('standard-card-text', (afterName || ownerExtras?.afterName) && 'standard-card-text-with-after')} data-card-text>
       {beforeName}
       <div ref={nameRow} className={cn('standard-card-name', subtitle && 'standard-card-private-name')}>
         <h3 ref={titleRef} title={title} data-card-title>{titleContent ?? title}</h3>
         {onOpen && <Button variant="unstyled" size="unstyled" onClick={onOpen} aria-label={viewed ? `${title}, ${viewedWords(viewed, language)}` : title} className="standard-card-title-link" />}
         {subtitle && <p className="standard-card-subtitle" title={subtitle}>{subtitleContent ?? subtitle}</p>}
       </div>
-      {afterName && <div className="standard-card-after-name">{afterName}</div>}
+      {(afterName || ownerExtras?.afterName) && <div className="standard-card-after-name">{afterName}{ownerExtras?.afterName}</div>}
       <p ref={descRef} className="standard-card-description" style={lines != null && !expanded ? (lines ? { WebkitLineClamp: lines } : { display: 'none' }) : undefined} title={description ?? undefined}>{descriptionContent ?? description}</p>
       {figureLabel && <div className="standard-card-caption">{figureLabel}</div>}
       </div>
@@ -117,7 +120,8 @@ export function StandardBrowseCard({ title, subtitle, refNo, place, description,
         <dl className="standard-card-text-row"><dt>{t(textRow.label)}</dt><dd title={textRow.value ?? undefined}>{textRow.node ?? (textRow.value || t('Not stated'))}</dd></dl>
       </div>
       {expanded && <div className="standard-card-more">{tag}{more}</div>}
-      <div className="standard-card-foot">
+      <div className={cn("standard-card-foot", ownerExtras && "control-card-footer")}>
+        {ownerExtras?.footer}
         {!ownerStatus && (lastLogin || footerDate) && <span className="standard-card-last-login" title={lastLoginTooltip}>{lastLogin ? <><LogIn aria-hidden />{t(LAST_LOGIN_LABEL[lastLogin])}</> : footerDate}</span>}
         <Button variant="unstyled" size="unstyled" className="standard-card-toggle" aria-expanded={expanded} aria-controls={id} onClick={() => setExpanded((v) => !v)}>{t(expanded ? 'Show less' : 'Show more')}<ChevronDown aria-hidden /></Button>
       </div>

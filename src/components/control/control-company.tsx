@@ -7,6 +7,7 @@ import {
 import { POPUP_HEAD, PopupClose } from "@/components/marketplace/popup-close";
 import { useFavoriteStartups } from "@/hooks/use-favorites";
 import { useState, useEffect, useRef } from "react";
+import { StandardCardOwnerExtras } from "@/components/marketplace/standard-browse-card";
 import { useNavigate } from "@tanstack/react-router";
 import { useControlClients, useRefreshControlClients } from "@/hooks/use-control-clients";
 import { useStartups } from "@/hooks/use-startups";
@@ -140,7 +141,7 @@ export function ControlCompany({ kind }: { kind: ClientKind }) {
   };
   const actions = (p: ClientProfile) => (
     <div className="control-client-actions">
-      <span>
+      <span className={rootKey(p) ? "control-client-root-tag" : "control-amber-chip"}>
         {isClientRoot(p)
           ? c("★ Client profile", "★ โปรไฟล์หลักของลูกค้า")
           : !rootKey(p)
@@ -148,7 +149,13 @@ export function ControlCompany({ kind }: { kind: ClientKind }) {
             : ""}
       </span>
       {!rootKey(p) ? (
-        <Button data-client-action={p.id} variant="ghost" size="sm" onClick={() => setMove(p)}>
+        <Button
+          data-client-action={p.id}
+          variant="outline"
+          className="control-assign-button"
+          size="sm"
+          onClick={() => setMove(p)}
+        >
           {c("Assign to client", "กำหนดลูกค้า")}
         </Button>
       ) : (
@@ -177,35 +184,54 @@ export function ControlCompany({ kind }: { kind: ClientKind }) {
       f = firms.data?.find((f) => f.id === p.id);
     return (
       <div key={profileKey(p.kind, p.id)} data-client-profile={p.id}>
-        {kind === "seller" && st ? (
-          <SellerOwnerCardData
-            s={st}
-            row={hidden.byStartup.get(p.id)}
-            list={mode === "list"}
-            onSelect={() => opener.open(p.id)}
-          />
-        ) : kind === "buyer" ? (
-          <AdminInvestorProfiles
-            ids={[p.id]}
-            part="directory"
-            mode={mode === "list" ? "list" : "grid"}
-            onSelect={opener.open}
-          />
-        ) : f ? (
-          mode === "list" ? (
-            <OwnerFirmListView
-              items={[f]}
-              status={advisorOwnerStatus}
-              ratings={{}}
-              onOpen={opener.open}
+        <StandardCardOwnerExtras.Provider
+          value={
+            mode === "list"
+              ? null
+              : {
+                  afterName: !rootKey(p) ? (
+                    <span className="control-amber-chip">
+                      {c("No client yet", "ยังไม่มีลูกค้า")}
+                    </span>
+                  ) : null,
+                  footer: actions(p),
+                }
+          }
+        >
+          {kind === "seller" && st ? (
+            <SellerOwnerCardData
+              s={st}
+              row={hidden.byStartup.get(p.id)}
+              list={mode === "list"}
+              onSelect={() => opener.open(p.id)}
             />
+          ) : kind === "buyer" ? (
+            <AdminInvestorProfiles
+              ids={[p.id]}
+              part="directory"
+              mode={mode === "list" ? "list" : "grid"}
+              onSelect={opener.open}
+            />
+          ) : f ? (
+            mode === "list" ? (
+              <OwnerFirmListView
+                items={[f]}
+                status={advisorOwnerStatus}
+                ratings={{}}
+                onOpen={opener.open}
+              />
+            ) : (
+              <FirmCard
+                f={f}
+                ownerStatus={advisorOwnerStatus(f)}
+                onClick={() => opener.open(p.id)}
+              />
+            )
           ) : (
-            <FirmCard f={f} ownerStatus={advisorOwnerStatus(f)} onClick={() => opener.open(p.id)} />
-          )
-        ) : (
-          <p>{c("Loading profile…", "กำลังโหลดโปรไฟล์…")}</p>
-        )}
-        {actions(p)}
+            <p>{c("Loading profile…", "กำลังโหลดโปรไฟล์…")}</p>
+          )}
+        </StandardCardOwnerExtras.Provider>
+        {mode === "list" && actions(p)}
       </div>
     );
   };
@@ -223,30 +249,63 @@ export function ControlCompany({ kind }: { kind: ClientKind }) {
     <section key={key} id={`client-group-${key.replaceAll(":", "-")}`}>
       <div className={`control-group-heading ${key === "none" ? "needs-client" : ""}`}>
         <Button
-          variant="ghost"
-          className="flex-1 justify-start"
+          variant="unstyled"
+          className="control-group-toggle"
           aria-expanded={openGroups.includes(key)}
           onClick={() => toggle(key)}
         >
-          {openGroups.includes(key) ? "⌄" : "›"} {name} · {ps.length}
+          <span className="control-group-chevron" aria-hidden>
+            ⌄
+          </span>
+          <span
+            className={`control-group-avatar ${key === "none" ? "needs-client" : ""}`}
+            aria-hidden
+          >
+            {key === "none"
+              ? "!"
+              : key === "other"
+                ? "…"
+                : name
+                    .split(/\s+/)
+                    .map((word) => word[0])
+                    .join("")
+                    .slice(0, 2)
+                    .toUpperCase()}
+          </span>
+          <span className="control-group-copy">
+            <b>{name}</b>
+            <small>
+              {ps.length}{" "}
+              {kind === "seller"
+                ? c("businesses", "ธุรกิจ")
+                : kind === "buyer"
+                  ? c("investor profiles", "โปรไฟล์นักลงทุน")
+                  : c("advisor profiles", "โปรไฟล์ที่ปรึกษา")}{" "}
+              ·{" "}
+              {key === "none"
+                ? c("assign each to a client", "กำหนดลูกค้าให้แต่ละโปรไฟล์")
+                : key === "other"
+                  ? c("Clients with one profile", "ลูกค้าที่มีโปรไฟล์เดียว")
+                  : (d.members.find((m) => m.id === g?.leadId)?.name ??
+                    c("No lead", "ยังไม่มีผู้ดูแล"))}
+            </small>
+          </span>
         </Button>
-        {key === "none" ? (
-          <span>{c("Needs a client", "ต้องระบุลูกค้า")}</span>
-        ) : (
-          g && (
-            <>
-              <small>
-                {d.members.find((m) => m.id === g.leadId)?.name ?? c("No lead", "ยังไม่มีผู้ดูแล")}{" "}
-                · {ps.filter((p) => !p.live).length} {c("not live", "ยังไม่เผยแพร่")}
-              </small>
-              {d.admin && (
-                <Button variant="ghost" onClick={() => setLead(g)}>
-                  {c("Change lead", "เปลี่ยนผู้ดูแล")}
-                </Button>
-              )}
-            </>
-          )
-        )}
+        <div className="control-group-tags">
+          {g && d.admin && (
+            <Button variant="link" size="sm" onClick={() => setLead(g)}>
+              {c("Change lead", "เปลี่ยนผู้ดูแล")}
+            </Button>
+          )}
+          {ps.some((p) => !p.live) && (
+            <span className="control-quiet-chip">
+              {ps.filter((p) => !p.live).length} {c("not live", "ยังไม่เผยแพร่")}
+            </span>
+          )}
+          {key === "none" && (
+            <span className="control-amber-chip">{c("Needs a client", "ต้องระบุลูกค้า")}</span>
+          )}
+        </div>
       </div>
       {openGroups.includes(key) && items(ps)}
     </section>
@@ -282,7 +341,7 @@ export function ControlCompany({ kind }: { kind: ClientKind }) {
         ? c("investor profiles", "โปรไฟล์นักลงทุน")
         : c("advisor profiles", "โปรไฟล์ที่ปรึกษา");
   return (
-    <div className="space-y-5">
+    <div className="control-company space-y-5" data-company-mode={mode}>
       <h1 tabIndex={-1} className="text-3xl font-semibold">
         {c("My Company", "บริษัทของฉัน")}
       </h1>
@@ -379,12 +438,18 @@ export function ControlCompany({ kind }: { kind: ClientKind }) {
           )}
         </div>
       )}
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="control-company-toolbar flex flex-wrap items-center gap-2">
         <Button variant="ghost" aria-pressed={favOnly} onClick={() => setFavOnly(!favOnly)}>
           ☆ {kind === "seller" ? profiles.filter((p) => favoriteStartups.ids.has(p.id)).length : 0}
         </Button>
         <Button
-          variant={mode === "profiles" ? "secondary" : "outline"}
+          variant="outline"
+          aria-pressed={mode === "profiles"}
+          className={
+            mode === "profiles"
+              ? "bg-accent text-accent-foreground border-accent hover:bg-accent/90"
+              : ""
+          }
           onClick={() => setMode("profiles")}
         >
           {c("Profiles", "โปรไฟล์")}
@@ -404,10 +469,10 @@ export function ControlCompany({ kind }: { kind: ClientKind }) {
         </Select>
         <ControlAddProfile kind={kind} />
       </div>
-      <div className="flex flex-wrap gap-2">
+      <div className="control-company-filters">
         <Input
           aria-label={c("Search profiles", "ค้นหาโปรไฟล์")}
-          className="min-w-48 flex-1"
+          className="control-company-search"
           placeholder={c("Search profiles", "ค้นหาโปรไฟล์")}
           value={search}
           onChange={(e) => setSearch(e.target.value)}
@@ -474,7 +539,7 @@ export function ControlCompany({ kind }: { kind: ClientKind }) {
             <SelectItem value="name">{c("Name A–Z", "ชื่อ ก–ฮ")}</SelectItem>
           </SelectContent>
         </Select>
-        <Button variant="ghost" onClick={() => void refresh()}>
+        <Button variant="outline" onClick={() => void refresh()}>
           {c("Refresh", "รีเฟรช")}
         </Button>
       </div>
@@ -487,7 +552,7 @@ export function ControlCompany({ kind }: { kind: ClientKind }) {
             {c("clients with several", "ลูกค้าที่มีหลายโปรไฟล์")} · {sections.other.length}{" "}
             {c("under Other", "ในอื่น ๆ")} ·{" "}
             <button
-              className="text-profile"
+              className="control-amber-chip control-client-warning"
               onClick={() => {
                 setOpenGroups((v) => [...new Set([...v, "none"])]);
                 document.getElementById("client-group-none")?.scrollIntoView({ block: "start" });

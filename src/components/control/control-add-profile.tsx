@@ -124,7 +124,11 @@ export function ControlAddProfile({
   };
   return (
     <>
-      <Button onClick={() => void start()} disabled={busy}>
+      <Button
+        className="bg-accent text-accent-foreground hover:bg-accent/90"
+        onClick={() => void start()}
+        disabled={busy}
+      >
         {label}
       </Button>
       {open && (
