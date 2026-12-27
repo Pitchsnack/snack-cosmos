@@ -1338,6 +1338,13 @@
       "when": 1798358352105,
       "tag": "0190_control_client_dates_and_open_counts",
       "breakpoints": true
+    },
+    {
+      "idx": 191,
+      "version": "7",
+      "when": 1798387878908,
+      "tag": "0191_control_group_counts_payment_at",
+      "breakpoints": true
     }
   ]
 }

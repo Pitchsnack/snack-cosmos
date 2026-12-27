@@ -37,6 +37,7 @@ vi.mock("@/hooks/use-marketplace", () => ({
 vi.mock("@/lib/control-client-groups.functions", () => ({
   getControlClients: async () => {
     state.calls();
+    if (state.dto instanceof Error) throw state.dto;
     return state.dto;
   },
   saveControlClientChoice: state.save,
@@ -180,6 +181,58 @@ describe("Control-only workspace UI", () => {
       expect(state.calls).not.toHaveBeenCalled();
     },
   );
+  it("with no client linked, the Client box lists No client yet with its counts", async () => {
+    const profiles = [
+      p(1, "seller"),
+      p(2, "seller"),
+      p(3, "seller"),
+      p(4, "buyer"),
+      p(5, "advisor"),
+    ];
+    state.dto = {
+      profiles,
+      groups: buildClientGroups(profiles, []),
+      members: [],
+      choice: { ...EMPTY_CHOICE },
+      admin: true,
+    } satisfies ClientWorkspace;
+    const h = await render(<ClientControls />);
+    expect(h.textContent).not.toContain("Could not load clients");
+    const client = h.querySelector<HTMLButtonElement>('[aria-label="Client"]');
+    expect(client?.textContent).toContain("All clients");
+    await act(async () => client?.click());
+    const items = [...document.querySelectorAll("[cmdk-item]")].map((x) => x.textContent);
+    expect(items).toEqual([
+      "+ Add new client",
+      "All clients",
+      "No client yet3 businesses · 1 investors · 1 advisors",
+    ]);
+  });
+  it("the Team member box shows with no team members: Everyone and the Team page note", async () => {
+    (state.dto as ClientWorkspace).members = [];
+    const h = await render(<ClientControls />);
+    const team = h.querySelector<HTMLButtonElement>('[aria-label="Team member"]');
+    expect(team?.textContent).toContain("Everyone");
+    await act(async () => team?.click());
+    const pop = document.querySelector("[data-radix-popper-content-wrapper]");
+    expect([...(pop?.querySelectorAll("button") ?? [])].map((b) => b.textContent)).toEqual([
+      "Everyone",
+    ]);
+    expect(pop?.textContent).toContain("Leads are set on the Team page.");
+  });
+  it("a real failure shows Retry only, and Retry loads both boxes", async () => {
+    const good = state.dto;
+    state.dto = new Error("Could not load client counts");
+    const h = await render(<ClientControls />);
+    expect(h.textContent).toBe("Could not load clients. Retry");
+    state.dto = good;
+    await click("Could not load clients. Retry");
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 10));
+    });
+    expect(h.querySelector('[aria-label="Client"]')).toBeTruthy();
+    expect(h.querySelector('[aria-label="Team member"]')).toBeTruthy();
+  });
   it("Admin area hides controls even for Control and makes no client request", async () => {
     state.market = false;
     const h = await render(

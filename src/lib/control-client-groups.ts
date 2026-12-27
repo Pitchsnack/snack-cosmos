@@ -100,6 +100,14 @@ export function companySections(
   const other = mine.filter((p) => !!rootKey(p) && !many.some((g) => g.key === rootKey(p)));
   return { missing, many, other };
 }
+/** Businesses, investors and advisors in a set of profiles, for the Client box lines. */
+export function kindCounts(profiles: ClientProfile[]) {
+  const n = (kind: ClientKind) => profiles.filter((p) => p.kind === kind).length;
+  return { seller: n("seller"), buyer: n("buyer"), advisor: n("advisor") };
+}
+/** Profiles that belong to no client: the Client box's "No client yet" line. */
+export const unassignedProfiles = (profiles: ClientProfile[]) =>
+  profiles.filter((p) => !rootKey(p));
 export const EMPTY_CHOICE: ClientChoice = {
   clientMode: "all",
   clientKind: null,

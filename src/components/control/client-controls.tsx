@@ -2,7 +2,14 @@ import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Briefcase, Users, ChevronDown } from "lucide-react";
 import { useControlClients, useRefreshControlClients } from "@/hooks/use-control-clients";
-import { memberGroups, selectedProfiles, type ClientKind } from "@/lib/control-client-groups";
+import {
+  kindCounts,
+  memberGroups,
+  selectedProfiles,
+  unassignedProfiles,
+  type ClientKind,
+  type ClientProfile,
+} from "@/lib/control-client-groups";
 import { saveControlClientChoice } from "@/lib/control-client-groups.functions";
 import { useTranslation } from "@/i18n/language";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -107,21 +114,17 @@ export function ClientControls() {
                 >
                   <div>
                     <b>{g.root.name}</b>
-                    <small className="block text-muted-foreground">
-                      {g.profiles.filter((p) => p.kind === "seller").length}{" "}
-                      {c("businesses", "ธุรกิจ")} ·{" "}
-                      {g.profiles.filter((p) => p.kind === "buyer").length}{" "}
-                      {c("investors", "นักลงทุน")} ·{" "}
-                      {g.profiles.filter((p) => p.kind === "advisor").length}{" "}
-                      {c("advisors", "ที่ปรึกษา")}
-                    </small>
+                    <KindCounts profiles={g.profiles} c={c} />
                   </div>
                 </CommandItem>
               ))}
               <CommandItem
                 onSelect={() => void pick({ clientMode: "none", clientId: null, clientKind: null })}
               >
-                {c("No client yet", "ยังไม่มีลูกค้า")}
+                <div data-client-none>
+                  <b>{c("No client yet", "ยังไม่มีลูกค้า")}</b>
+                  <KindCounts profiles={unassignedProfiles(d.profiles)} c={c} />
+                </div>
               </CommandItem>
             </CommandList>
           </Command>
@@ -206,6 +209,21 @@ export function ClientControls() {
         </DialogContent>
       </Dialog>
     </>
+  );
+}
+function KindCounts({
+  profiles,
+  c,
+}: {
+  profiles: ClientProfile[];
+  c: (en: string, th: string) => string;
+}) {
+  const n = kindCounts(profiles);
+  return (
+    <small className="block text-muted-foreground">
+      {n.seller} {c("businesses", "ธุรกิจ")} · {n.buyer} {c("investors", "นักลงทุน")} · {n.advisor}{" "}
+      {c("advisors", "ที่ปรึกษา")}
+    </small>
   );
 }
 export function ControlTabCount({ kind }: { kind: ClientKind }) {

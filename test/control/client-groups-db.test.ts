@@ -28,7 +28,7 @@ GRANT SELECT,INSERT,UPDATE,DELETE ON startups,investors,advisor_firms TO authent
     ),
   );
   await db.exec(
-    `CREATE TABLE hidden_profiles(startup_id uuid,live jsonb);CREATE TABLE buyer_profiles(investor_id uuid,status text);CREATE TABLE deal_pipelines(id uuid PRIMARY KEY,startup_id uuid,investor_id uuid,status text,nda_approved_at timestamptz,nda_expires_at timestamptz,paid_at timestamptz);CREATE TABLE deal_advisors(deal_id uuid,firm_profile_id uuid);CREATE TABLE marketplace_messages(id uuid DEFAULT gen_random_uuid(),thread_key text,sender_id uuid,created_at timestamptz);CREATE TABLE marketplace_message_reads(thread_key text,user_id uuid,read_at timestamptz);CREATE FUNCTION can_read_message_thread(uuid,text) RETURNS boolean LANGUAGE sql STABLE AS $$SELECT is_control($1)$$;`,
+    `CREATE TABLE hidden_profiles(startup_id uuid,live jsonb);CREATE TABLE buyer_profiles(investor_id uuid,status text);CREATE TABLE deal_pipelines(id uuid PRIMARY KEY,startup_id uuid,investor_id uuid,status text,nda_approved_at timestamptz,nda_expires_at timestamptz,payment_at timestamptz);CREATE TABLE deal_advisors(deal_id uuid,firm_profile_id uuid);CREATE TABLE marketplace_messages(id uuid DEFAULT gen_random_uuid(),thread_key text,sender_id uuid,created_at timestamptz);CREATE TABLE marketplace_message_reads(thread_key text,user_id uuid,read_at timestamptz);CREATE FUNCTION can_read_message_thread(uuid,text) RETURNS boolean LANGUAGE sql STABLE AS $$SELECT is_control($1)$$;`,
   );
   for (const file of [
     "0184_control_group_counts_and_lifecycle.sql",
@@ -38,6 +38,7 @@ GRANT SELECT,INSERT,UPDATE,DELETE ON startups,investors,advisor_firms TO authent
     "0188_control_client_null_target_replacement.sql",
     "0189_control_client_lifecycle_compatibility.sql",
     "0190_control_client_dates_and_open_counts.sql",
+    "0191_control_group_counts_payment_at.sql",
   ])
     await db.exec(
       readFileSync(`drizzle/migrations/${file}`, "utf8").replace(/--> statement-breakpoint/g, ""),
@@ -289,7 +290,7 @@ describe("real client grouping migration", () => {
     await assign("buyer", buyer, null, null, true);
     await db.exec("RESET ROLE");
     await db.query(
-      "INSERT INTO deal_pipelines(id,startup_id,investor_id,status,nda_approved_at,paid_at) VALUES($1,$2,$3,'approved',now(),now())",
+      "INSERT INTO deal_pipelines(id,startup_id,investor_id,status,nda_approved_at,payment_at) VALUES($1,$2,$3,'approved',now(),now())",
       ["00000000-0000-4000-8000-000000000010", seller, buyer],
     );
     await as(user);
@@ -298,5 +299,23 @@ describe("real client grouping migration", () => {
       [[], [buyer], []],
     );
     expect(r.rows[0]?.totals[`buyer:${buyer}`]?.deals).toBe(0);
+  });
+  it("the test deal table names its columns as the real one does", () => {
+    const real = readFileSync("drizzle/migrations/0023_deal_pipelines.sql", "utf8");
+    expect(real).toContain("payment_at timestamptz");
+    expect(real).not.toMatch(/\bpaid_at\b/);
+    const live = readFileSync(
+      "drizzle/migrations/0191_control_group_counts_payment_at.sql",
+      "utf8",
+    );
+    expect(live).toContain("payment_at");
+    expect(live).not.toMatch(/\bpaid_at\b/);
+  });
+  it("counts load with no client linked at all", async () => {
+    const r = await db.query<{ totals: Record<string, unknown> }>(
+      "SELECT control_group_counts($1,$2,$3) totals",
+      [[seller], [buyer], [advisor]],
+    );
+    expect(r.rows[0]?.totals).toEqual({});
   });
 });

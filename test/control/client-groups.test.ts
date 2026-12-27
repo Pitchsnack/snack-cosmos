@@ -6,6 +6,8 @@ import {
   EMPTY_CHOICE,
   controlClientQueryAffected,
   isClientRoot,
+  kindCounts,
+  unassignedProfiles,
   type ClientProfile,
 } from "@/lib/control-client-groups";
 const profile = (
@@ -72,6 +74,17 @@ describe("Control first-profile clients", () => {
         clientMode: "none",
       }).map((p) => p.id),
     ).toEqual(["empty"]);
+  });
+  it("No client yet counts businesses, investors and advisors that have no client", () => {
+    const none = [
+      profile("a", "seller"),
+      profile("b", "seller"),
+      profile("c", "buyer"),
+      profile("d", "advisor"),
+      profile("e", "seller", "c2", "buyer"),
+    ];
+    expect(kindCounts(unassignedProfiles(none))).toEqual({ seller: 2, buyer: 1, advisor: 1 });
+    expect(kindCounts([])).toEqual({ seller: 0, buyer: 0, advisor: 0 });
   });
   it("member filter applies to the whole group and never includes unassigned records", () => {
     const g = buildClientGroups(rows, [{ kind: "buyer", id: "fund", memberId: "lead" }]);
