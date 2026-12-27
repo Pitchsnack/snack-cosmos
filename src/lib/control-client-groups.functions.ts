@@ -37,17 +37,15 @@ export const saveControlClientChoice = createServerFn({ method: "POST" })
       )
     )
       throw new Error("Choose a client in this workspace");
-    const { error } = await context.supabase
-      .from("control_workspace_preferences")
-      .upsert({
-        user_id: context.userId,
-        client_mode: data.clientMode,
-        client_kind: data.clientKind,
-        client_id: data.clientId,
-        member_mode: data.memberMode,
-        member_id: data.memberId,
-        initialized: true,
-      });
+    const { error } = await context.supabase.from("control_workspace_preferences").upsert({
+      user_id: context.userId,
+      client_mode: data.clientMode,
+      client_kind: data.clientKind,
+      client_id: data.clientId,
+      member_mode: data.memberMode,
+      member_id: data.memberId,
+      initialized: true,
+    });
     if (error) throw new Error("Could not save your choice");
     return { ok: true };
   });
@@ -65,22 +63,20 @@ export const prepareControlClient = createServerFn({ method: "POST" })
       .select("pending_origins")
       .eq("user_id", context.userId)
       .maybeSingle();
-    const { error } = await context.supabase
-      .from("control_workspace_preferences")
-      .upsert({
-        user_id: context.userId,
-        pending_origins: {
-          ...(old?.pending_origins ?? {}),
-          [token]: {
-            ...dto.choice,
-            workspaceId: dto.workspaceId ?? null,
-            newClient: data.newClient,
-            kind: data.kind,
-            at: new Date().toISOString(),
-          },
+    const { error } = await context.supabase.from("control_workspace_preferences").upsert({
+      user_id: context.userId,
+      pending_origins: {
+        ...(old?.pending_origins ?? {}),
+        [token]: {
+          ...dto.choice,
+          workspaceId: dto.workspaceId ?? null,
+          newClient: data.newClient,
+          kind: data.kind,
+          at: new Date().toISOString(),
         },
-        creation_mode: "join",
-      });
+      },
+      creation_mode: "join",
+    });
     if (error) throw new Error("Could not prepare the client");
     return { ok: true, token };
   });

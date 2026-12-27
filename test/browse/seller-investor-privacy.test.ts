@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { PROFILE_COLUMNS } from "../../src/lib/profile-columns";
 
 type Row = Record<string, unknown>;
 const fixture = vi.hoisted(() => ({
@@ -108,7 +109,8 @@ function deal(investorId: string | null, extra: Row = {}): Row {
 function privateReads() {
   return fixture.reads.filter(
     (read) =>
-      (read.table === "investors" && read.columns === "*") ||
+      (read.table === "investors" &&
+        (read.columns === "*" || read.columns === PROFILE_COLUMNS.investors)) ||
       (read.table === "buyer_profiles" && read.columns.includes("private_description")) ||
       read.table === "startup_investors",
   );

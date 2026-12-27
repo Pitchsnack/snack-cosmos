@@ -1,9 +1,12 @@
 # Control workspace clients (approved Dec 26)
-- [ ] Confirm the advisor setup preview remains removed and add a regression check (Dan, Dec 27).
-- [ ] Protected profile-root links, saved choices, atomic audit/lead changes and lifecycle guards.
-- [ ] Control-only header, counts, My Company grouping/assign/move/client card and unchanged wizard saves.
-- [ ] Shared server filtering, deal/Overview/Messages root groups, Team and counterparty contacts/identity.
-- [ ] Reset only Dan to Platform Control; tests, TypeScript/code checks and verification.
+- [x] Confirm the advisor setup preview remains removed and add a regression check (Dan, Dec 27).
+- [x] Protected profile-root links, saved choices, atomic audit/lead changes and lifecycle guards.
+- [x] Control-only header, counts, My Company grouping/assign/move/client card and unchanged wizard saves.
+- [x] Shared server filtering, deal/Overview/Messages root groups, Team and counterparty contacts/identity.
+- [x] Reset only Dan to Platform Control; tests, TypeScript/code checks and verification.
+
+- Verification: 565 relevant tests passed, including real migration, privacy, retry, card, Messages, Team and wizard checks. TypeScript/build and focused new-code lint passed; no signed-in app screen check. The older frozen architecture baseline has 9 failures, reproduced on the pre-Control source; it was not changed or hidden.
+- Existing profiles were not linked: 31 businesses, 6 investors, 2 advisor firms; Dan reset to Platform Control with one audit entry. Profile-publishing rules and packages stayed unchanged.
 
 # Messages: real names, Group by client, Archive (Dec 24)
 - [x] Deal chats show client + reference instead of the code name; Group by Status | Client; per-person Archive with Archived view, unarchive on new message and automatic reasons. 51 list, 10 archive (database + server), 62 Overview, 38 Messages and 5 access/draft tests pass; build OK. Not checked on screen.
