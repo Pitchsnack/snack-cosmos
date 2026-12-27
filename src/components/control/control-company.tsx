@@ -7,7 +7,7 @@ import {
 import { POPUP_HEAD, PopupClose } from "@/components/marketplace/popup-close";
 import { useFavoriteStartups } from "@/hooks/use-favorites";
 import { useState, useEffect, useRef } from "react";
-import { StandardCardOwnerExtras } from "@/components/marketplace/standard-browse-card";
+import { StandardCardOwnerExtras } from "@/components/marketplace/standard-card-owner-extras";
 import { useNavigate } from "@tanstack/react-router";
 import { useControlClients, useRefreshControlClients } from "@/hooks/use-control-clients";
 import { useStartups } from "@/hooks/use-startups";
@@ -298,7 +298,7 @@ export function ControlCompany({ kind }: { kind: ClientKind }) {
             </Button>
           )}
           {ps.some((p) => !p.live) && (
-            <span className="control-quiet-chip">
+            <span className="control-amber-chip control-not-live-chip">
               {ps.filter((p) => !p.live).length} {c("not live", "ยังไม่เผยแพร่")}
             </span>
           )}

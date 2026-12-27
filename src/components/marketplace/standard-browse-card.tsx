@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { ChevronDown, CircleCheck, Clock, EyeOff, FileText, Lock, LockOpen, LogIn } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ManagedBadge, useCoverFit } from '@/components/common/managed-badge';
@@ -11,7 +11,7 @@ import { OWNER_STATUS_LABEL, type OwnerStatus } from '@/lib/owner-status';
 import { CardStatsPill } from '@/components/marketplace/card-stats-pill';
 import { statsReserve, viewedWords, type CardStats } from '@/lib/card-stats';
 
-export const StandardCardOwnerExtras = createContext<{ afterName: ReactNode; footer: ReactNode } | null>(null);
+import { StandardCardOwnerExtras } from "./standard-card-owner-extras";
 
 export type StandardFigure = { label: string; value?: string | null; second?: string | null; /** Replaces the value text (e.g. a value with a "+n" badge). */ node?: ReactNode };
 export function StandardBrowseCard({ title, subtitle, refNo, place, description, cover, status = 'hidden', hideStatus, newDays, managed, topRight, badges, figures, fit, focusRow, descriptionContent, afterName, beforeName, figureLabel, footerDate, textRow, more, selected, onOpen, className, sourceType, tag, lastLogin, lastLoginTooltip, hideRef, subtitleContent, titleContent, defaultExpanded, style, ownerStatus, ownerStatusOnCover = true, ndaBadges, stats, viewed }: {

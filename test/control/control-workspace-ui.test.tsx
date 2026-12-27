@@ -63,7 +63,8 @@ vi.mock("@/components/advisor/advisor-my-company", () => ({
 }));
 vi.mock("@/components/advisor/advisor-firm-card", () => ({ FirmCard: () => null }));
 vi.mock("@/components/my-business/seller-owner-card", async () => {
-  const { StandardCardOwnerExtras } = await import("@/components/marketplace/standard-browse-card");
+  const { StandardCardOwnerExtras } =
+    await import("@/components/marketplace/standard-card-owner-extras");
   return {
     SellerOwnerCardData: () => (
       <StandardCardOwnerExtras.Consumer>
@@ -299,10 +300,10 @@ describe("Control-only workspace UI", () => {
     expect(group?.querySelector(".control-group-copy small")?.textContent).toContain(
       "1 businesses · assign each to a client",
     );
-    expect(group?.querySelector(".control-group-tags .control-amber-chip")?.textContent).toBe(
-      "Needs a client",
-    );
-    expect(group?.querySelector(".control-quiet-chip")?.textContent).toBe("1 not live");
+    expect(
+      group?.querySelector(".control-group-tags .control-amber-chip:last-child")?.textContent,
+    ).toBe("Needs a client");
+    expect(group?.querySelector(".control-not-live-chip")?.textContent).toBe("1 not live");
   });
   it("starts every My Company group closed and warning opens No client yet", async () => {
     const h = await render(<ControlCompany kind="seller" />);

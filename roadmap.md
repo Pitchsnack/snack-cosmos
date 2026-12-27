@@ -1,6 +1,6 @@
 # Control My Company reference correction (Dec 27)
-- [ ] Match the two toolbar rows, amber warning, group headers and card footer without changing records.
-- [ ] Verify three tabs / three layouts / 1440, 1024, 390px; capture Seller Grid and Split; report saved workspace evidence.
+- [x] Match the two toolbar rows, amber warning, group headers and card footer without changing records.
+- [x] Verify 27 tab/layout/width combinations; Acme Buyer is empty, Seller/Advisor cards checked. 352 regressions pass using dedicated configurations; final Control 77 pass. Seller Grid/Split screenshots captured. Acme saved by Dan workspace event at 17:45:12 UTC; no workspace/data changes. Mobile filters scroll horizontally; client/Other groups lack live data and are component-tested.
 
 # Control workspace switcher (Dec 27)
 - [x] Reset only Dan to Platform Control with one audit entry.
