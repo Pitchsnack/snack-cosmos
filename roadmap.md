@@ -1,3 +1,8 @@
+# Control workspace switcher (Dec 27)
+- [x] Reset only Dan to Platform Control with one audit entry.
+- [x] Immediate selection/close, failure message and authoritative saved label without membership.
+- [x] Header refresh listener and 73 passing Control tests, TypeScript/build and edited-line code checks; no sign-in or screen check.
+
 # Control workspace clients (approved Dec 26)
 - [x] Confirm the advisor setup preview remains removed and add a regression check (Dan, Dec 27).
 - [x] Protected profile-root links, saved choices, atomic audit/lead changes and lifecycle guards.

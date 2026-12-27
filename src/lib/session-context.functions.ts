@@ -100,8 +100,17 @@ export const getSessionContext = createServerFn({ method: "GET" })
     const CONTROL_TENANT_ID = "9df87a29-e8ef-4dbc-9c63-28410d45b985";
     const rawActive = ctxRow?.active_tenant_id ?? null;
     const activeTenantId = rawActive === CONTROL_TENANT_ID ? null : rawActive;
-    const activeTenantName =
-      tenants.find((t) => t.tenantId === activeTenantId)?.tenantName ?? null;
+    let activeTenantName = tenants.find((t) => t.tenantId === activeTenantId)?.tenantName ?? null;
+    // Control can switch without membership; read the saved tenant through the caller's RLS.
+    if (activeTenantId && !activeTenantName) {
+      const { data: savedTenant, error } = await supabase
+        .from("tenants")
+        .select("tenant_name")
+        .eq("id", activeTenantId)
+        .maybeSingle();
+      if (error) throw new Error("Couldn't load the saved workspace.");
+      activeTenantName = savedTenant?.tenant_name ?? null;
+    }
     const activeRoleCode =
       (ctxRow?.roles as unknown as { role_code: AppRole } | null)?.role_code ?? null;
 
