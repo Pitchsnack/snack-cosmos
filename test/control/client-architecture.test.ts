@@ -2,6 +2,12 @@ import { describe, it, expect } from "vitest";
 import { readFileSync, readdirSync } from "node:fs";
 import { PROFILE_COLUMNS } from "@/lib/profile-columns";
 describe("Control client authorization boundaries", () => {
+  it("Control /my-startups follows the current tab instead of hard-coding seller", () => {
+    const source = readFileSync("src/routes/_authenticated/my-startups.index.tsx", "utf8");
+    expect(source).toContain("const { persona } = usePersona()");
+    expect(source).toContain("<ControlCompany kind={persona} />");
+    expect(source).not.toContain('<ControlCompany kind="seller" />');
+  });
   it("client controls never import a browser or privileged database client", () => {
     for (const file of readdirSync("src/components/control").filter((f) => f.endsWith(".tsx"))) {
       const source = readFileSync(`src/components/control/${file}`, "utf8");

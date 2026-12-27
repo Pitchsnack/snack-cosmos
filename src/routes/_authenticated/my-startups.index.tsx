@@ -1,5 +1,6 @@
 import { ControlCompany } from "@/components/control/control-company";
 import { useControlClients } from "@/hooks/use-control-clients";
+import { usePersona } from "@/hooks/use-marketplace";
 import { setupText } from "@/i18n/language";
 import { SetupRequestNotice } from "@/components/my-business/setup-request-notice";
 import { CARD_COLUMN_GRID } from "@/components/my-business/card-column";
@@ -80,7 +81,8 @@ export const Route = createFileRoute("/_authenticated/my-startups/")({
 
 function MyStartupsPage() {
   const control = useControlClients();
-  if (control.enabled) return <ControlCompany kind="seller" />;
+  const { persona } = usePersona();
+  if (control.enabled) return <ControlCompany kind={persona} />;
   return (
     <PermissionGuard permission="startups.read" message="You don't have permission to view startups.">
       <MyStartupsPageInner />

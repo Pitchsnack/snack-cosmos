@@ -1,3 +1,8 @@
+# Restore My Company toolbar and current tab (Dec 27)
+- [x] Reuse original Star switch/picker and buyer Add button; restore navy Profiles and narrow-only wrapping.
+- [x] Control /my-startups uses current persona instead of hard-coded Seller.
+- [x] 79 Control + 112 My Company + 141 card-click tests pass (332 total); build/typecheck and focused code checks clean. Live Control/Acme tab checks pass; three Control top-row screenshots captured.
+
 # Control My Company reference correction (Dec 27)
 - [x] Match the two toolbar rows, amber warning, group headers and card footer without changing records.
 - [x] Verify 27 tab/layout/width combinations; Acme Buyer is empty, Seller/Advisor cards checked. 352 regressions pass using dedicated configurations; final Control 77 pass. Seller Grid/Split screenshots captured. Acme saved by Dan workspace event at 17:45:12 UTC; no workspace/data changes. Mobile filters scroll horizontally; client/Other groups lack live data and are component-tested.

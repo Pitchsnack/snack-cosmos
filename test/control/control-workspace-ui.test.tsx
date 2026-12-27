@@ -45,7 +45,15 @@ vi.mock("@/lib/control-client-groups.functions", () => ({
   setControlClientLead: state.lead,
 }));
 vi.mock("@/components/control/control-add-profile", () => ({
-  ControlAddProfile: ({ kind }: { kind: string }) => <button>Add {kind}</button>,
+  ControlAddProfile: ({ kind }: { kind: string }) => (
+    <button>
+      {kind === "seller"
+        ? "+ Add My Business"
+        : kind === "buyer"
+          ? "+ Add Investor Profile"
+          : "+ Add Firm Profile"}
+    </button>
+  ),
 }));
 vi.mock("@/hooks/use-startups", () => ({
   useStartups: () => ({
@@ -287,11 +295,63 @@ describe("Control-only workspace UI", () => {
       expect(
         h.querySelector(".control-company-toolbar button[aria-pressed=true]")?.textContent,
       ).toBe("Profiles");
+      const toolbar = h.querySelector(".control-company-toolbar")!;
+      const star = toolbar.querySelector('[role="switch"]');
+      expect(star?.querySelector("svg.lucide-star")).toBeTruthy();
+      expect(star?.classList.contains("border")).toBe(true);
+      expect(star?.querySelector("span.rounded-full")).toBeTruthy();
+      const profiles = toolbar.querySelector<HTMLButtonElement>('[aria-pressed="true"]')!;
+      expect(profiles.classList.contains("bg-primary")).toBe(true);
+      expect(profiles.classList.contains("bg-accent")).toBe(false);
+      const picker = toolbar.querySelector<HTMLSelectElement>("select")!;
+      const expected = (state.dto as ClientWorkspace).profiles.find((p) => p.kind === kind);
+      expect(picker.value).toBe(expected?.id ?? "");
+      expect(picker.selectedOptions[0]?.textContent).toBe(
+        expected ? `${expected.name} · ${expected.ref}` : "Profile",
+      );
+      expect(toolbar.textContent).toContain(
+        kind === "seller"
+          ? "+ Add My Business"
+          : kind === "buyer"
+            ? "+ Add Investor Profile"
+            : "+ Add Firm Profile",
+      );
+      await act(async () => star?.dispatchEvent(new MouseEvent("click", { bubbles: true })));
+      expect(star?.getAttribute("aria-checked")).toBe("true");
       expect(
         h.querySelector(".control-client-warning")?.classList.contains("control-amber-chip"),
       ).toBe(true);
     },
   );
+  it("changes from Seller to Buyer and Advisor without keeping seller profiles", async () => {
+    const dto = state.dto as ClientWorkspace;
+    dto.profiles.push(p(5, "advisor"));
+    const h = await render(<ControlCompany kind="seller" />);
+    expect(h.querySelector("select")?.selectedOptions[0]?.textContent).toBe("Company 2 · REF-2");
+    for (const kind of ["buyer", "advisor"] as const) {
+      const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      await act(async () =>
+        root?.render(
+          <QueryClientProvider client={qc}>
+            <ControlCompany kind={kind} />
+          </QueryClientProvider>,
+        ),
+      );
+      await act(async () => {
+        await new Promise((r) => setTimeout(r, 10));
+      });
+      const picker = h.querySelector("select")!;
+      expect([...picker.options].map((o) => o.textContent)).toEqual([
+        kind === "buyer" ? "Company 1 · REF-1" : "Company 5 · REF-5",
+      ]);
+      expect(h.querySelector(".control-company-toolbar")?.textContent).toContain(
+        kind === "buyer" ? "+ Add Investor Profile" : "+ Add Firm Profile",
+      );
+      expect(h.querySelector(".control-company-toolbar")?.textContent).not.toContain(
+        "+ Add My Business",
+      );
+    }
+  });
   it("draws a tile, two-line copy and amber tags in the folded unassigned header", async () => {
     const h = await render(<ControlCompany kind="seller" />);
     const group = h.querySelector(".control-group-heading.needs-client");
