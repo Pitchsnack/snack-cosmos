@@ -186,9 +186,9 @@ export const applyAddCheck = createServerFn({ method: "POST" })
       if (error) throw new Error(error.message);
     }
     await saveDbdAfterYes(sb, context.userId, reg, raw);
+    const client = await (await import("./control-client-groups.server")).finishClientOrigin(context, data.kind, data.profileId);
     await sb.from("registration_attempts").update({ result: "yes", held: null }).eq("id", data.attemptId);
     await sb.from("registration_attempts").update({ profile_id: data.profileId }).eq("session_key", data.session).eq("user_id", context.userId);
-    const client = await (await import("./control-client-groups.server")).finishClientOrigin(context, data.kind, data.profileId);
     return client ? { ok: true, client } : { ok: true };
   });
 

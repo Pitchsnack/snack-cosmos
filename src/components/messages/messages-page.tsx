@@ -121,7 +121,7 @@ export function MessagesPage({ adminView = false }: { adminView?: boolean }) {
     if (adminView) return helpSums.map((s): Conv => ({ key: s.key, kind: "a", profile: s.profile, done: s.done, p: null, adv: null, meta: null, name: s.profile.name, person: null, sub: s.profile.company, codeName: null, who: { label: `${tr(cap(s.profile.role))} · ${s.profile.company}`, dot: DOT[s.profile.role] }, unread: s.unread, last: s.last, startAt: null }));
     const sm = Object.fromEntries(sums.map((s) => [s.key, s]));
     const out: Conv[] = [];
-    const clientOf = (p: PipelineRow | null): ChatClient | null => p?.ownClient ? { id: p.ownClient.id, name: p.ownCompanyName?.trim() || p.ownClient.ref || "—", ref: p.ownClient.ref } : null;
+    const clientOf = (p: PipelineRow | null): ChatClient | null => p?.ownClient ? { id: p.ownClient.id, name: (p.ownClientName??p.ownCompanyName)?.trim() || p.ownClient.ref || "—", ref: p.ownClient.ref } : null;
     if (as !== "advisor") {
       for (const p of rows.filter((r) => r.ndaApprovedAt)) {
         const key = `p:${p.id}`;

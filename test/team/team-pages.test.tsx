@@ -1,6 +1,7 @@
 import React from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
+import {buildClientGroups,EMPTY_CHOICE} from "../../src/lib/control-client-groups";
 import type { TeamWorkspaceDTO } from "../../src/lib/team";
 
 const state = vi.hoisted(() => ({
@@ -17,6 +18,8 @@ const calls = vi.hoisted(() => ({
   invalidate: vi.fn(),
   copy: vi.fn(),
 }));
+vi.mock("@/hooks/use-control-clients",()=>({useRefreshControlClients:()=>async()=>{},useControlClients:()=>({enabled:true,data:{profiles:[],groups:buildClientGroups(teamData.clients.map(c=>({id:c.id,kind:c.kind,name:c.name,ref:c.ref,rootKind:c.kind,rootId:c.id,since:null,live:false,updatedAt:c.createdAt,workspaceId:null,registration:null,email:null,contact:null,sector:null,hq:null})),teamData.clients.map(c=>({kind:c.kind,id:c.id,memberId:c.leadId}))),members:teamData.members.map(m=>({id:m.id,name:m.name,role:m.role,email:m.workEmail,count:0})),choice:{...EMPTY_CHOICE},admin:true}})}));
+vi.mock("@/lib/control-client-groups.functions",()=>({setControlClientLead:{key:"assign"},assignControlClient:{key:"assign"}}));
 vi.mock("@/lib/team.functions", () => ({
   getTeamWorkspace: { key: "get" },
   getPitchSnackTeamContact: { key: "contact" },
@@ -260,9 +263,9 @@ describe("Control Team page", () => {
     expect(text(tree)).toContain("สมาชิกทีม");
     expect(text(tree)).toContain("ลูกค้าที่ไม่มีผู้รับผิดชอบจะแสดงข้อมูลติดต่อทีมงาน");
     await click(button(tree, "ผู้รับผิดชอบลูกค้า")!);
-    const leadSelect = tree.root.findAll((node) =>
+    const leadButton = tree.root.findAll((node) =>
       node.props["aria-label"]?.startsWith?.("ผู้รับผิดชอบของ "),
     )[0];
-    expect(content(leadSelect?.props.children)).not.toContain("View Only");
+    expect(leadButton).toBeTruthy();await click(leadButton!);const dialog=tree.root.findByProps({"data-dialog":true});expect(content(dialog.props.children)).not.toContain("View Only");
   });
 });

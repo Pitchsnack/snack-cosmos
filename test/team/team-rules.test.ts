@@ -126,4 +126,6 @@ describe("Team server authorization", () => {
   ])("refuses Control=%s role=%s", async (control, role) => {
     await expect(requireControlAdmin(context(control, role))).rejects.toThrow("Forbidden");
   });
+  it("lists clients without eligible leads before led clients",()=>{const filtered=filterTeamClients(clients,members,{search:"",side:"all",lead:"all"});expect(filtered.slice(0,30).every(c=>!c.leadId||c.leadId==="m3")).toBe(true);expect(filtered.slice(30).every(c=>c.leadId==="m1"||c.leadId==="m2")).toBe(true);});
+
 });

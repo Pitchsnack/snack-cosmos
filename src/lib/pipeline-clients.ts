@@ -23,7 +23,7 @@ export function dealClients(rows: readonly PipelineRow[]): DealClient[] {
   for (const p of rows) {
     const id = dealClientId(p);
     if (!id) continue;
-    const name = p.ownCompanyName?.trim() || "";
+    const name = (p.ownClientName??p.ownCompanyName)?.trim() || "";
     const before = found.get(id);
     if (!before)
       found.set(id, {

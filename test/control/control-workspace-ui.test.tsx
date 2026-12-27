@@ -1,47 +1,310 @@
 // @vitest-environment happy-dom
-import {act} from "react";
-import {createRoot,type Root} from "react-dom/client";
-import {QueryClient,QueryClientProvider} from "@tanstack/react-query";
-import {afterEach,beforeEach,describe,it,expect,vi} from "vitest";
-import {buildClientGroups,EMPTY_CHOICE,type ClientProfile,type ClientWorkspace} from "@/lib/control-client-groups";
-const state=vi.hoisted(()=>({roles:["CONTROL"],market:true,language:"en",dto:null as unknown,calls:vi.fn(),save:vi.fn(),assign:vi.fn(),lead:vi.fn(),nav:vi.fn()}));
-vi.mock("@tanstack/react-start",()=>({useServerFn:(f:unknown)=>f}));
-vi.mock("@/hooks/use-session-context",()=>({useSessionContext:()=>({data:{roles:state.roles,user:{id:"00000000-0000-4000-8000-000000000001"},activeWorkspace:{tenantId:null}}})}));
-vi.mock("@/hooks/use-marketplace",()=>({useIsMarketplace:()=>state.market,usePersona:()=>({persona:"seller",setPersona:vi.fn()})}));
-vi.mock("@/lib/control-client-groups.functions",()=>({getControlClients:async()=>{state.calls();return state.dto;},saveControlClientChoice:state.save,assignControlClient:state.assign,setControlClientLead:state.lead}));
-vi.mock("@/components/control/control-add-profile",()=>({ControlAddProfile:({kind}:{kind:string})=><button>Add {kind}</button>}));
-vi.mock("@/hooks/use-startups",()=>({useStartups:()=>({data:{items:[]}})}));
-vi.mock("@/hooks/use-hidden-profiles",()=>({useHiddenProfiles:()=>({byStartup:new Map()})}));
-vi.mock("@/components/advisor/advisor-my-company",()=>({useMyAdvisorFirms:()=>({data:[]}),FirmPanel:()=>null}));
-vi.mock("@/components/advisor/advisor-firm-card",()=>({FirmCard:()=>null}));
-vi.mock("@/components/my-business/seller-owner-card",()=>({SellerOwnerCardData:()=>null}));
-vi.mock("@/components/my-business/admin-investor-profiles",()=>({AdminInvestorProfiles:()=>null}));
-vi.mock("@/components/marketplace/owner-list-rows",()=>({OwnerListHead:()=>null,OwnerFirmListView:()=>null}));
-vi.mock("@/components/my-business/my-business-profiles",()=>({MyBusinessProfiles:()=>null,SellerCompanyPanel:()=>null}));
-vi.mock("@/components/my-business/company-scroll-layout",()=>({CompanyScrollLayout:({list,panel}:{list:React.ReactNode;panel:React.ReactNode})=><div>{list}{panel}</div>}));
-vi.mock("@/hooks/use-browse-card-opener",()=>({useBrowseCardOpener:()=>({popupId:null,open:vi.fn(),close:vi.fn()})}));
-vi.mock("@/components/shared/view-toggle",()=>({ViewToggle:()=>null}));
-vi.mock("@tanstack/react-router",()=>({useNavigate:()=>state.nav}));
-vi.mock("@/i18n/language",()=>({useTranslation:()=>({language:state.language})}));
-import {ClientControls,ControlTabCount} from "@/components/control/client-controls";
-import {ClientMoveDialog,ClientLeadDialog} from "@/components/control/client-dialogs";
-import {ControlCompany} from "@/components/control/control-company";
-import {FacilitatedName} from "@/components/common/facilitated-name";
-globalThis.IS_REACT_ACT_ENVIRONMENT=true;
-const id=(n:number)=>`00000000-0000-4000-8000-${String(n).padStart(12,"0")}`;
-const p=(n:number,kind:ClientProfile["kind"],root:number|null=null,rootKind:ClientProfile["kind"]|null=null):ClientProfile=>({id:id(n),kind,name:`Company ${n}`,ref:`REF-${n}`,rootId:root?id(root):null,rootKind,since:null,live:false,updatedAt:"2026-12-26T00:00:00Z",workspaceId:null,registration:null,email:null,contact:null,sector:null,hq:null});
-let root:Root|undefined,host:HTMLDivElement|undefined;
-beforeEach(()=>{state.roles=["CONTROL"];state.market=true;state.language="en";state.calls.mockClear();state.assign.mockReset();state.lead.mockReset();state.save.mockReset();const profiles=[p(1,"buyer",1,"buyer"),p(2,"seller",1,"buyer"),p(3,"seller",1,"buyer"),p(4,"seller")];state.dto={profiles,groups:buildClientGroups(profiles,[]),members:[{id:id(9),name:"Test lead",role:"deal_lead",email:"lead@example.test",count:0}],choice:{...EMPTY_CHOICE},admin:true} satisfies ClientWorkspace;Element.prototype.scrollIntoView=vi.fn();globalThis.ResizeObserver=class{observe(){}unobserve(){}disconnect(){}};});
-afterEach(async()=>{await act(async()=>root?.unmount());host?.remove();host=undefined;root=undefined;});
-async function render(el:React.ReactNode){host=document.createElement("div");document.body.append(host);root=createRoot(host);const qc=new QueryClient({defaultOptions:{queries:{retry:false}}});await act(async()=>root?.render(<QueryClientProvider client={qc}>{el}</QueryClientProvider>));await act(async()=>{await new Promise(r=>setTimeout(r,10));});return host;}
-async function click(text:string){const el=[...document.querySelectorAll('button')].find(b=>b.textContent===text);expect(el,`button ${text}`).toBeTruthy();await act(async()=>el?.click());}
-describe("Control-only workspace UI",()=>{
- it.each(["STARTUP_USER","INVESTOR_USER","ADVISOR_USER"])("normal %s sees no controls or count and makes no client request",async(role)=>{state.roles=[role];const h=await render(<><ClientControls/><ControlTabCount kind="seller"/></>);expect(h.textContent).toBe("");expect(state.calls).not.toHaveBeenCalled();});
- it("Admin area hides controls even for Control and makes no client request",async()=>{state.market=false;const h=await render(<><ClientControls/><ControlTabCount kind="seller"/></>);expect(h.textContent).toBe("");expect(state.calls).not.toHaveBeenCalled();});
- it("counts profiles across the selected group and hides zero",async()=>{const dto=state.dto as ClientWorkspace;dto.choice={...EMPTY_CHOICE,clientMode:"client",clientKind:"buyer",clientId:id(1)};const h=await render(<><ControlTabCount kind="seller"/><ControlTabCount kind="buyer"/><ControlTabCount kind="advisor"/></>);expect(h.querySelectorAll('.control-tab-count')).toHaveLength(2);expect(h.textContent).toBe("21");});
- it("starts every My Company group closed and warning opens No client yet",async()=>{const h=await render(<ControlCompany kind="seller"/>);expect(h.querySelectorAll('.control-group-heading button[aria-expanded=false]')).toHaveLength(2);expect(h.querySelectorAll('[data-client-profile]')).toHaveLength(0);const warning=[...h.querySelectorAll('button')].find(b=>b.textContent?.includes("without a client"));await act(async()=>warning?.click());expect(h.querySelector('[data-client-profile]')?.getAttribute('data-client-profile')).toBe(id(4));});
- it("keeps a cross-role client's name and empty-tab guidance",async()=>{const dto=state.dto as ClientWorkspace;dto.choice={...EMPTY_CHOICE,clientMode:"client",clientKind:"buyer",clientId:id(1)};const h=await render(<ControlCompany kind="advisor"/>);expect(h.textContent).toContain("Company 1 has no advisor profiles");expect(h.textContent).toContain("Pick another tab, or add one here.");});
- it("Move is disabled until a different client is selected and Cancel makes no mutation",async()=>{const dto=state.dto as ClientWorkspace;await render(<ClientMoveDialog profile={dto.profiles[1]!} workspace={dto} onClose={vi.fn()}/>);const move=[...document.querySelectorAll('button')].find(b=>b.textContent==="Move");expect(move?.disabled).toBe(true);await click("Cancel");expect(state.assign).not.toHaveBeenCalled();});
- it("lead Save requires a change and Cancel preserves the lead",async()=>{const dto=state.dto as ClientWorkspace;await render(<ClientLeadDialog group={dto.groups[0]!} workspace={dto} onClose={vi.fn()}/>);expect([...document.querySelectorAll('button')].find(b=>b.textContent==="Save")?.disabled).toBe(true);await click("Cancel");expect(state.lead).not.toHaveBeenCalled();});
- it("facilitated hat is opt-in and has the accessible PitchSnack name",async()=>{const h=await render(<><FacilitatedName>Own name</FacilitatedName><FacilitatedName facilitated>Other name</FacilitatedName></>);expect(h.querySelectorAll('[aria-label=PitchSnack]')).toHaveLength(1);expect(h.textContent).toBe("Own nameOther name · Facilitated by ");});
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { afterEach, beforeEach, describe, it, expect, vi } from "vitest";
+import {
+  buildClientGroups,
+  EMPTY_CHOICE,
+  type ClientProfile,
+  type ClientWorkspace,
+} from "@/lib/control-client-groups";
+const state = vi.hoisted(() => ({
+  roles: ["CONTROL"],
+  market: true,
+  language: "en",
+  dto: null as unknown,
+  calls: vi.fn(),
+  save: vi.fn(),
+  assign: vi.fn(),
+  lead: vi.fn(),
+  nav: vi.fn(),
+}));
+vi.mock("@tanstack/react-start", () => ({ useServerFn: (f: unknown) => f }));
+vi.mock("@/hooks/use-session-context", () => ({
+  useSessionContext: () => ({
+    data: {
+      roles: state.roles,
+      user: { id: "00000000-0000-4000-8000-000000000001" },
+      activeWorkspace: { tenantId: null },
+    },
+  }),
+}));
+vi.mock("@/hooks/use-marketplace", () => ({
+  useIsMarketplace: () => state.market,
+  usePersona: () => ({ persona: "seller", setPersona: vi.fn() }),
+}));
+vi.mock("@/lib/control-client-groups.functions", () => ({
+  getControlClients: async () => {
+    state.calls();
+    return state.dto;
+  },
+  saveControlClientChoice: state.save,
+  assignControlClient: state.assign,
+  setControlClientLead: state.lead,
+}));
+vi.mock("@/components/control/control-add-profile", () => ({
+  ControlAddProfile: ({ kind }: { kind: string }) => <button>Add {kind}</button>,
+}));
+vi.mock("@/hooks/use-startups", () => ({ useStartups: () => ({ data: { items: [] } }) }));
+vi.mock("@/hooks/use-hidden-profiles", () => ({
+  useHiddenProfiles: () => ({ byStartup: new Map() }),
+}));
+vi.mock("@/components/advisor/advisor-my-company", () => ({
+  useMyAdvisorFirms: () => ({ data: [] }),
+  FirmPanel: () => null,
+}));
+vi.mock("@/components/advisor/advisor-firm-card", () => ({ FirmCard: () => null }));
+vi.mock("@/components/my-business/seller-owner-card", () => ({ SellerOwnerCardData: () => null }));
+vi.mock("@/components/my-business/admin-investor-profiles", () => ({
+  AdminInvestorProfiles: () => null,
+}));
+vi.mock("@/components/marketplace/owner-list-rows", () => ({
+  OwnerListHead: () => null,
+  OwnerFirmListView: () => null,
+}));
+vi.mock("@/components/my-business/my-business-profiles", () => ({
+  MyBusinessProfiles: () => null,
+  SellerCompanyPanel: () => null,
+}));
+vi.mock("@/components/my-business/company-scroll-layout", () => ({
+  CompanyScrollLayout: ({ list, panel }: { list: React.ReactNode; panel: React.ReactNode }) => (
+    <div>
+      {list}
+      {panel}
+    </div>
+  ),
+}));
+vi.mock("@/hooks/use-browse-card-opener", () => ({
+  useBrowseCardOpener: () => ({ popupId: null, open: vi.fn(), close: vi.fn() }),
+}));
+vi.mock("@/components/shared/view-toggle", () => ({ ViewToggle: () => null }));
+vi.mock("@tanstack/react-router", () => ({ useNavigate: () => state.nav }));
+vi.mock("@/i18n/language", () => ({
+  useTranslation: () => ({ language: state.language, t: (s: string) => s }),
+}));
+import { ClientControls, ControlTabCount } from "@/components/control/client-controls";
+import { ClientMoveDialog, ClientLeadDialog } from "@/components/control/client-dialogs";
+import { ControlCompany } from "@/components/control/control-company";
+import { WithdrawDialog } from "@/components/approval/withdraw-dialog";
+import { FacilitatedName } from "@/components/common/facilitated-name";
+globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+const p = (
+  n: number,
+  kind: ClientProfile["kind"],
+  root: number | null = null,
+  rootKind: ClientProfile["kind"] | null = null,
+): ClientProfile => ({
+  id: id(n),
+  kind,
+  name: `Company ${n}`,
+  ref: `REF-${n}`,
+  rootId: root ? id(root) : null,
+  rootKind,
+  since: null,
+  live: false,
+  updatedAt: "2026-12-26T00:00:00Z",
+  workspaceId: null,
+  registration: null,
+  email: null,
+  contact: null,
+  sector: null,
+  hq: null,
+});
+let root: Root | undefined, host: HTMLDivElement | undefined;
+beforeEach(() => {
+  state.roles = ["CONTROL"];
+  state.market = true;
+  state.language = "en";
+  state.calls.mockClear();
+  state.assign.mockReset();
+  state.lead.mockReset();
+  state.save.mockReset();
+  const profiles = [
+    p(1, "buyer", 1, "buyer"),
+    p(2, "seller", 1, "buyer"),
+    p(3, "seller", 1, "buyer"),
+    p(4, "seller"),
+  ];
+  state.dto = {
+    profiles,
+    groups: buildClientGroups(profiles, []),
+    members: [
+      { id: id(9), name: "Test lead", role: "deal_lead", email: "lead@example.test", count: 0 },
+    ],
+    choice: { ...EMPTY_CHOICE },
+    admin: true,
+  } satisfies ClientWorkspace;
+  Element.prototype.scrollIntoView = vi.fn();
+  globalThis.ResizeObserver = class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  };
+});
+afterEach(async () => {
+  await act(async () => root?.unmount());
+  host?.remove();
+  host = undefined;
+  root = undefined;
+});
+async function render(el: React.ReactNode) {
+  host = document.createElement("div");
+  document.body.append(host);
+  root = createRoot(host);
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  await act(async () => root?.render(<QueryClientProvider client={qc}>{el}</QueryClientProvider>));
+  await act(async () => {
+    await new Promise((r) => setTimeout(r, 10));
+  });
+  return host;
+}
+async function click(text: string) {
+  const el = [...document.querySelectorAll("button")].find((b) => b.textContent === text);
+  expect(el, `button ${text}`).toBeTruthy();
+  await act(async () => el?.click());
+}
+describe("Control-only workspace UI", () => {
+  it.each(["STARTUP_USER", "INVESTOR_USER", "ADVISOR_USER"])(
+    "normal %s sees no controls or count and makes no client request",
+    async (role) => {
+      state.roles = [role];
+      const h = await render(
+        <>
+          <ClientControls />
+          <ControlTabCount kind="seller" />
+        </>,
+      );
+      expect(h.textContent).toBe("");
+      expect(state.calls).not.toHaveBeenCalled();
+    },
+  );
+  it("Admin area hides controls even for Control and makes no client request", async () => {
+    state.market = false;
+    const h = await render(
+      <>
+        <ClientControls />
+        <ControlTabCount kind="seller" />
+      </>,
+    );
+    expect(h.textContent).toBe("");
+    expect(state.calls).not.toHaveBeenCalled();
+  });
+  it("counts profiles across the selected group and hides zero", async () => {
+    const dto = state.dto as ClientWorkspace;
+    dto.choice = { ...EMPTY_CHOICE, clientMode: "client", clientKind: "buyer", clientId: id(1) };
+    const h = await render(
+      <>
+        <ControlTabCount kind="seller" />
+        <ControlTabCount kind="buyer" />
+        <ControlTabCount kind="advisor" />
+      </>,
+    );
+    expect(h.querySelectorAll(".control-tab-count")).toHaveLength(2);
+    expect(h.textContent).toBe("21");
+  });
+  it("starts every My Company group closed and warning opens No client yet", async () => {
+    const h = await render(<ControlCompany kind="seller" />);
+    expect(h.querySelectorAll(".control-group-heading button[aria-expanded=false]")).toHaveLength(
+      2,
+    );
+    expect(h.querySelectorAll("[data-client-profile]")).toHaveLength(0);
+    const warning = [...h.querySelectorAll("button")].find((b) =>
+      b.textContent?.includes("without a client"),
+    );
+    await act(async () => warning?.click());
+    expect(h.querySelector("[data-client-profile]")?.getAttribute("data-client-profile")).toBe(
+      id(4),
+    );
+  });
+  it("keeps a cross-role client's name and empty-tab guidance", async () => {
+    const dto = state.dto as ClientWorkspace;
+    dto.choice = { ...EMPTY_CHOICE, clientMode: "client", clientKind: "buyer", clientId: id(1) };
+    const h = await render(<ControlCompany kind="advisor" />);
+    expect(h.textContent).toContain("Company 1 has no advisor profiles");
+    expect(h.textContent).toContain("Pick another tab, or add one here.");
+  });
+  it("Move is disabled until a different client is selected and Cancel makes no mutation", async () => {
+    const dto = state.dto as ClientWorkspace;
+    await render(<ClientMoveDialog profile={dto.profiles[1]!} workspace={dto} onClose={vi.fn()} />);
+    const move = [...document.querySelectorAll("button")].find((b) => b.textContent === "Move");
+    expect(move?.disabled).toBe(true);
+    await click("Cancel");
+    expect(state.assign).not.toHaveBeenCalled();
+  });
+  it("lead Save requires a change and Cancel preserves the lead", async () => {
+    const dto = state.dto as ClientWorkspace;
+    await render(<ClientLeadDialog group={dto.groups[0]!} workspace={dto} onClose={vi.fn()} />);
+    expect(
+      [...document.querySelectorAll("button")].find((b) => b.textContent === "Save")?.disabled,
+    ).toBe(true);
+    await click("Cancel");
+    expect(state.lead).not.toHaveBeenCalled();
+  });
+  it("facilitated hat is opt-in and has the accessible PitchSnack name", async () => {
+    const h = await render(
+      <>
+        <FacilitatedName>Own name</FacilitatedName>
+        <FacilitatedName facilitated>Other name</FacilitatedName>
+      </>,
+    );
+    expect(h.querySelectorAll("[aria-label=PitchSnack]")).toHaveLength(1);
+    expect(h.textContent).toBe("Own nameOther name · Facilitated by ");
+  });
+  it("does not allow withdrawing a client root before choosing a replacement", async () => {
+    const confirm = vi.fn();
+    await render(
+      <WithdrawDialog
+        open
+        role="buyer"
+        profile={{ kind: "buyer", id: id(1) }}
+        onClose={vi.fn()}
+        onConfirm={confirm}
+      />,
+    );
+    expect(document.body.textContent).toContain("Choose the new client profile for Company 1");
+    expect(
+      [...document.querySelectorAll("button")].find((b) => b.textContent === "Withdraw")?.disabled,
+    ).toBe(true);
+    expect(confirm).not.toHaveBeenCalled();
+  });
+  it("normal users retain the existing withdrawal without any client choice", async () => {
+    state.roles = ["INVESTOR_USER"];
+    const confirm = vi.fn();
+    await render(
+      <WithdrawDialog
+        open
+        role="buyer"
+        profile={{ kind: "buyer", id: id(1) }}
+        onClose={vi.fn()}
+        onConfirm={confirm}
+      />,
+    );
+    await click("Withdraw");
+    expect(confirm).toHaveBeenCalledOnce();
+    expect(state.assign).not.toHaveBeenCalled();
+    expect(document.body.textContent).not.toContain("Choose the new client profile");
+  });
+  it("the card menu opens Move to client without changing any record", async () => {
+    const dto = state.dto as ClientWorkspace;
+    dto.choice = { ...EMPTY_CHOICE, clientMode: "client", clientKind: "buyer", clientId: id(1) };
+    const h = await render(<ControlCompany kind="seller" />);
+    const trigger = h.querySelector<HTMLButtonElement>(
+      '[aria-label="Client actions for Company 2"]',
+    );
+    expect(trigger).toBeTruthy();
+    await act(async () =>
+      trigger?.dispatchEvent(
+        new PointerEvent("pointerdown", { button: 0, ctrlKey: false, bubbles: true }),
+      ),
+    );
+    const item = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
+      (e) => e.textContent === "Move to client…",
+    );
+    expect(item).toBeTruthy();
+    await act(async () => item?.click());
+    expect(document.querySelector('[role="dialog"]')?.textContent).toContain("Move to client…");
+    expect(state.assign).not.toHaveBeenCalled();
+  });
 });

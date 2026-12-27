@@ -63,6 +63,8 @@ export type PipelineRow = {
   startupId: string;
   /** Own organisation for this deal, independent of counterparty NDA visibility. */
   ownCompanyName?: string | null;
+  /** Control client-group name; never replaces this deal's own company chip. */
+  ownClientName?: string | null;
   /** The viewer's own side of this deal: the business (seller) or investor profile (buyer). */
   ownClient?: { id: string; ref: string | null; logoUrl?: string | null; type?: string | null } | null;
   buyerMessage: string | null;
@@ -253,7 +255,8 @@ export const listPipeline = createServerFn({ method: "GET" })
     let rows: any[] = [];
     const cg = await import("./control-client-groups.server");
     const control = await cg.controlFor(context.userId);
-    const scopeIds = control && data.controlScope !== false ? await cg.controlInventoryIds(context.userId, data.as) : null;
+    const groupWorkspace=control?await cg.loadClientWorkspace(context,false):undefined;
+    const scopeIds = groupWorkspace && data.controlScope !== false ? (await import("./control-client-groups")).selectedProfiles(groupWorkspace.profiles,groupWorkspace.groups,groupWorkspace.choice).filter(p=>p.kind===data.as).map(p=>p.id) : null;
     if (data.as === "buyer") {
       let query = sb.from("deal_pipelines").select("*").eq("buyer_user_id", context.userId).not("status", "in", "(declined,withdrawn)");
       if (scopeIds) query = query.in("investor_id", scopeIds.length ? scopeIds : ["00000000-0000-0000-0000-000000000000"]);
@@ -494,7 +497,7 @@ export const listPipeline = createServerFn({ method: "GET" })
         };
       });
     }
-    return cg.projectPipelineClients(context, items, data.as);
+    return cg.projectPipelineClients(context, items, data.as,groupWorkspace);
   });
 
 /** Uses the same canonical waiting rules as the workspace. */

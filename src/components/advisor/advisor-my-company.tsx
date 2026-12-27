@@ -599,7 +599,7 @@ export function FirmPanel({ f, client, views, onDeletedDraft, close }: { f: Advi
         <ReviewCompanyDialog open={reviewOpen} role="advisor" data={reviewData} failures={failures} submitting={reg.isPending}
           onEdit={(section) => { setReviewOpen(false); edit(section === "company" ? "company" : "firm"); }} onSubmit={() => reg.mutate()} onClose={() => setReviewOpen(false)} />
         <SentForApprovalDialog open={sentOpen} role="advisor" onClose={() => setSentOpen(false)} />
-        <WithdrawDialog open={withdrawOpen} role="advisor" busy={busy} onClose={() => setWithdrawOpen(false)}
+        <WithdrawDialog profile={{kind:"advisor",id:f.id}} open={withdrawOpen} role="advisor" busy={busy} onClose={() => setWithdrawOpen(false)}
           onConfirm={() => { setWithdrawOpen(false); void changeStatus("paused"); }} />
       </>}
     </div>

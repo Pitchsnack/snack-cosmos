@@ -179,7 +179,7 @@ export async function buyerInterest(userId: string, days: number): Promise<Inter
 
 async function groupInterest(userId:string,result:InterestData):Promise<InterestData>{
  const cg=await import("./control-client-groups.server");if(!await cg.controlFor(userId))return result;
- const dto=await cg.loadClientWorkspace({userId,supabase:await admin()});const out:InterestData={clients:[],by:{}};
+ const dto=await cg.loadClientWorkspace({userId,supabase:await admin()},false);const out:InterestData={clients:[],by:{}};
  for(const client of result.clients){const p=dto.profiles.find(p=>p.id===client.id);const g=p?.rootId?dto.groups.find(g=>g.root.id===p.rootId&&g.root.kind===p.rootKind):null;const id=g?.key??client.id,name=g?.root.name??client.name;
  if(!out.clients.some(c=>c.id===id))out.clients.push({id,name});const stat=result.by[client.id];if(!stat)continue;const prior=out.by[id];if(!prior){out.by[id]={...stat,groups:{...stat.groups},surfaces:{...stat.surfaces},countries:{...stat.countries}};continue;}
  for(const key of ["views","prev","connected","fresh","back","seconds","timed"] as const)prior[key]+=stat[key];for(const key of ["groups","surfaces","countries"] as const)for(const [k,v]of Object.entries(stat[key]))prior[key][k]=(prior[key][k]??0)+v;}

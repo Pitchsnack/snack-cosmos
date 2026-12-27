@@ -92,7 +92,7 @@ export function filterTeamClients(
       if (filters.lead !== "all" && filters.lead !== "none" && lead !== filters.lead) return false;
       return true;
     })
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    .sort((a, b) => Number(!!a.leadId && eligible.has(a.leadId)) - Number(!!b.leadId && eligible.has(b.leadId)) || b.createdAt.localeCompare(a.createdAt));
 }
 
 export function paginateTeamClients(clients: TeamClient[], page: number) {

@@ -1,0 +1,2 @@
+- Use the authenticated control-client-groups server functions and shared root/member projections; grouping filters presentation and never grants profile, NDA or message access.
+- Keep a deal's own company identity separate from its client-group label; grouping must not replace the company chip.

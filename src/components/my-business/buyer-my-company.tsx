@@ -632,7 +632,7 @@ export function PublicPanel({ p, org, d, investorId, pill, onEdit, onOpenEdit, c
         onEdit={(section) => { setReviewOpen(false); openProfileEdit({ section: section === "company" ? "company" : "description", from: section === "company" ? "private" : "public" }); }}
         onSubmit={() => reg.mutate()} onClose={() => setReviewOpen(false)} />
       <SentForApprovalDialog open={sentOpen} role="buyer" onClose={() => setSentOpen(false)} />
-      <WithdrawDialog open={withdrawOpen} role="buyer" busy={listing.isPending} onClose={() => setWithdrawOpen(false)}
+      <WithdrawDialog {...(iv?.id?{profile:{kind:"buyer" as const,id:iv.id}}:{})} open={withdrawOpen} role="buyer" busy={listing.isPending} onClose={() => setWithdrawOpen(false)}
         onConfirm={() => listing.mutate("paused", { onSuccess: () => setWithdrawOpen(false) })} />
     </div>
   );

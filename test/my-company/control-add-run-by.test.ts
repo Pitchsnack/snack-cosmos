@@ -45,7 +45,8 @@ describe("each + Add writes the rule into its insert", () => {
   it("handover: managed profiles aren't blocked; Stop sets none; claim sets owner", () => {
     const h = src("profile-handover.functions.ts");
     expect(h).toMatch(/t\?\.run_by === "owner"\) throw/);
-    expect(h).toMatch(/update\(\{ run_by: "none" \}\)/);
+    expect(h).toMatch(/update\(\{ run_by: "none", updated_by:context.userId \}\)/);
+    expect(h).toMatch(/if\(stopError\)throw new Error\(stopError.message\)/);
     expect(src("profile-handover.server.ts")).toMatch(/run_by: "owner"/);
   });
 });

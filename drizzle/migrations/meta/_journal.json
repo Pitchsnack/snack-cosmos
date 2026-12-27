@@ -1310,6 +1310,34 @@
       "when": 1798314333346,
       "tag": "0186_control_client_retry_and_lead_guards",
       "breakpoints": true
+    },
+    {
+      "idx": 187,
+      "version": "7",
+      "when": 1798357512309,
+      "tag": "0187_control_client_withdrawal_guard",
+      "breakpoints": true
+    },
+    {
+      "idx": 188,
+      "version": "7",
+      "when": 1798357619477,
+      "tag": "0188_control_client_null_target_replacement",
+      "breakpoints": true
+    },
+    {
+      "idx": 189,
+      "version": "7",
+      "when": 1798358218563,
+      "tag": "0189_control_client_lifecycle_compatibility",
+      "breakpoints": true
+    },
+    {
+      "idx": 190,
+      "version": "7",
+      "when": 1798358352105,
+      "tag": "0190_control_client_dates_and_open_counts",
+      "breakpoints": true
     }
   ]
 }

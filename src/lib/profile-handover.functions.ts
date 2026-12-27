@@ -189,7 +189,7 @@ export const stopManaging = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const h = await H(); await h.requireControlAdmin(context);
     const sb = await h.svc();
-    const {error:stopError}=await sb.from(h.TABLE[data.kind]).update({ run_by: "none" }).eq("id", data.id);
+    const {error:stopError}=await sb.from(h.TABLE[data.kind]).update({ run_by: "none", updated_by:context.userId }).eq("id", data.id);
     if(stopError)throw new Error(stopError.message);
     await sb.from("managed_clients").update({ ended_at: new Date().toISOString() }).eq("kind", data.kind).eq("profile_id", data.id).is("ended_at", null);
     await h.logEvent(sb, data.kind, data.id, "stopped_managing", null, context.userId);

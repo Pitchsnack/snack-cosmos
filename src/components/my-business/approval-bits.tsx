@@ -123,7 +123,7 @@ export function ApprovalFooter({ profile }: { profile: HiddenProfileRow }) {
       <ReviewCompanyDialog open={reviewOpen} role="seller" data={reviewData} failures={failures} submitting={doSubmit.isPending}
         onEdit={(section) => { setReviewOpen(false); openEdit(profile.startup_id, section === "company" ? "private" : "public", section === "company" ? "about" : "description"); }} onSubmit={() => doSubmit.mutate()} onClose={() => setReviewOpen(false)} />
       <SentForApprovalDialog open={sentOpen} role="seller" onClose={() => setSentOpen(false)} />
-      <WithdrawDialog open={withdrawOpen} role="seller" busy={doUnpublish.isPending} onClose={() => setWithdrawOpen(false)}
+      <WithdrawDialog profile={{kind:"seller",id:profile.startup_id}} open={withdrawOpen} role="seller" busy={doUnpublish.isPending} onClose={() => setWithdrawOpen(false)}
         onConfirm={() => doUnpublish.mutate(undefined, { onSuccess: () => setWithdrawOpen(false) })} />
     </div>
   );

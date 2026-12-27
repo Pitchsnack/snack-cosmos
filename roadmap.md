@@ -1,4 +1,5 @@
 # Control workspace clients (approved Dec 26)
+- [ ] Confirm the advisor setup preview remains removed and add a regression check (Dan, Dec 27).
 - [ ] Protected profile-root links, saved choices, atomic audit/lead changes and lifecycle guards.
 - [ ] Control-only header, counts, My Company grouping/assign/move/client card and unchanged wizard saves.
 - [ ] Shared server filtering, deal/Overview/Messages root groups, Team and counterparty contacts/identity.

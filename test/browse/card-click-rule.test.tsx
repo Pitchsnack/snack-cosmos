@@ -13,7 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cardOpenTarget } from "../../src/hooks/use-browse-card-opener";
 import { Route as SellerMyCompany } from "../../src/routes/_authenticated/my-startups.index";
 import { BuyerMyCompany } from "../../src/components/my-business/buyer-my-company";
-import { AdvisorMyCompany } from "../../src/components/advisor/advisor-my-company";
+import { AdvisorMyCompany, FirmPanel } from "../../src/components/advisor/advisor-my-company";
 import { InvestorBrowse, StarBtn } from "../../src/components/marketplace/investor-browse";
 import { Route as BrowseListings } from "../../src/routes/_authenticated/marketplace.browse";
 import { BrowseAdvisorsPage } from "../../src/components/advisor-browse/browse-advisors";
@@ -1025,4 +1025,9 @@ describe("Show more, the star and a card's buttons never open the item", () => {
     expect(state.search).toEqual({ view: "split" });
     expect(dialogs()).toHaveLength(0);
   });
+});
+
+
+describe("Advisor setup panel without the removed Browse preview",()=>{
+ it("shows the setup banner without a Browse card",async()=>{const f={...firms[0],setupDoneAt:null,status:"draft"} as unknown as import("../../src/lib/advisor-firm").AdvisorFirm;await render(<FirmPanel f={f}/>);expect(page().querySelector('[data-setup-start]')).toBeTruthy();expect(page().querySelector('.standard-browse-card')).toBeNull();});
 });

@@ -1,3 +1,6 @@
+import { useControlClients } from "@/hooks/use-control-clients";
+import { ClientLeadDialog } from "@/components/control/client-dialogs";
+import type { ClientGroup } from "@/lib/control-client-groups";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -65,6 +68,7 @@ export function TeamPage() {
 }
 
 function TeamWorkspace() {
+  const clientWorkspace=useControlClients();const [leadGroup,setLeadGroup]=useState<ClientGroup|null>(null);
   const { data } = useSuspenseQuery(teamWorkspaceQuery);
   const queryClient = useQueryClient();
   const { language } = useTranslation();
@@ -199,6 +203,7 @@ function TeamWorkspace() {
           {none > 0 && <em>{c(`${none} no lead`, `ไม่มีผู้รับผิดชอบ ${none}`)}</em>}
         </button>
       </div>
+      <div className="grid gap-3 sm:grid-cols-3">{members.map(member=><button key={member.id} className="rounded-xl border border-border bg-card p-3 text-left" onClick={()=>openLeads(member.id)}><strong>{member.name}</strong><small className="block text-muted-foreground">{roleName(member.role)} · {c(`lead on ${counts.get(member.id)??0} clients`,`ดูแลลูกค้า ${counts.get(member.id)??0} ราย`)}</small></button>)}</div>
       {tab === "members" ? (
         <>
           <section className="team-section" aria-labelledby="team-contact-heading">
@@ -562,25 +567,7 @@ function TeamWorkspace() {
                       </td>
                       <td>{client.holds ?? "—"}</td>
                       <td>
-                        <select
-                          className={`team-select ${member ? "" : "team-select-warn"}`}
-                          aria-label={c(
-                            `Lead for ${client.name}`,
-                            `ผู้รับผิดชอบของ ${client.name}`,
-                          )}
-                          value={member?.id ?? ""}
-                          disabled={busy}
-                          onChange={(event) => void assign([client], event.target.value || null)}
-                        >
-                          <option value="">
-                            {c("No lead: team contact", "ไม่มี: ใช้ข้อมูลติดต่อทีมงาน")}
-                          </option>
-                          {eligible.map((option) => (
-                            <option key={option.id} value={option.id}>
-                              {option.name} · {option.position}
-                            </option>
-                          ))}
-                        </select>
+                        <Button variant="ghost" className={member?"":"team-select-warn"} aria-label={c(`Lead for ${client.name}`,`ผู้รับผิดชอบของ ${client.name}`)} disabled={busy} onClick={()=>{const group=clientWorkspace.data?.groups.find(g=>g.root.kind===client.kind&&g.root.id===client.id);if(group)setLeadGroup(group);else toast.error(c("Could not load the client. Refresh and try again.","ไม่สามารถโหลดลูกค้าได้ โปรดรีเฟรชแล้วลองอีกครั้ง"));}}>{member?.name??c("No lead · assign","ยังไม่มีผู้ดูแล · กำหนด")}</Button>
                       </td>
                       <td>
                         <span className={member ? "team-sees" : "team-sees-none"}>
@@ -646,6 +633,7 @@ function TeamWorkspace() {
           </div>
         </section>
       )}
+      {leadGroup&&clientWorkspace.data&&<ClientLeadDialog group={leadGroup} workspace={clientWorkspace.data} onClose={()=>setLeadGroup(null)}/>}
       <Dialog open={contactEdit} onOpenChange={setContactEdit}>
         <ContactForm
           contact={data.contact}

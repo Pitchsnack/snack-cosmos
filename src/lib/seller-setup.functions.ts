@@ -509,7 +509,7 @@ export const addDraftBusiness = createServerFn({ method: "POST" })
       return { id };
     }
     // Admin: the active workspace (else its primary one), checked as the caller.
-    let tenantId = data.tenantId ?? null;
+    let tenantId = await (await import("./control-client-groups.server")).creationWorkspace(context,data.originToken,"seller",data.tenantId??null);
     const CONTROL = "9df87a29-e8ef-4dbc-9c63-28410d45b985";
     if (!tenantId || tenantId === CONTROL) {
       // Control view: default to the primary workspace, else the default/first real one.

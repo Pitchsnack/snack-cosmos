@@ -283,9 +283,10 @@ export const addInvestorProfile = createServerFn({ method: "POST" })
     if (!tenant) throw new Error("Control workspace not found.");
     const { createdRunBy } = await import("./managed-create.server");
     const runBy = await createdRunBy(context.supabase, context.userId, role);
+    const openingWorkspace=await (await import("./control-client-groups.server")).creationWorkspace(context,data.originToken,"buyer",tenant.id);
     const { data: inv, error } = await sb.from("investors").insert({
       ...(runBy ?? {}),
-      tenant_id: tenant.id, investor_name: "", email: me?.email ?? null, logo_url: null, media: [],
+      tenant_id: openingWorkspace??tenant.id, investor_name: "", email: me?.email ?? null, logo_url: null, media: [],
       wizard: { admin_profile: true, answered: [] },
       created_by: context.userId, updated_by: context.userId,
     }).select("id").single();
