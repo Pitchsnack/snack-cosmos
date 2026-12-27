@@ -13,6 +13,7 @@ import { createAdvisorDraft } from "@/lib/advisor-firm.functions";
 import { applyAddCheck } from "@/lib/add-company-check.functions";
 import { AddCompanyCheck, type AddCheckYes } from "@/components/setup/add-company-check";
 import { Button } from "@/components/ui/button";
+import { AddInvestorProfileButton } from "@/components/my-business/profile-toolbar";
 import type { ClientKind } from "@/lib/control-client-groups";
 export function ControlAddProfile({
   kind,
@@ -124,13 +125,17 @@ export function ControlAddProfile({
   };
   return (
     <>
-      <Button
-        className="bg-accent text-accent-foreground hover:bg-accent/90"
-        onClick={() => void start()}
-        disabled={busy}
-      >
-        {label}
-      </Button>
+      {kind === "buyer" ? (
+        <AddInvestorProfileButton onClick={() => void start()} busy={busy} />
+      ) : (
+        <Button
+          className="bg-accent text-accent-foreground hover:bg-accent/90"
+          onClick={() => void start()}
+          disabled={busy}
+        >
+          {label}
+        </Button>
+      )}
       {open && (
         <AddCompanyCheck
           kind={openedKind.current}

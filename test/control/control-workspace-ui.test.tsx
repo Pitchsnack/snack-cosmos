@@ -19,6 +19,7 @@ const state = vi.hoisted(() => ({
   assign: vi.fn(),
   lead: vi.fn(),
   nav: vi.fn(),
+  persona: "seller",
 }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (f: unknown) => f }));
 vi.mock("@/hooks/use-session-context", () => ({
@@ -32,7 +33,7 @@ vi.mock("@/hooks/use-session-context", () => ({
 }));
 vi.mock("@/hooks/use-marketplace", () => ({
   useIsMarketplace: () => state.market,
-  usePersona: () => ({ persona: "seller", setPersona: vi.fn() }),
+  usePersona: () => ({ persona: state.persona, setPersona: vi.fn() }),
 }));
 vi.mock("@/lib/control-client-groups.functions", () => ({
   getControlClients: async () => {
@@ -45,7 +46,15 @@ vi.mock("@/lib/control-client-groups.functions", () => ({
   setControlClientLead: state.lead,
 }));
 vi.mock("@/components/control/control-add-profile", () => ({
-  ControlAddProfile: ({ kind }: { kind: string }) => <button>Add {kind}</button>,
+  ControlAddProfile: ({ kind }: { kind: string }) => (
+    <button>
+      {kind === "seller"
+        ? "+ Add My Business"
+        : kind === "buyer"
+          ? "+ Add Investor Profile"
+          : "+ Add Firm Profile"}
+    </button>
+  ),
 }));
 vi.mock("@/hooks/use-startups", () => ({
   useStartups: () => ({
@@ -100,10 +109,10 @@ vi.mock("@/components/my-business/company-scroll-layout", () => ({
 vi.mock("@/hooks/use-browse-card-opener", () => ({
   useBrowseCardOpener: () => ({ popupId: null, open: vi.fn(), close: vi.fn() }),
 }));
-vi.mock("@/components/shared/view-toggle", () => ({ ViewToggle: () => null }));
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => state.nav }));
 vi.mock("@/i18n/language", () => ({
   useTranslation: () => ({ language: state.language, t: (s: string) => s }),
+  setupText: (s: string) => s,
 }));
 import { ClientControls, ControlTabCount } from "@/components/control/client-controls";
 import { ClientMoveDialog, ClientLeadDialog } from "@/components/control/client-dialogs";
@@ -281,6 +290,9 @@ describe("Control-only workspace UI", () => {
   it.each(["seller", "buyer", "advisor"] as const)(
     "keeps %s reference toolbar rows and amber warning",
     async (kind) => {
+      const dto = state.dto as ClientWorkspace;
+      const first = p(20, kind);
+      dto.profiles.push(first);
       const h = await render(<ControlCompany kind={kind} />);
       expect(h.querySelector(".control-company-toolbar")).toBeTruthy();
       expect(h.querySelector(".control-company-filters input")).toBeTruthy();
@@ -290,8 +302,38 @@ describe("Control-only workspace UI", () => {
       expect(
         h.querySelector(".control-client-warning")?.classList.contains("control-amber-chip"),
       ).toBe(true);
+      const toolbar = h.querySelector(".control-company-toolbar")!;
+      const star = toolbar.querySelector('[role="switch"]');
+      expect(star?.querySelector("svg.lucide-star")).toBeTruthy();
+      expect(star?.querySelector("span.rounded-full")?.textContent).toBe("0");
+      const profilesButton = toolbar.querySelector('button[aria-pressed="true"]');
+      expect(profilesButton?.className).not.toContain("bg-accent");
+      const firstOnTab = dto.profiles.find((profile) => profile.kind === kind)!;
+      expect(toolbar.querySelector('[role="combobox"]')?.textContent).toContain(
+        `${firstOnTab.name} · ${firstOnTab.ref}`,
+      );
+      expect(toolbar.textContent).toContain(
+        kind === "seller"
+          ? "+ Add My Business"
+          : kind === "buyer"
+            ? "+ Add Investor Profile"
+            : "+ Add Firm Profile",
+      );
+      expect(toolbar.querySelectorAll('[role="tab"]')).toHaveLength(3);
+      const grid = toolbar.querySelector<HTMLButtonElement>('[aria-label="Grid view"]')!;
+      await act(async () => grid.click());
+      expect(grid.getAttribute("aria-selected")).toBe("true");
+      expect(profilesButton?.getAttribute("aria-pressed")).toBe("false");
     },
   );
+  it("shows the picker placeholder only on an empty tab and hides a zero warning", async () => {
+    const h = await render(<ControlCompany kind="advisor" />);
+    expect(h.querySelector('.control-company-toolbar [role="combobox"]')?.textContent).toBe(
+      "Profile",
+    );
+    expect(h.querySelector(".control-client-warning")).toBeNull();
+    expect(h.textContent).toContain("0 firm profiles you manage");
+  });
   it("draws a tile, two-line copy and amber tags in the folded unassigned header", async () => {
     const h = await render(<ControlCompany kind="seller" />);
     const group = h.querySelector(".control-group-heading.needs-client");
@@ -323,7 +365,7 @@ describe("Control-only workspace UI", () => {
     const dto = state.dto as ClientWorkspace;
     dto.choice = { ...EMPTY_CHOICE, clientMode: "client", clientKind: "buyer", clientId: id(1) };
     const h = await render(<ControlCompany kind="advisor" />);
-    expect(h.textContent).toContain("Company 1 has no advisor profiles");
+    expect(h.textContent).toContain("Company 1 has no firm profiles");
     expect(h.textContent).toContain("Pick another tab, or add one here.");
   });
   it("Move is disabled until a different client is selected and Cancel makes no mutation", async () => {

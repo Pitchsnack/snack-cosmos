@@ -123,9 +123,60 @@
 /* Control My Company: preserve the shared cards and the two existing toolbar rows. */
 .control-company {
   min-width: 0;
+  --control-toolbar-navy: var(--seller-action-ink);
+  --control-toolbar-line: #c9ced8;
   --client-amber: var(--team-amber-ink);
   --client-amber-soft: var(--team-amber-soft);
   --client-amber-line: var(--team-amber-line);
+}
+.control-company-title-row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+}
+.control-company-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.control-company-toolbar > button,
+.control-company-toolbar > [role="combobox"],
+.control-company-toolbar > [role="tablist"] {
+  height: 38px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.control-company-toolbar > button[aria-pressed="true"] {
+  background: var(--control-toolbar-navy);
+  color: var(--primary-foreground);
+  border-color: var(--control-toolbar-navy);
+}
+.control-company-toolbar > button[role="switch"] {
+  border-color: var(--control-toolbar-line);
+}
+.control-company-toolbar > button:last-child:not([aria-pressed]) {
+  background: var(--team-amber-line);
+  color: #3b2203;
+}
+.control-company .control-company-views {
+  padding: 3px;
+  border-color: var(--control-toolbar-line);
+}
+.control-company-views [role="tab"] {
+  height: 30px;
+  border-radius: 7px;
+}
+.control-company-views [aria-selected="true"] {
+  background: var(--control-toolbar-navy);
+  color: var(--primary-foreground);
+}
+.control-company .control-profile-switcher {
+  width: 210px;
+  border-color: var(--control-toolbar-line);
+  font-weight: 700;
 }
 .control-company-toolbar > * {
   flex-shrink: 0;
@@ -136,7 +187,27 @@
   gap: 8px;
   min-width: 0;
   overflow-x: auto;
-  padding-bottom: 4px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--card);
+}
+.control-company-search-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-inline: 10px;
+  min-width: 0;
+  height: 40px;
+  background: #f6f7f9;
+  border-radius: 8px;
+}
+.control-company-search-box input {
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+  height: 40px;
+  padding: 0;
 }
 .control-company-filters > * {
   flex-shrink: 0;
@@ -147,7 +218,10 @@
   width: 120px;
 }
 .control-company-filters [data-slot="select-trigger"] {
-  height: 36px;
+  height: 40px;
+}
+.control-company-filters > button {
+  height: 40px;
 }
 .control-amber-chip {
   display: inline-flex;
@@ -174,6 +248,7 @@
   padding: 4px 12px 4px 4px;
   min-width: 0;
   gap: 8px;
+  border-radius: 14px;
 }
 .control-group-heading.needs-client {
   background: color-mix(in srgb, var(--client-amber-soft) 65%, var(--card));
@@ -207,6 +282,10 @@
   border-radius: 9px;
   font-size: 13px;
   font-weight: 700;
+  background: var(--control-toolbar-navy, var(--seller-action-ink));
+  color: var(--primary-foreground);
+}
+.control-group-heading:has(.control-group-copy b) .control-group-avatar.other {
   background: var(--muted);
   color: var(--muted-foreground);
 }
@@ -243,6 +322,7 @@
   height: 28px;
   font-size: 12px;
   white-space: nowrap;
+  color: var(--buyer-action-ink, #2563eb);
 }
 .control-quiet-chip {
   border-radius: 999px;
@@ -322,13 +402,20 @@
     width: 180px;
   }
 }
+@media (max-width: 1100px) {
+  .control-company-title-row {
+    flex-wrap: wrap;
+  }
+  .control-company-toolbar {
+    flex-wrap: wrap;
+  }
+}
 @media (min-width: 760px) {
   .control-company-filters {
     display: grid;
-    grid-template-columns: minmax(110px, 1.4fr) repeat(4, minmax(70px, 1fr)) minmax(
-        108px,
-        1.25fr
-      ) auto;
+    grid-template-columns:
+      minmax(170px, 2.4fr) repeat(4, minmax(70px, 1fr)) minmax(108px, 1.25fr)
+      auto;
     overflow: visible;
   }
   .control-company-filters .control-company-search {

@@ -1,3 +1,8 @@
+# Control My Company toolbar restoration
+- [x] Restore original shared controls with Control-only mockup styling and current-tab profiles on /my-startups.
+- [x] 356 tests pass (81 Control, 112 My Company, 141 card click, 22 privacy); TypeScript/build OK, focused code checks and diff checks clean. Fresh 1280px Control Seller/Buyer/Advisor screenshots checked; navy Profiles/Grid and Acme Seller → Buyer exercised. Screenshot checks temporarily selected Control then restored Acme.
+- [ ] Normal seller screenshot excluded by Dan (no other account). Side-by-side After screenshot awaits missing my-company-before-after.html.
+
 # Control My Company reference correction (Dec 27)
 - [x] Match the two toolbar rows, amber warning, group headers and card footer without changing records.
 - [x] Verify 27 tab/layout/width combinations; Acme Buyer is empty, Seller/Advisor cards checked. 352 regressions pass using dedicated configurations; final Control 77 pass. Seller Grid/Split screenshots captured. Acme saved by Dan workspace event at 17:45:12 UTC; no workspace/data changes. Mobile filters scroll horizontally; client/Other groups lack live data and are component-tested.

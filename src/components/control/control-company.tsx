@@ -6,6 +6,8 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { POPUP_HEAD, PopupClose } from "@/components/marketplace/popup-close";
 import { useFavoriteStartups } from "@/hooks/use-favorites";
+import { Search, RefreshCw } from "lucide-react";
+import { ProfileFavoriteSwitch, ProfileSwitcher } from "@/components/my-business/profile-toolbar";
 import { useState, useEffect, useRef } from "react";
 import { StandardCardOwnerExtras } from "@/components/marketplace/standard-card-owner-extras";
 import { useNavigate } from "@tanstack/react-router";
@@ -258,7 +260,7 @@ export function ControlCompany({ kind }: { kind: ClientKind }) {
             ⌄
           </span>
           <span
-            className={`control-group-avatar ${key === "none" ? "needs-client" : ""}`}
+            className={`control-group-avatar ${key === "none" ? "needs-client" : key === "other" ? "other" : ""}`}
             aria-hidden
           >
             {key === "none"
@@ -285,7 +287,7 @@ export function ControlCompany({ kind }: { kind: ClientKind }) {
               {key === "none"
                 ? c("assign each to a client", "กำหนดลูกค้าให้แต่ละโปรไฟล์")
                 : key === "other"
-                  ? c("Clients with one profile", "ลูกค้าที่มีโปรไฟล์เดียว")
+                  ? c("Clients with one business or profile", "ลูกค้าที่มีธุรกิจหรือโปรไฟล์เดียว")
                   : (d.members.find((m) => m.id === g?.leadId)?.name ??
                     c("No lead", "ยังไม่มีผู้ดูแล"))}
             </small>
@@ -314,7 +316,7 @@ export function ControlCompany({ kind }: { kind: ClientKind }) {
     d.choice.clientMode !== "all" || sort !== "group" ? (
       items(filtered)
     ) : (
-      <div className="space-y-3">
+      <div className="space-y-2">
         {sections.missing.length > 0 &&
           group("none", c("No client yet", "ยังไม่มีลูกค้า"), sections.missing)}
         {sections.many.map((g) => group(g.key, g.root.name, g.profiles, g))}
@@ -339,12 +341,75 @@ export function ControlCompany({ kind }: { kind: ClientKind }) {
       ? c("businesses", "ธุรกิจ")
       : kind === "buyer"
         ? c("investor profiles", "โปรไฟล์นักลงทุน")
-        : c("advisor profiles", "โปรไฟล์ที่ปรึกษา");
+        : c("firm profiles", "โปรไฟล์บริษัท");
+  const count = profiles.length;
+  const subtitle =
+    kind === "seller"
+      ? c(
+          `${count} business${count === 1 ? "" : "es"} you manage`,
+          `ธุรกิจที่คุณดูแล ${count} รายการ`,
+        )
+      : kind === "buyer"
+        ? c(
+            `${count} investor profile${count === 1 ? "" : "s"} you manage`,
+            `โปรไฟล์นักลงทุนที่คุณดูแล ${count} รายการ`,
+          )
+        : c(
+            `${count} firm profile${count === 1 ? "" : "s"} you manage`,
+            `โปรไฟล์บริษัทที่คุณดูแล ${count} รายการ`,
+          );
+  const searchPlaceholder =
+    kind === "seller"
+      ? c("Search my businesses by name, sector…", "ค้นหาธุรกิจของฉันตามชื่อ ภาคธุรกิจ…")
+      : kind === "buyer"
+        ? c("Search investor profiles…", "ค้นหาโปรไฟล์นักลงทุน…")
+        : c("Search firm profiles…", "ค้นหาโปรไฟล์บริษัท…");
+  const toolbar = (
+    <div className="control-company-toolbar">
+      <ProfileFavoriteSwitch
+        checked={favOnly}
+        count={
+          kind === "seller" ? profiles.filter((p) => favoriteStartups.ids.has(p.id)).length : 0
+        }
+        label={
+          favOnly
+            ? c("Show all profiles", "แสดงโปรไฟล์ทั้งหมด")
+            : c("Show only favorites", "แสดงเฉพาะรายการโปรด")
+        }
+        onChange={() => setFavOnly(!favOnly)}
+      />
+      <Button
+        variant={mode === "profiles" ? "default" : "outline"}
+        aria-pressed={mode === "profiles"}
+        onClick={() => setMode("profiles")}
+      >
+        {c("Profiles", "โปรไฟล์")}
+      </Button>
+      <ViewToggle
+        className="control-company-views"
+        value={mode === "profiles" ? ("" as never) : mode}
+        onChange={setMode}
+      />
+      <ProfileSwitcher
+        items={profiles}
+        value={selected}
+        placeholder={c("Profile", "โปรไฟล์")}
+        onChange={setSelected}
+      />
+      <ControlAddProfile kind={kind} />
+    </div>
+  );
   return (
     <div className="control-company space-y-5" data-company-mode={mode}>
-      <h1 tabIndex={-1} className="text-3xl font-semibold">
-        {c("My Company", "บริษัทของฉัน")}
-      </h1>
+      <div className="control-company-title-row">
+        <div className="min-w-0">
+          <h1 tabIndex={-1} className="text-3xl font-semibold">
+            {c("My Company", "บริษัทของฉัน")}
+          </h1>
+          <p className="mt-1 text-sm text-muted-foreground">{subtitle}</p>
+        </div>
+        {toolbar}
+      </div>
       {chosen && (
         <div className="rounded-xl border bg-card p-4 space-y-3">
           <div className="flex items-center gap-3">
@@ -438,45 +503,17 @@ export function ControlCompany({ kind }: { kind: ClientKind }) {
           )}
         </div>
       )}
-      <div className="control-company-toolbar flex flex-wrap items-center gap-2">
-        <Button variant="ghost" aria-pressed={favOnly} onClick={() => setFavOnly(!favOnly)}>
-          ☆ {kind === "seller" ? profiles.filter((p) => favoriteStartups.ids.has(p.id)).length : 0}
-        </Button>
-        <Button
-          variant="outline"
-          aria-pressed={mode === "profiles"}
-          className={
-            mode === "profiles"
-              ? "bg-accent text-accent-foreground border-accent hover:bg-accent/90"
-              : ""
-          }
-          onClick={() => setMode("profiles")}
-        >
-          {c("Profiles", "โปรไฟล์")}
-        </Button>
-        <ViewToggle value={mode === "profiles" ? ("" as never) : mode} onChange={setMode} />
-        <Select value={selected ?? ""} onValueChange={setSelected}>
-          <SelectTrigger className="w-64">
-            <SelectValue placeholder={c("Profile", "โปรไฟล์")} />
-          </SelectTrigger>
-          <SelectContent>
-            {filtered.map((p) => (
-              <SelectItem key={p.id} value={p.id}>
-                {p.name} · {p.ref}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <ControlAddProfile kind={kind} />
-      </div>
       <div className="control-company-filters">
-        <Input
-          aria-label={c("Search profiles", "ค้นหาโปรไฟล์")}
-          className="control-company-search"
-          placeholder={c("Search profiles", "ค้นหาโปรไฟล์")}
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
+        <div className="control-company-search-box">
+          <Search aria-hidden className="h-4 w-4 shrink-0 text-muted-foreground" />
+          <Input
+            aria-label={c("Search profiles", "ค้นหาโปรไฟล์")}
+            className="control-company-search"
+            placeholder={searchPlaceholder}
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+        </div>
         <Select value={type} onValueChange={setType}>
           <SelectTrigger className="w-auto">
             <SelectValue />
@@ -540,6 +577,7 @@ export function ControlCompany({ kind }: { kind: ClientKind }) {
           </SelectContent>
         </Select>
         <Button variant="outline" onClick={() => void refresh()}>
+          <RefreshCw aria-hidden className="h-4 w-4" />
           {c("Refresh", "รีเฟรช")}
         </Button>
       </div>
@@ -548,18 +586,30 @@ export function ControlCompany({ kind }: { kind: ClientKind }) {
           `${chosen.root.name} · ${filtered.length} ${plural}`
         ) : (
           <>
-            {filtered.length} {c("in all", "ทั้งหมด")} · {sections.many.length}{" "}
-            {c("clients with several", "ลูกค้าที่มีหลายโปรไฟล์")} · {sections.other.length}{" "}
-            {c("under Other", "ในอื่น ๆ")} ·{" "}
-            <button
-              className="control-amber-chip control-client-warning"
-              onClick={() => {
-                setOpenGroups((v) => [...new Set([...v, "none"])]);
-                document.getElementById("client-group-none")?.scrollIntoView({ block: "start" });
-              }}
-            >
-              ⚠ {sections.missing.length} {c("without a client", "รายการที่ยังไม่มีลูกค้า")}
-            </button>
+            <strong>{filtered.length}</strong> {c("in all", "ทั้งหมด")} ·{" "}
+            <strong>{sections.many.length}</strong>{" "}
+            {c(
+              `${sections.many.length === 1 ? "client" : "clients"} with several`,
+              "ลูกค้าที่มีหลายโปรไฟล์",
+            )}{" "}
+            · <strong>{sections.other.length}</strong> {c("under Other", "ในอื่น ๆ")}
+            {sections.missing.length > 0 && (
+              <>
+                {" "}
+                ·{" "}
+                <button
+                  className="control-amber-chip control-client-warning"
+                  onClick={() => {
+                    setOpenGroups((v) => [...new Set([...v, "none"])]);
+                    document
+                      .getElementById("client-group-none")
+                      ?.scrollIntoView({ block: "start" });
+                  }}
+                >
+                  ⚠ {sections.missing.length} {c("without a client", "รายการที่ยังไม่มีลูกค้า")}
+                </button>
+              </>
+            )}
           </>
         )}
       </p>
