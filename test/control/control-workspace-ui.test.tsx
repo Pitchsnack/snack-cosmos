@@ -96,8 +96,39 @@ vi.mock("@/components/marketplace/owner-list-rows", () => ({
 }));
 vi.mock("@/components/my-business/my-business-profiles", () => ({
   MyBusinessProfiles: () => null,
-  SellerCompanyPanel: () => null,
+  BusinessCard: ({
+    s,
+    view,
+    onView,
+  }: {
+    s: ClientProfile;
+    view: string | null;
+    onView: (v: "public" | "private") => void;
+  }) => (
+    <div data-test-card={s.id} data-view={view}>
+      <button onClick={() => onView("public")}>Listing view</button>
+      <button onClick={() => onView("private")}>Exclusive view</button>
+      <StandardExtras />
+    </div>
+  ),
+  FolderTab: () => null,
+  SellerCompanyPanel: ({ s, view }: { s: ClientProfile; view: string }) => (
+    <div data-test-panel={s.id} data-view={view} />
+  ),
 }));
+import { StandardCardOwnerExtras } from "@/components/marketplace/standard-card-owner-extras";
+function StandardExtras() {
+  return (
+    <StandardCardOwnerExtras.Consumer>
+      {(extra) => (
+        <>
+          {extra?.afterName}
+          {extra?.footer}
+        </>
+      )}
+    </StandardCardOwnerExtras.Consumer>
+  );
+}
 vi.mock("@/components/my-business/company-scroll-layout", () => ({
   CompanyScrollLayout: ({ list, panel }: { list: React.ReactNode; panel: React.ReactNode }) => (
     <div>
@@ -347,19 +378,31 @@ describe("Control-only workspace UI", () => {
     ).toBe("Needs a client");
     expect(group?.querySelector(".control-not-live-chip")?.textContent).toBe("1 not live");
   });
-  it("starts every My Company group closed and warning opens No client yet", async () => {
+  it("opens the first profile's group and warning opens No client yet", async () => {
     const h = await render(<ControlCompany kind="seller" />);
     expect(h.querySelectorAll(".control-group-heading button[aria-expanded=false]")).toHaveLength(
-      2,
+      1,
     );
-    expect(h.querySelectorAll("[data-client-profile]")).toHaveLength(0);
+    expect(h.querySelectorAll("[data-client-profile]")).toHaveLength(2);
+    expect(h.querySelector("[data-test-panel]")?.getAttribute("data-test-panel")).toBe(id(2));
     const warning = [...h.querySelectorAll("button")].find((b) =>
       b.textContent?.includes("without a client"),
     );
     await act(async () => warning?.click());
-    expect(h.querySelector("[data-client-profile]")?.getAttribute("data-client-profile")).toBe(
-      id(4),
+    expect(h.querySelector(`[data-client-profile="${id(4)}"]`)).toBeTruthy();
+  });
+  it("keeps Listing and Exclusive card selection in sync with the shared seller panel", async () => {
+    const h = await render(<ControlCompany kind="seller" />);
+    const card = h.querySelector(`[data-test-card="${id(3)}"]`);
+    const exclusive = [...(card?.querySelectorAll("button") ?? [])].find(
+      (b) => b.textContent === "Exclusive view",
     );
+    await act(async () => exclusive?.click());
+    expect(h.querySelector("[data-test-panel]")?.getAttribute("data-test-panel")).toBe(id(3));
+    expect(h.querySelector("[data-test-panel]")?.getAttribute("data-view")).toBe("private");
+    expect(
+      h.querySelector(`[data-client-profile="${id(3)}"]`)?.getAttribute("data-company-selected"),
+    ).toBe("true");
   });
   it("keeps a cross-role client's name and empty-tab guidance", async () => {
     const dto = state.dto as ClientWorkspace;

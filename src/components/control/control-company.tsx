@@ -6,7 +6,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { POPUP_HEAD, PopupClose } from "@/components/marketplace/popup-close";
 import { useFavoriteStartups } from "@/hooks/use-favorites";
-import { Search, RefreshCw } from "lucide-react";
+import { Search, RefreshCw, Eye, Lock } from "lucide-react";
 import { ProfileFavoriteSwitch, ProfileSwitcher } from "@/components/my-business/profile-toolbar";
 import { useState, useEffect, useRef } from "react";
 import { StandardCardOwnerExtras } from "@/components/marketplace/standard-card-owner-extras";
@@ -32,7 +32,11 @@ import { useMyAdvisorFirms, FirmPanel } from "@/components/advisor/advisor-my-co
 import { FirmCard } from "@/components/advisor/advisor-firm-card";
 import { OwnerFirmListView, OwnerListHead } from "@/components/marketplace/owner-list-rows";
 import { advisorOwnerStatus } from "@/lib/owner-status";
-import { SellerCompanyPanel } from "@/components/my-business/my-business-profiles";
+import {
+  BusinessCard,
+  FolderTab,
+  SellerCompanyPanel,
+} from "@/components/my-business/my-business-profiles";
 import { useBrowseCardOpener } from "@/hooks/use-browse-card-opener";
 import { CompanyScrollLayout } from "@/components/my-business/company-scroll-layout";
 import { ViewToggle } from "@/components/shared/view-toggle";
@@ -67,12 +71,24 @@ export function ControlCompany({ kind }: { kind: ClientKind }) {
     [sort, setSort] = useState("group"),
     [openGroups, setOpenGroups] = useState<string[]>([]),
     [selected, setSelected] = useState<string | null>(null),
+    [profileView, setProfileView] = useState<"public" | "private">("public"),
     [move, setMove] = useState<ClientProfile | null>(null),
     [lead, setLead] = useState<ClientGroup | null>(null),
     [details, setDetails] = useState(false);
+  const visible = q.data
+    ? selectedProfiles(q.data.profiles, q.data.groups, q.data.choice).filter((p) => p.kind === kind)
+    : [];
+  const first = [...visible].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0];
+  const section = first && companySections(visible, q.data?.groups ?? [], kind);
+  const initialGroup =
+    !first || !rootKey(first)
+      ? "none"
+      : (section?.many.find((g) => g.profiles.some((p) => p.id === first.id))?.key ?? "other");
+  const clientsLoaded = !!q.data;
   useEffect(() => {
-    setOpenGroups([]);
+    setOpenGroups([initialGroup]);
     setSelected(null);
+    setProfileView("public");
     setDetails(false);
   }, [
     kind,
@@ -80,6 +96,8 @@ export function ControlCompany({ kind }: { kind: ClientKind }) {
     q.data?.choice.clientId,
     q.data?.choice.memberMode,
     q.data?.choice.memberId,
+    clientsLoaded,
+    initialGroup,
   ]);
   useEffect(() => {
     if (namedOpened.current || !q.data) return;
@@ -129,6 +147,13 @@ export function ControlCompany({ kind }: { kind: ClientKind }) {
     chosen = d.groups.find(
       (g) => g.root.id === d.choice.clientId && g.root.kind === d.choice.clientKind,
     );
+  const activeId = filtered.find((p) => p.id === selected)?.id ?? filtered[0]?.id ?? null;
+  const pickerProfiles = profiles.map((p) => {
+    const firm = kind === "advisor" ? firms.data?.find((f) => f.id === p.id) : null;
+    const name =
+      kind === "advisor" && p.name === p.ref ? c("New firm profile", "โปรไฟล์บริษัทใหม่") : p.name;
+    return { ...p, name: firm?.name || name, ref: p.ref || c("No ID yet", "ยังไม่มีรหัส") };
+  });
   const toggle = (key: string) =>
     setOpenGroups((v) => (v.includes(key) ? v.filter((x) => x !== key) : [...v, key]));
   const sts = startup.data?.items ?? [];
@@ -185,7 +210,11 @@ export function ControlCompany({ kind }: { kind: ClientKind }) {
     const st = sts.find((s) => s.id === p.id),
       f = firms.data?.find((f) => f.id === p.id);
     return (
-      <div key={profileKey(p.kind, p.id)} data-client-profile={p.id}>
+      <div
+        key={profileKey(p.kind, p.id)}
+        data-client-profile={p.id}
+        data-company-selected={p.id === activeId}
+      >
         <StandardCardOwnerExtras.Provider
           value={
             mode === "list"
@@ -200,17 +229,33 @@ export function ControlCompany({ kind }: { kind: ClientKind }) {
                 }
           }
         >
-          {kind === "seller" && st ? (
+          {mode === "profiles" && kind === "seller" && st ? (
+            <BusinessCard
+              s={st}
+              view={activeId === p.id ? profileView : null}
+              onView={(v) => {
+                setSelected(p.id);
+                setProfileView(v);
+              }}
+            />
+          ) : kind === "seller" && st ? (
             <SellerOwnerCardData
               s={st}
               row={hidden.byStartup.get(p.id)}
               list={mode === "list"}
+              selected={p.id === activeId}
               onSelect={() => opener.open(p.id)}
             />
           ) : kind === "buyer" ? (
             <AdminInvestorProfiles
               ids={[p.id]}
-              part="directory"
+              part={mode === "profiles" ? "list" : "directory"}
+              openId={activeId ?? undefined}
+              view={activeId === p.id ? profileView : "public"}
+              onView={(v) => {
+                setSelected(p.id);
+                setProfileView(v);
+              }}
               mode={mode === "list" ? "list" : "grid"}
               onSelect={opener.open}
             />
@@ -223,11 +268,43 @@ export function ControlCompany({ kind }: { kind: ClientKind }) {
                 onOpen={opener.open}
               />
             ) : (
-              <FirmCard
-                f={f}
-                ownerStatus={advisorOwnerStatus(f)}
-                onClick={() => opener.open(p.id)}
-              />
+              <>
+                {mode === "profiles" && (
+                  <div role="tablist" className="relative z-10 h-[58px]">
+                    <FolderTab
+                      side="left"
+                      active={profileView === "public" || activeId !== p.id}
+                      icon={<Eye className="h-4 w-4 shrink-0" />}
+                      title={c("Listing view", "มุมมองประกาศ")}
+                      sub={c("Seller and buyer preview", "ตัวอย่างสำหรับผู้ขายและผู้ซื้อ")}
+                      open={activeId === p.id}
+                      tone="indigo"
+                      onClick={() => {
+                        setSelected(p.id);
+                        setProfileView("public");
+                      }}
+                    />
+                    <FolderTab
+                      side="right"
+                      active={profileView === "private" && activeId === p.id}
+                      icon={<Lock className="h-4 w-4 shrink-0" />}
+                      title={c("Exclusive view", "มุมมองพิเศษ")}
+                      sub={c("Shared after NDA", "แชร์หลังลงนาม NDA")}
+                      open={activeId === p.id}
+                      tone="green"
+                      onClick={() => {
+                        setSelected(p.id);
+                        setProfileView("private");
+                      }}
+                    />
+                  </div>
+                )}
+                <FirmCard
+                  f={f}
+                  ownerStatus={advisorOwnerStatus(f)}
+                  onClick={() => opener.open(p.id)}
+                />
+              </>
             )
           ) : (
             <p>{c("Loading profile…", "กำลังโหลดโปรไฟล์…")}</p>
@@ -238,7 +315,9 @@ export function ControlCompany({ kind }: { kind: ClientKind }) {
     );
   };
   const items = (ps: ClientProfile[]) => (
-    <div className={`control-client-items ${mode === "list" ? "is-list" : ""}`}>
+    <div
+      className={`control-client-items ${mode === "list" ? "is-list" : mode === "grid" ? "standard-card-grid" : "is-column"}`}
+    >
       {mode === "list" && (
         <OwnerListHead
           kind={kind === "seller" ? "listing" : kind === "buyer" ? "investor" : "advisor"}
@@ -282,7 +361,7 @@ export function ControlCompany({ kind }: { kind: ClientKind }) {
                 ? c("businesses", "ธุรกิจ")
                 : kind === "buyer"
                   ? c("investor profiles", "โปรไฟล์นักลงทุน")
-                  : c("advisor profiles", "โปรไฟล์ที่ปรึกษา")}{" "}
+                  : c("firm profiles", "โปรไฟล์บริษัท")}{" "}
               ·{" "}
               {key === "none"
                 ? c("assign each to a client", "กำหนดลูกค้าให้แต่ละโปรไฟล์")
@@ -329,11 +408,29 @@ export function ControlCompany({ kind }: { kind: ClientKind }) {
     const st = sts.find((s) => s.id === id),
       f = firms.data?.find((f) => f.id === id);
     return kind === "seller" && st ? (
-      <SellerCompanyPanel s={st} />
+      <SellerCompanyPanel key={id} s={st} view={profileView} onView={setProfileView} />
     ) : kind === "buyer" ? (
-      <AdminInvestorProfiles ids={[id]} openId={id} part="panel" />
+      <AdminInvestorProfiles
+        ids={[id]}
+        openId={id}
+        part="panel"
+        view={profileView}
+        onView={setProfileView}
+      />
     ) : f ? (
-      <FirmPanel f={f} />
+      <div>
+        {mode === "profiles" && (
+          <span className="control-profile-view-label">
+            {profileView === "public"
+              ? c(
+                  "Listing view · Seller and buyer preview",
+                  "มุมมองประกาศ · ตัวอย่างสำหรับผู้ขายและผู้ซื้อ",
+                )
+              : c("Exclusive view · Shared after NDA", "มุมมองพิเศษ · แชร์หลังลงนาม NDA")}
+          </span>
+        )}
+        <FirmPanel f={f} />
+      </div>
     ) : null;
   };
   const plural =
@@ -391,8 +488,8 @@ export function ControlCompany({ kind }: { kind: ClientKind }) {
         onChange={setMode}
       />
       <ProfileSwitcher
-        items={profiles}
-        value={selected}
+        items={pickerProfiles}
+        value={activeId}
         placeholder={c("Profile", "โปรไฟล์")}
         onChange={setSelected}
       />
@@ -406,7 +503,7 @@ export function ControlCompany({ kind }: { kind: ClientKind }) {
           <h1 tabIndex={-1} className="text-3xl font-semibold">
             {c("My Company", "บริษัทของฉัน")}
           </h1>
-          <p className="mt-1 text-sm text-muted-foreground">{subtitle}</p>
+          <p className="control-company-subtitle mt-1 text-sm text-muted-foreground">{subtitle}</p>
         </div>
         {toolbar}
       </div>
@@ -447,7 +544,7 @@ export function ControlCompany({ kind }: { kind: ClientKind }) {
                   ? c("Businesses", "ธุรกิจ")
                   : k === "buyer"
                     ? c("Investor profiles", "โปรไฟล์นักลงทุน")
-                    : c("Advisor profiles", "โปรไฟล์ที่ปรึกษา")}
+                    : c("Firm profiles", "โปรไฟล์บริษัท")}
                 <small className="block">
                   {chosen.profiles.filter((p) => p.kind === k && p.live).length}{" "}
                   {c("live", "เผยแพร่")} ·{" "}
@@ -623,11 +720,11 @@ export function ControlCompany({ kind }: { kind: ClientKind }) {
         <CompanyScrollLayout
           mode={mode}
           resetKey={`${kind}:${d.choice.clientMode}:${d.choice.clientId}:${search}:${status}`}
-          selectedKey={selected ?? undefined}
+          selectedKey={activeId ?? undefined}
           listLabel={c("Profiles", "โปรไฟล์")}
           panelLabel={c("Profile details", "รายละเอียดโปรไฟล์")}
           list={list}
-          panel={panel(selected)}
+          panel={panel(activeId)}
         />
       ) : (
         list

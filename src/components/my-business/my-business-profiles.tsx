@@ -254,7 +254,7 @@ export function RowLine({ label, children }: { label: string; children: React.Re
   );
 }
 
-function BusinessCard({ s, view, onView }: { s: StartupListItem; view: View | null; onView: (v: View) => void }) {
+export function BusinessCard({ s, view, onView }: { s: StartupListItem; view: View | null; onView: (v: View) => void }) {
   const { row } = useHiddenProfile(s.id);
   const [local, setLocal] = useState<View>("public");
   const v = view ?? local;
@@ -563,8 +563,39 @@ function PublicMediaAlert({ id, onAdd }: { id: string; onAdd: () => void }) {
 }
 
 /** Control grouping reuses the existing right panel without duplicating its left-hand cards. */
-export function SellerCompanyPanel({s}:{s:StartupListItem}) {
- const [view,setView]=useState<View>("public");const setup=useSellerSetup(s.id);const navigate=useNavigate();const edit=useOpenSellerEdit();
- if(setup.data&&!setup.data.setupDoneAt)return <DraftCompanyPanel role="seller" name={s.startup_name||tr("New business")} banner={<SellerSetupBanner setup={setup.data}/>} onEdit={()=>edit(s.id,"private","images")} onFinish={()=>void navigate({to:"/my-startups/setup/$id",params:{id:s.id}})} deleteDraft={{kind:"startup",id:s.id,invalidate:[["startups"]]}}/>;
- return <div className="rounded-xl border border-border bg-card p-5"><div className="mb-3 flex gap-2"><Button variant={view==="public"?"secondary":"ghost"} onClick={()=>setView("public")}>{setupText("Listing view")}</Button><Button variant={view==="private"?"secondary":"ghost"} onClick={()=>setView("private")}>{setupText("Exclusive view")}</Button></div>{view==="public"?<PublicPanel s={s} pill={null}/>:<StartupDetailPanel id={s.id} workspace="my-startups" showPublication companyMenuEdit={()=>edit(s.id,"private","images")} companyMenuDeleteDraft={{kind:"startup",id:s.id,invalidate:[["startups"]]}} ownerMedia={()=>edit(s.id,"private","images","media")} afterFounders={<ReportOffers id={s.id}/>} financialsHeaderAction={<ReportHeaderAction id={s.id}/>} sectionEdit={k=><SectionEditLink tone="seller" label={k==="founders-add"?"Add founder":"Edit"} onClick={()=>{const [v,t]=sectionTab(k);edit(s.id,v,t,k==="photos"?"media":k);}}/>}/>}</div>;
+export function SellerCompanyPanel({ s, view: controlledView, onView }: {
+  s: StartupListItem; view?: View; onView?: (view: View) => void;
+}) {
+  const [localView, setLocalView] = useState<View>("public");
+  const view = controlledView ?? localView;
+  const setView = onView ?? setLocalView;
+  const setup = useSellerSetup(s.id);
+  const navigate = useNavigate();
+  const edit = useOpenSellerEdit();
+  const pill = <ProgressPill s={s} onItem={k => {
+    const next = k === "desc" || k === "hidden" ? "public" : "private";
+    setView(next);
+    edit(s.id, next, k === "desc" || k === "hidden" ? "identity" : "images");
+  }} />;
+  if (setup.data && !setup.data.setupDoneAt) return <DraftCompanyPanel role="seller"
+    name={s.startup_name || tr("New business")} banner={<SellerSetupBanner setup={setup.data} />}
+    onEdit={() => edit(s.id, "private", "images")}
+    onFinish={() => void navigate({ to: "/my-startups/setup/$id", params: { id: s.id } })}
+    deleteDraft={{ kind: "startup", id: s.id, invalidate: [["startups"]] }} />;
+  return <div className="rounded-xl border border-border bg-card p-5">
+    <div className="mb-3 flex gap-2">
+      <Button variant={view === "public" ? "secondary" : "ghost"} onClick={() => setView("public")}>{setupText("Listing view")}</Button>
+      <Button variant={view === "private" ? "secondary" : "ghost"} onClick={() => setView("private")}>{setupText("Exclusive view")}</Button>
+    </div>
+    {view === "public" ? <PublicPanel s={s} pill={pill} /> : <>
+      <PrivateKindPill id={s.id} />
+      <StartupDetailPanel id={s.id} workspace="my-startups" showPublication headerPill={pill}
+        companyMenuEdit={() => edit(s.id, "private", "images")}
+        companyMenuDeleteDraft={{ kind: "startup", id: s.id, invalidate: [["startups"]] }}
+        ownerMedia={() => edit(s.id, "private", "images", "media")}
+        afterFounders={<ReportOffers id={s.id} />} financialsHeaderAction={<ReportHeaderAction id={s.id} />}
+        sectionEdit={k => <SectionEditLink tone="seller" label={k === "founders-add" ? "Add founder" : "Edit"}
+          onClick={() => { const [v, t] = sectionTab(k); edit(s.id, v, t, k === "photos" ? "media" : k); }} />} />
+    </>}
+  </div>;
 }

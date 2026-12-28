@@ -90,8 +90,13 @@ export function ProfileSwitcher({
       <SelectContent>
         {items.map((p) => (
           <SelectItem key={p.id} value={p.id}>
-            {p.name}
-            {p.ref ? ` · ${p.ref}` : ""}
+            <span
+              className="control-profile-label"
+              title={`${p.name}${p.ref ? ` · ${p.ref}` : ""}`}
+            >
+              <span className="control-profile-name">{p.name}</span>
+              {p.ref && <span className="control-profile-ref">{` · ${p.ref}`}</span>}
+            </span>
           </SelectItem>
         ))}
       </SelectContent>

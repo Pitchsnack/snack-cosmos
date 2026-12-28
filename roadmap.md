@@ -1,7 +1,12 @@
+# Control My Company final mockup corrections (Dec 28)
+- [x] Correct Control-only Add, name/ref picker, wrapping filters/title, full-width group rows, firm wording and selected tabs.
+- [x] Restore shared Listing/Exclusive cards and details with first-profile selection; shared three-column Grid.
+- [x] 358 tests pass: 83 Control, 112 My Company, 141 card-click, 22 privacy. TypeScript/build OK, code/diff checks clean. Nine 1280×1800 Control screenshots and 768px wrapping checked. Missing seller refs show No ID yet; unnamed ADV-1007 shows New firm profile; no record edits.
+
 # Control My Company toolbar restoration
 - [x] Restore original shared controls with Control-only mockup styling and current-tab profiles on /my-startups.
 - [x] 356 tests pass (81 Control, 112 My Company, 141 card click, 22 privacy); TypeScript/build OK, focused code checks and diff checks clean. Fresh 1280px Control Seller/Buyer/Advisor screenshots checked; navy Profiles/Grid and Acme Seller → Buyer exercised. Screenshot checks temporarily selected Control then restored Acme.
-- [ ] Normal seller screenshot excluded by Dan (no other account). Side-by-side After screenshot awaits missing my-company-before-after.html.
+- [x] Normal seller screenshot excluded by Dan; completed Control screenshots delivered without requiring a reference file.
 
 # Control My Company reference correction (Dec 27)
 - [x] Match the two toolbar rows, amber warning, group headers and card footer without changing records.

@@ -15,6 +15,19 @@ describe("Control toolbar integration boundaries", () => {
     expect(css).toContain("height: 38px");
     expect(css).toContain('.control-company-views [aria-selected="true"]');
   });
+  it("keeps wrapping and three-column limits scoped to Control", () => {
+    const css = readFileSync("src/styles/control-clients.css", "utf8");
+    expect(css).toContain("--control-add-amber: #f5a623");
+    expect(css).toContain("--control-add-ink: #3b2203");
+    expect(css).toMatch(/\.control-company-subtitle\s*\{\s*white-space: nowrap;/);
+    expect(css).toMatch(
+      /\.control-company\[data-company-mode="grid"\] \.control-client-items\s*\{\s*grid-template-columns: repeat\(3,\s*minmax\(0,\s*1fr\)\);/,
+    );
+    expect(css).not.toContain("repeat(auto-fill, minmax(min(280px, 100%), 1fr))");
+    expect(css).toMatch(
+      /\.control-company-filters > \[role="combobox"\]\s*\{\s*width: max-content;\s*min-width: max-content;/,
+    );
+  });
   it("the buyer Add action reuses the existing button without replacing its start flow", () => {
     const source = readFileSync("src/components/control/control-add-profile.tsx", "utf8");
     expect(source).toContain(

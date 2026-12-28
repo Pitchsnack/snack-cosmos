@@ -252,7 +252,7 @@ export function PersonaCard({ collapsed = false }: { collapsed?: boolean }) {
           )}
         </button>
         </AccountCardMenu>
-        <div role="tablist" aria-label="Persona" className="mt-3 flex flex-col gap-1 rounded-[10px] bg-[var(--mkt-tray)] p-1">
+        <div role="tablist" aria-label="Persona" data-control-persona={data.roles.includes("CONTROL") || undefined} className="mt-3 flex flex-col gap-1 rounded-[10px] bg-[var(--mkt-tray)] p-1">
           {parts.map((p) => {
             const Icon = p === "seller" ? Building2 : p === "advisor" ? Handshake : Briefcase;
             const on = persona === p;
@@ -356,6 +356,7 @@ export function PersonaCard({ collapsed = false }: { collapsed?: boolean }) {
       <div
         role="tablist"
         aria-label="Persona"
+        data-control-persona={data.roles.includes("CONTROL") || undefined}
         className={cn("grid gap-1 rounded-[12px] bg-[var(--mkt-tray)] p-1", parts.length === 3 ? "grid-cols-3" : "grid-cols-2")}
       >
         {parts.map((p) => {
