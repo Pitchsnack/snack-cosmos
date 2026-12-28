@@ -475,3 +475,170 @@
 .control-company-toolbar button {
   transition: none;
 }
+/* Control-only portfolio workflow; the lists, never the popup, scroll. */
+.control-assignment-dialog {
+  max-width: 560px;
+  gap: 14px;
+  border-radius: 16px;
+  background: var(--muted);
+}
+.control-assignment-dialog [data-slot="dialog-title"] {
+  padding-right: 32px;
+}
+.control-assignment-search {
+  position: relative;
+}
+.control-assignment-search input {
+  padding-right: 44px;
+  background: var(--background);
+}
+.control-assignment-search > button {
+  position: absolute;
+  right: 6px;
+  top: 6px;
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--muted);
+}
+.control-portfolio-list {
+  height: 331px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #b8bfcc #f3f4f6;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--background);
+}
+.control-portfolio-list > button,
+.control-portfolio-list > div,
+.control-portfolio-list > label {
+  width: 100%;
+  min-height: 47px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+}
+.control-portfolio-list > button[aria-pressed="true"] {
+  background: var(--accent);
+}
+.control-portfolio-list small {
+  margin-left: auto;
+  color: var(--muted-foreground);
+  white-space: nowrap;
+}
+.control-client-initials {
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  display: grid;
+  place-items: center;
+  background: var(--control-toolbar-navy);
+  color: white;
+  font-size: 11px;
+}
+.control-assignment-summary {
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  background: var(--accent);
+  border-radius: 10px;
+  font-size: 14px;
+}
+.control-assignment-review {
+  background: var(--background);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.control-assignment-review > div {
+  display: grid;
+  grid-template-columns: 90px minmax(0, 1fr);
+  gap: 10px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border);
+  font-size: 14px;
+}
+.control-assignment-review dt {
+  color: var(--muted-foreground);
+}
+.control-assignment-review dd {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.control-completed-header {
+  display: flex;
+  flex-direction: row;
+  gap: 14px;
+  padding-right: 24px;
+}
+.control-completed-check {
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  background: #d1fadf;
+  color: #05603a;
+  border-radius: 50%;
+  box-shadow: 0 0 0 6px #ecfdf3;
+}
+.control-completed-header p {
+  margin-top: 6px;
+}
+.control-portfolio > header {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 13px;
+  padding: 9px 12px;
+}
+.control-portfolio em {
+  color: #05603a;
+  font-style: normal;
+  font-weight: 600;
+}
+.control-portfolio .control-assignment-search {
+  margin-bottom: 8px;
+}
+.control-portfolio-new {
+  background: #ecfdf3;
+  box-shadow: inset 3px 0 0 #12b76a;
+  font-weight: 600;
+}
+.control-new-tag {
+  margin-left: auto;
+  font-size: 11px;
+  color: #05603a;
+  background: #d1fadf;
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+.control-portfolio-remove {
+  margin-left: auto;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  color: #b42318;
+  border-radius: 8px;
+}
+.control-portfolio-remove:hover,
+.control-portfolio-remove:focus-visible {
+  background: #fff1f1;
+}
+.control-assign-button {
+  background: #fde7bd;
+  border-color: #f5a623;
+  color: #6b3a00;
+}
+
+.control-portfolio .control-portfolio-list {
+  height: 357px;
+}

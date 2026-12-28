@@ -1,3 +1,8 @@
+# Control portfolio assignment confirmation (Dec 29)
+- [x] Add pick/review/Completed/assign-more/removal and Undo all with existing audited operations.
+- [x] Cover English/Thai, retries, clear search and unchanged owner cards: 16 workflow tests; 102 Control, 112 owner/deal-group, 141 card-click and 22 privacy tests pass (377 total).
+- [x] TypeScript/build, focused lint, formatting and diff checks pass. Live Control pick checked; isolated actual-component workflow screenshots delivered, no real portfolio changes. Full real-card before/after removal remains unverified to avoid changing existing portfolios.
+
 # Control My Company Grid and Split visibility tabs (Dec 28)
 - [x] Reuse shared seller/buyer cards and firm cards with independent per-profile Listing/Exclusive choices in every non-List view.
 - [x] 361 regressions pass (86 Control, 112 My Company, 141 card-click, 22 privacy); TypeScript/build and focused code/diff checks pass. Nine 1280px screens and 768px wrapping checked; fresh screenshot collection delivered. No profile/package/wizard changes.

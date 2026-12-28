@@ -1,9 +1,3 @@
-import {
-  DropdownMenu,
-  DropdownMenuTrigger,
-  DropdownMenuContent,
-  DropdownMenuItem,
-} from "@/components/ui/dropdown-menu";
 import { POPUP_HEAD, PopupClose } from "@/components/marketplace/popup-close";
 import { useFavoriteStartups } from "@/hooks/use-favorites";
 import { Search, RefreshCw, Eye, Lock } from "lucide-react";
@@ -178,7 +172,7 @@ export function ControlCompany({ kind }: { kind: ClientKind }) {
           ? c("★ Client profile", "★ โปรไฟล์หลักของลูกค้า")
           : !rootKey(p)
             ? c("No client yet", "ยังไม่มีลูกค้า")
-            : ""}
+            : (d.groups.find((g) => g.key === rootKey(p))?.root.name ?? "")}
       </span>
       {!rootKey(p) ? (
         <Button
@@ -191,23 +185,9 @@ export function ControlCompany({ kind }: { kind: ClientKind }) {
           {c("Assign to client", "กำหนดลูกค้า")}
         </Button>
       ) : (
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button
-              data-client-action={p.id}
-              variant="ghost"
-              size="sm"
-              aria-label={c(`Client actions for ${p.name}`, `การจัดการลูกค้าสำหรับ ${p.name}`)}
-            >
-              ⋮
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent>
-            <DropdownMenuItem onSelect={() => setMove(p)}>
-              {c("Move to client…", "ย้ายไปยังลูกค้า…")}
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <Button data-client-action={p.id} variant="outline" size="sm" onClick={() => setMove(p)}>
+          {c("Remove from portfolio", "นำออกจากพอร์ต")}
+        </Button>
       )}
     </div>
   );

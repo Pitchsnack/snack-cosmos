@@ -494,10 +494,16 @@ describe("Control-only workspace UI", () => {
     expect(h.textContent).toContain("Company 1 has no firm profiles");
     expect(h.textContent).toContain("Pick another tab, or add one here.");
   });
-  it("Move is disabled until a different client is selected and Cancel makes no mutation", async () => {
+  it("Add is disabled until a client is selected and Cancel makes no mutation", async () => {
     const dto = state.dto as ClientWorkspace;
-    await render(<ClientMoveDialog profile={dto.profiles[1]!} workspace={dto} onClose={vi.fn()} />);
-    const move = [...document.querySelectorAll("button")].find((b) => b.textContent === "Move");
+    await render(
+      <ClientMoveDialog
+        profile={dto.profiles.find((p) => !p.rootId)!}
+        workspace={dto}
+        onClose={vi.fn()}
+      />,
+    );
+    const move = [...document.querySelectorAll("button")].find((b) => b.textContent === "Add");
     expect(move?.disabled).toBe(true);
     await click("Cancel");
     expect(state.assign).not.toHaveBeenCalled();
@@ -555,25 +561,16 @@ describe("Control-only workspace UI", () => {
     expect(state.assign).not.toHaveBeenCalled();
     expect(document.body.textContent).not.toContain("Choose the new client profile");
   });
-  it("the card menu opens Move to client without changing any record", async () => {
+  it("the card opens removal review without changing any record", async () => {
     const dto = state.dto as ClientWorkspace;
     dto.choice = { ...EMPTY_CHOICE, clientMode: "client", clientKind: "buyer", clientId: id(1) };
     const h = await render(<ControlCompany kind="seller" />);
-    const trigger = h.querySelector<HTMLButtonElement>(
-      '[aria-label="Client actions for Company 2"]',
+    const trigger = h.querySelector<HTMLButtonElement>("[data-client-action]");
+    expect(trigger?.textContent).toBe("Remove from portfolio");
+    await act(async () => trigger?.click());
+    expect(document.querySelector('[role="dialog"]')?.textContent).toContain(
+      "Review company removal",
     );
-    expect(trigger).toBeTruthy();
-    await act(async () =>
-      trigger?.dispatchEvent(
-        new PointerEvent("pointerdown", { button: 0, ctrlKey: false, bubbles: true }),
-      ),
-    );
-    const item = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
-      (e) => e.textContent === "Move to client…",
-    );
-    expect(item).toBeTruthy();
-    await act(async () => item?.click());
-    expect(document.querySelector('[role="dialog"]')?.textContent).toContain("Move to client…");
     expect(state.assign).not.toHaveBeenCalled();
   });
 });
