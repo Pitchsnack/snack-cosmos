@@ -132,13 +132,13 @@ export function directoryCardData(d: Data, id: string): { p: BuyerProfile; org: 
 }
 
 /** Admin's extra investor profiles on Buyer › My Company, each opening its own panel, wizard and Edit profile. */
-export function AdminInvestorProfiles({ ids, openId, part, mode = "grid", view, onView, onSelect, close }: { close?: React.ReactNode; ids: string[]; openId?: string; part?: "list" | "panel" | "directory"; mode?: "grid" | "list"; view?: "public" | "private"; onView?: (view: "public" | "private") => void; onSelect?: (id: string) => void }) {
+export function AdminInvestorProfiles({ ids, openId, part, mode = "grid", view, onView, onSelect, close, folderCards = false }: { folderCards?: boolean; close?: React.ReactNode; ids: string[]; openId?: string; part?: "list" | "panel" | "directory"; mode?: "grid" | "list"; view?: "public" | "private"; onView?: (view: "public" | "private") => void; onSelect?: (id: string) => void }) {
   if (!ids.length) return null;
-  const profiles = ids.filter(id => part !== "panel" || id === openId).map((id) => <ExtraProfile close={close} key={id} id={id} open={openId === id} part={part} mode={mode} view={view} onView={onView} onSelect={onSelect} />);
+  const profiles = ids.filter(id => part !== "panel" || id === openId).map((id) => <ExtraProfile folderCards={folderCards} close={close} key={id} id={id} open={openId === id} part={part} mode={mode} view={view} onView={onView} onSelect={onSelect} />);
   return part === "directory" ? <>{profiles}</> : <div className="space-y-5">{profiles}</div>;
 }
 
-function ExtraProfile({ id, open, part, mode = "grid", view: controlledView, onView, onSelect, close }: { close?: React.ReactNode; id: string; open: boolean; part?: "list" | "panel" | "directory"; mode?: "grid" | "list"; view?: "public" | "private"; onView?: (view: "public" | "private") => void; onSelect?: (id: string) => void }) {
+function ExtraProfile({ id, open, part, mode = "grid", view: controlledView, onView, onSelect, close, folderCards = false }: { folderCards?: boolean; close?: React.ReactNode; id: string; open: boolean; part?: "list" | "panel" | "directory"; mode?: "grid" | "list"; view?: "public" | "private"; onView?: (view: "public" | "private") => void; onSelect?: (id: string) => void }) {
   const fetchById = useServerFn(getBuyerInvestorById);
   const navigate = useNavigate();
   const ref = useRef<HTMLDivElement | null>(null);
@@ -172,10 +172,10 @@ function ExtraProfile({ id, open, part, mode = "grid", view: controlledView, onV
   const pill = <BuyerPill p={p} org={org} onItem={onItem} />;
   return (
     <div ref={ref} data-company-selected={open} className={cn(!part && `grid rounded-[14px] ${CARD_COLUMN_GRID}`, open && !part && "ring-2 ring-accent/40 ring-offset-4 ring-offset-background")} style={{ fontFamily: '"DM Sans", system-ui, sans-serif' }}>
-      {part !== "panel" && <div role={part ? "button" : undefined} tabIndex={part ? 0 : undefined} onClick={() => onSelect?.(id)} onKeyDown={e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onSelect?.(id); } }}>
-        {!iv.setup_done_at
+      {part !== "panel" && <div role={part ? "button" : undefined} tabIndex={part ? 0 : undefined} onClick={e => { if (!folderCards || !(e.target as Element).closest("button")) onSelect?.(id); }} onKeyDown={e => { if (folderCards && (e.target as Element).closest("button")) return; if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onSelect?.(id); } }}>
+        {!iv.setup_done_at && !folderCards
           ? <BuyerDirectoryItem p={p} org={org} d={d} mode="split" selected={part ? open : true} onClick={() => onSelect?.(id)} />
-          : <BuyerFolderCard p={p} org={org} d={d} view={view} onView={setView} />}
+          : <BuyerFolderCard p={p} org={org} d={d} view={view} onView={setView} {...(folderCards ? { onSelect: () => onSelect?.(id) } : {})} />}
       </div>}
       {part !== "list" && (!iv.setup_done_at ? (
         <DraftCompanyPanel close={close} role="buyer" name={nm} banner={<SetupBanner n={prog.n} N={prog.N} onOpen={openWizard} />}

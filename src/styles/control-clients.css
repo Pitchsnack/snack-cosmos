@@ -455,9 +455,7 @@
 .control-company [data-client-profile][data-company-selected="false"] [role="tab"] {
   border-color: var(--border);
 }
-.control-company[data-company-mode="profiles"]
-  [data-client-profile][data-company-selected="true"]
-  .standard-card {
+.control-company [data-client-profile][data-company-selected="true"] .standard-card {
   border-color: var(--accent);
 }
 .control-profile-view-label {

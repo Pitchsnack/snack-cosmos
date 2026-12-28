@@ -67,10 +67,19 @@ vi.mock("@/hooks/use-hidden-profiles", () => ({
   useHiddenProfiles: () => ({ byStartup: new Map() }),
 }));
 vi.mock("@/components/advisor/advisor-my-company", () => ({
-  useMyAdvisorFirms: () => ({ data: [] }),
-  FirmPanel: () => null,
+  useMyAdvisorFirms: () => ({
+    data: (state.dto as ClientWorkspace)?.profiles?.filter((p) => p.kind === "advisor") ?? [],
+  }),
+  FirmPanel: ({ f }: { f: ClientProfile }) => <div data-test-panel={f.id} />,
 }));
-vi.mock("@/components/advisor/advisor-firm-card", () => ({ FirmCard: () => null }));
+vi.mock("@/components/advisor/advisor-firm-card", () => ({
+  FirmCard: ({ f, onClick }: { f: ClientProfile; onClick: () => void }) => (
+    <article onClick={onClick}>
+      {f.name}
+      <StandardExtras />
+    </article>
+  ),
+}));
 vi.mock("@/components/my-business/seller-owner-card", async () => {
   const { StandardCardOwnerExtras } =
     await import("@/components/marketplace/standard-card-owner-extras");
@@ -88,7 +97,28 @@ vi.mock("@/components/my-business/seller-owner-card", async () => {
   };
 });
 vi.mock("@/components/my-business/admin-investor-profiles", () => ({
-  AdminInvestorProfiles: () => null,
+  AdminInvestorProfiles: ({
+    ids,
+    part,
+    view,
+    onView,
+    folderCards,
+  }: {
+    ids: string[];
+    part: string;
+    view: string;
+    folderCards: boolean;
+    onView: (v: "public" | "private") => void;
+  }) =>
+    part === "panel" ? (
+      <div data-test-panel={ids[0]} data-view={view} />
+    ) : folderCards ? (
+      <div data-test-card={ids[0]} data-view={view}>
+        <button onClick={() => onView("public")}>Listing view</button>
+        <button onClick={() => onView("private")}>Exclusive view</button>
+        <StandardExtras />
+      </div>
+    ) : null,
 }));
 vi.mock("@/components/marketplace/owner-list-rows", () => ({
   OwnerListHead: () => null,
@@ -111,7 +141,19 @@ vi.mock("@/components/my-business/my-business-profiles", () => ({
       <StandardExtras />
     </div>
   ),
-  FolderTab: () => null,
+  FolderTab: ({
+    title,
+    active,
+    onClick,
+  }: {
+    title: string;
+    active: boolean;
+    onClick: () => void;
+  }) => (
+    <button role="tab" aria-selected={active} onClick={onClick}>
+      {title}
+    </button>
+  ),
   SellerCompanyPanel: ({ s, view }: { s: ClientProfile; view: string }) => (
     <div data-test-panel={s.id} data-view={view} />
   ),
@@ -404,6 +446,47 @@ describe("Control-only workspace UI", () => {
       h.querySelector(`[data-client-profile="${id(3)}"]`)?.getAttribute("data-company-selected"),
     ).toBe("true");
   });
+  it.each(["seller", "buyer", "advisor"] as const)(
+    "keeps independent %s card choices in Grid and syncs Split",
+    async (kind) => {
+      const profiles = [p(30, kind), p(31, kind)];
+      state.dto = {
+        profiles,
+        groups: [],
+        members: [],
+        choice: { ...EMPTY_CHOICE },
+        admin: true,
+      } satisfies ClientWorkspace;
+      const h = await render(<ControlCompany kind={kind} />);
+      await act(async () =>
+        h.querySelector<HTMLButtonElement>('[aria-label="Grid view"]')!.click(),
+      );
+      const first = h.querySelector(`[data-client-profile="${id(30)}"]`)!;
+      const second = h.querySelector(`[data-client-profile="${id(31)}"]`)!;
+      const pick = (card: Element, text: string) =>
+        [...card.querySelectorAll("button")].find((b) => b.textContent === text)!;
+      await act(async () => pick(first, "Exclusive view").click());
+      if (kind === "advisor") {
+        expect(first.querySelector('[aria-selected="true"]')?.textContent).toBe("Exclusive view");
+        expect(second.querySelector('[aria-selected="true"]')?.textContent).toBe("Listing view");
+      } else {
+        expect(first.querySelector("[data-test-card]")?.getAttribute("data-view")).toBe("private");
+        expect(second.querySelector("[data-test-card]")?.getAttribute("data-view")).toBe("public");
+      }
+      expect(h.querySelector(".control-company")?.getAttribute("data-company-mode")).toBe("grid");
+      await act(async () =>
+        h.querySelector<HTMLButtonElement>('[aria-label="Split view"]')!.click(),
+      );
+      expect(h.querySelector("[data-test-panel]")?.getAttribute("data-test-panel")).toBe(id(30));
+      if (kind !== "advisor")
+        expect(h.querySelector("[data-test-panel]")?.getAttribute("data-view")).toBe("private");
+      else
+        expect(
+          h.querySelector('[aria-label="Profile visibility"] [aria-selected="true"]')?.textContent,
+        ).toBe("Exclusive view");
+      expect(h.textContent).toContain("Assign to client");
+    },
+  );
   it("keeps a cross-role client's name and empty-tab guidance", async () => {
     const dto = state.dto as ClientWorkspace;
     dto.choice = { ...EMPTY_CHOICE, clientMode: "client", clientKind: "buyer", clientId: id(1) };

@@ -426,7 +426,7 @@ function useOwnCard(p: BuyerProfile, org: BuyerOrg, supplied?: Data) {
 }
 
 /** Seller-style folder-tab card (Listing view / Exclusive view) for the investor profile. */
-export function BuyerFolderCard({ p, org, d, view, onView, privateBody }: { p: BuyerProfile; org: BuyerOrg; d?: Data; view: View; onView: (v: View) => void; privateBody?: React.ReactNode }) {
+export function BuyerFolderCard({ p, org, d, view, onView, privateBody, onSelect }: { p: BuyerProfile; org: BuyerOrg; d?: Data; view: View; onView: (v: View) => void; privateBody?: React.ReactNode; onSelect?: () => void }) {
   return (
     <div>
       <div role="tablist" className="relative z-10 h-[58px]">
@@ -434,9 +434,9 @@ export function BuyerFolderCard({ p, org, d, view, onView, privateBody }: { p: B
         <FolderTab side="right" active={view === "private"} icon={<Lock className="h-4 w-4 shrink-0" />} title={setupText("Exclusive view")} sub={setupText("Shared after NDA")} open tone="green" onClick={() => onView("private")} />
       </div>
       {view === "public" ? (
-        <BuyerOwnerCardData p={p} org={org} d={d} mode="split" selected onClick={() => onView("public")} className="rounded-b-[14px] rounded-t-none border-accent" />
+        <BuyerOwnerCardData p={p} org={org} d={d} mode="split" selected onClick={onSelect ?? (() => onView("public"))} className="rounded-b-[14px] rounded-t-none border-accent" />
       ) : (
-        <BuyerOwnerCardData p={p} org={org} d={d} mode="split" selected onClick={() => onView("private")} className="rounded-b-[14px] rounded-t-none border-accent" exclusive />
+        <BuyerOwnerCardData p={p} org={org} d={d} mode="split" selected onClick={onSelect ?? (() => onView("private"))} className="rounded-b-[14px] rounded-t-none border-accent" exclusive />
       )}
     </div>
   );

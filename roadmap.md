@@ -1,3 +1,7 @@
+# Control My Company Grid and Split visibility tabs (Dec 28)
+- [x] Reuse shared seller/buyer cards and firm cards with independent per-profile Listing/Exclusive choices in every non-List view.
+- [x] 361 regressions pass (86 Control, 112 My Company, 141 card-click, 22 privacy); TypeScript/build and focused code/diff checks pass. Nine 1280px screens and 768px wrapping checked; fresh screenshot collection delivered. No profile/package/wizard changes.
+
 # Control My Company final mockup corrections (Dec 28)
 - [x] Correct Control-only Add, name/ref picker, wrapping filters/title, full-width group rows, firm wording and selected tabs.
 - [x] Restore shared Listing/Exclusive cards and details with first-profile selection; shared three-column Grid.

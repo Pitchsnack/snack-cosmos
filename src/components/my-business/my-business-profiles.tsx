@@ -254,7 +254,7 @@ export function RowLine({ label, children }: { label: string; children: React.Re
   );
 }
 
-export function BusinessCard({ s, view, onView }: { s: StartupListItem; view: View | null; onView: (v: View) => void }) {
+export function BusinessCard({ s, view, onView, onSelect }: { s: StartupListItem; view: View | null; onView: (v: View) => void; onSelect?: () => void }) {
   const { row } = useHiddenProfile(s.id);
   const [local, setLocal] = useState<View>("public");
   const v = view ?? local;
@@ -267,9 +267,9 @@ export function BusinessCard({ s, view, onView }: { s: StartupListItem; view: Vi
         <FolderTab side="right" active={v === "private"} icon={<Lock className="h-4 w-4 shrink-0" />} title={tr("Exclusive view")} sub={tr("Shared after NDA")} open={selected} tone="green" onClick={() => pick("private")} />
       </div>
       {v === "public" ? (
-        <SellerOwnerCardData s={s} row={row} selected={selected} onSelect={() => pick("public")} className="rounded-b-[14px] rounded-t-none" />
+        <SellerOwnerCardData s={s} row={row} selected={selected} onSelect={onSelect ?? (() => pick("public"))} className="rounded-b-[14px] rounded-t-none" />
       ) : (
-        <SellerOwnerCardData s={s} row={row} selected={selected} onSelect={() => pick("private")} className="rounded-b-[14px] rounded-t-none" exclusive />
+        <SellerOwnerCardData s={s} row={row} selected={selected} onSelect={onSelect ?? (() => pick("private"))} className="rounded-b-[14px] rounded-t-none" exclusive />
       )}
     </div>
   );

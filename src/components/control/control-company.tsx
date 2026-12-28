@@ -71,7 +71,7 @@ export function ControlCompany({ kind }: { kind: ClientKind }) {
     [sort, setSort] = useState("group"),
     [openGroups, setOpenGroups] = useState<string[]>([]),
     [selected, setSelected] = useState<string | null>(null),
-    [profileView, setProfileView] = useState<"public" | "private">("public"),
+    [cardViews, setCardViews] = useState<Record<string, "public" | "private">>({}),
     [move, setMove] = useState<ClientProfile | null>(null),
     [lead, setLead] = useState<ClientGroup | null>(null),
     [details, setDetails] = useState(false);
@@ -88,7 +88,7 @@ export function ControlCompany({ kind }: { kind: ClientKind }) {
   useEffect(() => {
     setOpenGroups([initialGroup]);
     setSelected(null);
-    setProfileView("public");
+    setCardViews({});
     setDetails(false);
   }, [
     kind,
@@ -148,6 +148,11 @@ export function ControlCompany({ kind }: { kind: ClientKind }) {
       (g) => g.root.id === d.choice.clientId && g.root.kind === d.choice.clientKind,
     );
   const activeId = filtered.find((p) => p.id === selected)?.id ?? filtered[0]?.id ?? null;
+  const viewFor = (id: string) => cardViews[id] ?? "public";
+  const setCardView = (id: string, view: "public" | "private") => {
+    setSelected(id);
+    setCardViews((previous) => ({ ...previous, [id]: view }));
+  };
   const pickerProfiles = profiles.map((p) => {
     const firm = kind === "advisor" ? firms.data?.find((f) => f.id === p.id) : null;
     const name =
@@ -229,14 +234,12 @@ export function ControlCompany({ kind }: { kind: ClientKind }) {
                 }
           }
         >
-          {mode === "profiles" && kind === "seller" && st ? (
+          {mode !== "list" && kind === "seller" && st ? (
             <BusinessCard
               s={st}
-              view={activeId === p.id ? profileView : null}
-              onView={(v) => {
-                setSelected(p.id);
-                setProfileView(v);
-              }}
+              view={viewFor(p.id)}
+              onSelect={() => opener.open(p.id)}
+              onView={(v) => setCardView(p.id, v)}
             />
           ) : kind === "seller" && st ? (
             <SellerOwnerCardData
@@ -249,13 +252,11 @@ export function ControlCompany({ kind }: { kind: ClientKind }) {
           ) : kind === "buyer" ? (
             <AdminInvestorProfiles
               ids={[p.id]}
-              part={mode === "profiles" ? "list" : "directory"}
+              part={mode === "list" ? "directory" : "list"}
+              folderCards={mode !== "list"}
               openId={activeId ?? undefined}
-              view={activeId === p.id ? profileView : "public"}
-              onView={(v) => {
-                setSelected(p.id);
-                setProfileView(v);
-              }}
+              view={viewFor(p.id)}
+              onView={(v) => setCardView(p.id, v)}
               mode={mode === "list" ? "list" : "grid"}
               onSelect={opener.open}
             />
@@ -269,36 +270,30 @@ export function ControlCompany({ kind }: { kind: ClientKind }) {
               />
             ) : (
               <>
-                {mode === "profiles" && (
+                {
                   <div role="tablist" className="relative z-10 h-[58px]">
                     <FolderTab
                       side="left"
-                      active={profileView === "public" || activeId !== p.id}
+                      active={viewFor(p.id) === "public"}
                       icon={<Eye className="h-4 w-4 shrink-0" />}
                       title={c("Listing view", "มุมมองประกาศ")}
                       sub={c("Seller and buyer preview", "ตัวอย่างสำหรับผู้ขายและผู้ซื้อ")}
                       open={activeId === p.id}
                       tone="indigo"
-                      onClick={() => {
-                        setSelected(p.id);
-                        setProfileView("public");
-                      }}
+                      onClick={() => setCardView(p.id, "public")}
                     />
                     <FolderTab
                       side="right"
-                      active={profileView === "private" && activeId === p.id}
+                      active={viewFor(p.id) === "private"}
                       icon={<Lock className="h-4 w-4 shrink-0" />}
                       title={c("Exclusive view", "มุมมองพิเศษ")}
                       sub={c("Shared after NDA", "แชร์หลังลงนาม NDA")}
                       open={activeId === p.id}
                       tone="green"
-                      onClick={() => {
-                        setSelected(p.id);
-                        setProfileView("private");
-                      }}
+                      onClick={() => setCardView(p.id, "private")}
                     />
                   </div>
-                )}
+                }
                 <FirmCard
                   f={f}
                   ownerStatus={advisorOwnerStatus(f)}
@@ -408,20 +403,65 @@ export function ControlCompany({ kind }: { kind: ClientKind }) {
     const st = sts.find((s) => s.id === id),
       f = firms.data?.find((f) => f.id === id);
     return kind === "seller" && st ? (
-      <SellerCompanyPanel key={id} s={st} view={profileView} onView={setProfileView} />
+      <SellerCompanyPanel key={id} s={st} view={viewFor(id)} onView={(v) => setCardView(id, v)} />
     ) : kind === "buyer" ? (
-      <AdminInvestorProfiles
-        ids={[id]}
-        openId={id}
-        part="panel"
-        view={profileView}
-        onView={setProfileView}
-      />
+      <div>
+        {viewFor(id) === "public" && (
+          <div
+            role="tablist"
+            aria-label={c("Profile visibility", "การแสดงโปรไฟล์")}
+            className="mb-3 flex gap-2"
+          >
+            <Button
+              role="tab"
+              aria-selected
+              variant="secondary"
+              onClick={() => setCardView(id, "public")}
+            >
+              {c("Listing view", "มุมมองประกาศ")}
+            </Button>
+            <Button
+              role="tab"
+              aria-selected={false}
+              variant="ghost"
+              onClick={() => setCardView(id, "private")}
+            >
+              {c("Exclusive view", "มุมมองพิเศษ")}
+            </Button>
+          </div>
+        )}
+        <AdminInvestorProfiles
+          ids={[id]}
+          openId={id}
+          part="panel"
+          view={viewFor(id)}
+          onView={(v) => setCardView(id, v)}
+        />
+      </div>
     ) : f ? (
       <div>
-        {mode === "profiles" && (
+        <div
+          role="tablist"
+          aria-label={c("Profile visibility", "การแสดงโปรไฟล์")}
+          className="mb-3 flex gap-2"
+        >
+          {(["public", "private"] as const).map((view) => (
+            <Button
+              key={view}
+              role="tab"
+              aria-selected={viewFor(id) === view}
+              variant={viewFor(id) === view ? "secondary" : "ghost"}
+              onClick={() => setCardView(id, view)}
+            >
+              {view === "public"
+                ? c("Listing view", "มุมมองประกาศ")
+                : c("Exclusive view", "มุมมองพิเศษ")}
+            </Button>
+          ))}
+        </div>
+        {mode !== "list" && (
           <span className="control-profile-view-label">
-            {profileView === "public"
+            {viewFor(id) === "public"
               ? c(
                   "Listing view · Seller and buyer preview",
                   "มุมมองประกาศ · ตัวอย่างสำหรับผู้ขายและผู้ซื้อ",
