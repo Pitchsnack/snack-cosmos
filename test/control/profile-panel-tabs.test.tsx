@@ -26,7 +26,7 @@ describe("Control shared profile panel tabs", () => {
       host.remove();
     },
   );
-  it("all ungrouped hosts reuse panel() without an outer tab row or Advisor label", () => {
+  it("all hosts including grouped Profiles and Split reuse inside-panel tabs without loose labels", () => {
     const control = source("control/control-company.tsx");
     const panel = control.slice(control.indexOf("const panel ="), control.indexOf("const list ="));
     expect(panel).not.toContain('role="tablist"');
@@ -36,8 +36,12 @@ describe("Control shared profile panel tabs", () => {
     );
     expect(control).toContain("panel(activeId)");
     expect(control).toContain("panel(opener.popupId)");
-    expect(panel).toContain("sharedPanel={!split}");
-    expect(panel).toMatch(/viewTabs=\{\s*split \? null/);
+    expect(panel).toContain("sharedPanel");
+    expect(panel).not.toContain("hideViewTabs");
+    expect(panel).not.toContain("split ? null");
+    expect(panel).toContain("viewTabs={<ProfileViewTabs");
+    expect(control).toContain("panel(current.id)");
+    expect(control).not.toContain("control-split-preview-label");
   });
   it("Buyer has one stable header above either body and keeps normal users opt-out", () => {
     const buyer = source("my-business/buyer-my-company.tsx");

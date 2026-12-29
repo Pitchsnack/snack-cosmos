@@ -664,12 +664,6 @@
 .control-split-panel > * + * {
   margin-top: 12px;
 }
-.control-split-preview-label {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--buyer-action-ink);
-  margin-bottom: 8px;
-}
 .control-client-contact {
   padding: 16px;
   border: 1px solid var(--border);

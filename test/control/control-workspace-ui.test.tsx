@@ -3,6 +3,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, it, expect, vi } from "vitest";
+import { ProfileViewTabs } from "@/components/my-business/profile-view-tabs";
 import {
   buildClientGroups,
   EMPTY_CHOICE,
@@ -70,7 +71,9 @@ vi.mock("@/components/advisor/advisor-my-company", () => ({
   useMyAdvisorFirms: () => ({
     data: (state.dto as ClientWorkspace)?.profiles?.filter((p) => p.kind === "advisor") ?? [],
   }),
-  FirmPanel: ({ f }: { f: ClientProfile }) => <div data-test-panel={f.id} />,
+  FirmPanel: ({ f, viewTabs }: { f: ClientProfile; viewTabs?: React.ReactNode }) => (
+    <div data-test-panel={f.id}>{viewTabs}</div>
+  ),
 }));
 vi.mock("@/components/advisor/advisor-firm-card", () => ({
   FirmCard: ({ f, onClick }: { f: ClientProfile; onClick: () => void }) => (
@@ -103,15 +106,21 @@ vi.mock("@/components/my-business/admin-investor-profiles", () => ({
     view,
     onView,
     folderCards,
+    sharedPanel,
+    hideViewTabs,
   }: {
     ids: string[];
     part: string;
-    view: string;
+    view: "public" | "private";
     folderCards: boolean;
+    sharedPanel?: boolean;
+    hideViewTabs?: boolean;
     onView: (v: "public" | "private") => void;
   }) =>
     part === "panel" ? (
-      <div data-test-panel={ids[0]} data-view={view} />
+      <div data-test-panel={ids[0]} data-view={view}>
+        {sharedPanel && !hideViewTabs && <ProfileViewTabs view={view} onView={onView} />}
+      </div>
     ) : folderCards ? (
       <div data-test-card={ids[0]} data-view={view}>
         <button onClick={() => onView("public")}>Listing view</button>
@@ -154,8 +163,20 @@ vi.mock("@/components/my-business/my-business-profiles", () => ({
       {title}
     </button>
   ),
-  SellerCompanyPanel: ({ s, view }: { s: ClientProfile; view: string }) => (
-    <div data-test-panel={s.id} data-view={view} />
+  SellerCompanyPanel: ({
+    s,
+    view,
+    onView,
+    hideViewTabs,
+  }: {
+    s: ClientProfile;
+    view: "public" | "private";
+    onView: (view: "public" | "private") => void;
+    hideViewTabs?: boolean;
+  }) => (
+    <div data-test-panel={s.id} data-view={view}>
+      {!hideViewTabs && <ProfileViewTabs view={view} onView={onView} />}
+    </div>
   ),
 }));
 import { StandardCardOwnerExtras } from "@/components/marketplace/standard-card-owner-extras";
@@ -481,10 +502,9 @@ describe("Control-only workspace UI", () => {
       expect(h.querySelector("[data-test-panel]")?.getAttribute("data-test-panel")).toBe(id(30));
       if (kind !== "advisor")
         expect(h.querySelector("[data-test-panel]")?.getAttribute("data-view")).toBe("private");
-      else
-        expect(h.querySelector(".control-split-preview-label")?.textContent).toBe(
-          "EXCLUSIVE VIEW · AFTER NDA",
-        );
+      expect(h.querySelector('[data-test-panel] [aria-selected="true"]')?.textContent).toBe(
+        "Exclusive view",
+      );
       expect(h.textContent).toContain("Assign to client");
     },
   );
@@ -527,7 +547,10 @@ describe("Control-only workspace UI", () => {
         h.querySelector('[data-company-selected="true"]')?.getAttribute("data-client-profile"),
       ).toBe(id(20));
       expect(h.querySelector("[data-test-panel]")?.getAttribute("data-test-panel")).toBe(id(20));
-      expect(h.querySelector('.control-split-panel [role="tablist"]')).toBeNull();
+      expect(h.querySelectorAll('.control-split-panel [role="tablist"]')).toHaveLength(1);
+      expect(h.querySelector('.control-split-panel [aria-selected="true"]')?.textContent).toBe(
+        "Listing view",
+      );
       expect(h.querySelector("[data-control-preview] .control-client-contact")).toBeNull();
       expect(
         h.querySelector(".control-split-panel > .control-client-contact")?.textContent,
@@ -538,9 +561,23 @@ describe("Control-only workspace UI", () => {
           .find((b) => b.textContent === "Exclusive view")!
           .click(),
       );
-      expect(h.querySelector(".control-split-preview-label")?.textContent).toBe(
-        "EXCLUSIVE VIEW · AFTER NDA",
+      expect(h.querySelector('.control-split-panel [aria-selected="true"]')?.textContent).toBe(
+        "Exclusive view",
       );
+      const panelTabs = h.querySelector('[data-test-panel] [role="tablist"]')!;
+      await act(async () =>
+        [...panelTabs.querySelectorAll<HTMLButtonElement>("button")]
+          .find((b) => b.textContent === "Listing view")!
+          .click(),
+      );
+      expect(h.querySelector('.control-split-panel [aria-selected="true"]')?.textContent).toBe(
+        "Listing view",
+      );
+      if (kind === "advisor")
+        expect(first.querySelector('[aria-selected="true"]')?.textContent).toBe("Listing view");
+      else
+        expect(first.querySelector("[data-test-card]")?.getAttribute("data-view")).toBe("public");
+      expect(h.querySelector(".control-split-preview-label")).toBeNull();
       await open("Company 10");
       expect(h.querySelectorAll('.control-group-toggle[aria-expanded="true"]')).toHaveLength(1);
       expect(

@@ -395,7 +395,7 @@ export function ControlCompany({ kind }: { kind: ClientKind }) {
                     className="control-split-panel"
                     key={`${current.id}:${viewFor(current.id)}`}
                   >
-                    <div data-control-preview>{panel(current.id, true)}</div>
+                    <div data-control-preview>{panel(current.id)}</div>
                     <ClientContact
                       profile={current}
                       group={d.groups.find((g) => g.key === rootKey(current))}
@@ -409,52 +409,30 @@ export function ControlCompany({ kind }: { kind: ClientKind }) {
           : items(ps))}
     </section>
   );
-  const panel = (id: string | null, split = false) => {
+  const panel = (id: string | null) => {
     if (!id)
       return <p className="p-6 text-muted-foreground">{c("Choose a profile", "เลือกโปรไฟล์")}</p>;
     const st = sts.find((s) => s.id === id),
       f = firms.data?.find((f) => f.id === id);
     const content =
       kind === "seller" && st ? (
-        <SellerCompanyPanel
-          hideViewTabs={split}
-          key={id}
-          s={st}
-          view={viewFor(id)}
-          onView={(v) => setCardView(id, v)}
-        />
+        <SellerCompanyPanel key={id} s={st} view={viewFor(id)} onView={(v) => setCardView(id, v)} />
       ) : kind === "buyer" ? (
         <AdminInvestorProfiles
           ids={[id]}
           openId={id}
           part="panel"
-          sharedPanel={!split}
-          hideViewTabs={split}
+          sharedPanel
           view={viewFor(id)}
           onView={(v) => setCardView(id, v)}
         />
       ) : f ? (
         <FirmPanel
           f={f}
-          viewTabs={
-            split ? null : <ProfileViewTabs view={viewFor(id)} onView={(v) => setCardView(id, v)} />
-          }
+          viewTabs={<ProfileViewTabs view={viewFor(id)} onView={(v) => setCardView(id, v)} />}
         />
       ) : null;
-    return split ? (
-      <>
-        <div className="control-split-preview-label">
-          {viewFor(id) === "private"
-            ? c("EXCLUSIVE VIEW · AFTER NDA", "มุมมองพิเศษ · หลังลงนาม NDA")
-            : kind === "seller"
-              ? c("LISTING VIEW · BUYER PREVIEW", "มุมมองประกาศ · ตัวอย่างสำหรับผู้ซื้อ")
-              : c("LISTING VIEW · SELLER PREVIEW", "มุมมองประกาศ · ตัวอย่างสำหรับผู้ขาย")}
-        </div>
-        {content}
-      </>
-    ) : (
-      content
-    );
+    return content;
   };
   const list =
     d.choice.clientMode !== "all" || sort !== "group" ? (

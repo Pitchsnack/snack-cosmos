@@ -1,3 +1,7 @@
+# Standard Control panel tabs in every sort
+- [x] Show inside-box Listing/Exclusive tabs in grouped Profiles and Split on Seller/Buyer/Advisor; synchronize with card tabs, preserve full-width bars, scrolling and private contacts.
+- [x] 397 tests pass, one opt-in skipped; TypeScript/build, focused ESLint/Prettier and diff checks pass. All six real grouped pages checked for inside-box tabs, two-way card synchronization, aligned columns and private contacts; no records or packages changed.
+
 # Control profile panel tabs inside the white box
 - [x] Share Seller-style tabs inside Buyer/Advisor cards; stable Buyer header, no outer Advisor label.
 - [x] 397 regressions pass (122 Control, 112 My Company, 141 card-click, 22 privacy), one opt-in test skipped. Real 1280px Profiles/Buyer view switching/Grid pop-ups/ungrouped and grouped Split checked; gallery delivered. Build/TypeScript and focused lint/diff checks pass; no records or packages changed.
