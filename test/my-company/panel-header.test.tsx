@@ -75,11 +75,11 @@ describe("My Company three-line panel headers", () => {
     expect(host.querySelector("h2")?.className).toContain("line-clamp-2");
     expect(host.querySelector("h2")?.getAttribute("title")).toBe(title);
     const css = source("src/styles/control-clients.css");
-    expect(css).toMatch(/\.company-panel-name\s*\{[^}]*font-size: 34px;[^}]*line-height: 1\.15;/s);
+    expect(css).toMatch(/\.company-panel-name\s*\{[^}]*font-size: 24px;[^}]*line-height: 1\.25;/s);
     expect(css).toMatch(
       /\.company-panel-reference\s*\{[^}]*font-size: 12px;[^}]*line-height: 1\.4;[^}]*font-variant-numeric: tabular-nums;/s,
     );
-    expect(css).toMatch(/\.company-panel-meta\s*\{[^}]*font-size: 16\.5px;/s);
+    expect(css).toMatch(/\.company-panel-meta\s*\{[^}]*font-size: 15px;/s);
     expect(css).toMatch(/\.control-panel-head\s*\{[^}]*align-items: center;/s);
   });
   it("normal and Control role hosts pass refs separately and use the shared identity", () => {
