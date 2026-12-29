@@ -3,10 +3,30 @@ import { CARD_COLUMN_GRID } from "@/components/my-business/card-column";
 import { cn } from "@/lib/utils";
 
 /** Shared presentation boundary; profile hosts retain all selection and access decisions. */
-export function CompanyScrollLayout({ list, panel, listLabel, panelLabel, selectedKey, resetKey = "", mode = "profiles", className, listClassName, panelClassName }: {
-  list: ReactNode; panel: ReactNode; listLabel: string; panelLabel: string;
-  selectedKey?: string | null; resetKey?: string; mode?: string;
-  className?: string; listClassName?: string; panelClassName?: string;
+export function CompanyScrollLayout({
+  list,
+  panel,
+  listLabel,
+  panelLabel,
+  selectedKey,
+  resetKey = "",
+  mode = "profiles",
+  pageScroll = false,
+  className,
+  listClassName,
+  panelClassName,
+}: {
+  list: ReactNode;
+  panel: ReactNode;
+  listLabel: string;
+  panelLabel: string;
+  selectedKey?: string | null;
+  resetKey?: string;
+  mode?: string;
+  className?: string;
+  listClassName?: string;
+  panelClassName?: string;
+  pageScroll?: boolean;
 }) {
   const root = useRef<HTMLDivElement>(null);
   const left = useRef<HTMLDivElement>(null);
@@ -21,10 +41,13 @@ export function CompanyScrollLayout({ list, panel, listLabel, panelLabel, select
     const main = el.closest("main");
     const media = window.matchMedia("(min-width: 1024px)");
     const measure = () => {
-      const enabled = media.matches;
+      const enabled = media.matches && !pageScroll;
       main?.classList.toggle("company-scroll-page", enabled);
       if (enabled) {
-        el.style.setProperty("--company-scroll-height", `${Math.max(0, window.innerHeight - el.getBoundingClientRect().top - 16)}px`);
+        el.style.setProperty(
+          "--company-scroll-height",
+          `${Math.max(0, window.innerHeight - el.getBoundingClientRect().top - 16)}px`,
+        );
       } else el.style.removeProperty("--company-scroll-height");
     };
     measure();
@@ -39,7 +62,7 @@ export function CompanyScrollLayout({ list, panel, listLabel, panelLabel, select
       media.removeEventListener("change", measure);
       main?.classList.remove("company-scroll-page");
     };
-  }, []);
+  }, [pageScroll]);
 
   useEffect(() => {
     if (!window.matchMedia("(min-width: 1024px)").matches) return;
@@ -62,20 +85,42 @@ export function CompanyScrollLayout({ list, panel, listLabel, panelLabel, select
     }
   }, [selectedKey, resetKey, mode]);
 
-  return <div ref={root} className={cn("company-scroll-layout grid", CARD_COLUMN_GRID, className)}>
-    <div ref={left} tabIndex={0} role="region" aria-label={listLabel} className={cn("company-scroll-list min-w-0", listClassName)} onKeyDown={(event) => {
-      if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
-      requestAnimationFrame(() => {
-        const focused = document.activeElement;
-        const area = left.current;
-        if (focused instanceof HTMLElement && area?.contains(focused) && focused !== area) {
-          const a = area.getBoundingClientRect();
-          const f = focused.getBoundingClientRect();
-          if (f.bottom > a.bottom) area.scrollTop += f.bottom - a.bottom;
-          else if (f.top < a.top) area.scrollTop += f.top - a.top;
-        }
-      });
-    }}>{list}</div>
-    <section ref={right} tabIndex={0} aria-label={panelLabel} className={cn("company-scroll-panel min-w-0 self-start", panelClassName)}>{panel}</section>
-  </div>;
+  return (
+    <div
+      ref={root}
+      data-company-page-scroll={pageScroll ? "true" : undefined}
+      className={cn("company-scroll-layout grid", CARD_COLUMN_GRID, className)}
+    >
+      <div
+        ref={left}
+        tabIndex={0}
+        role="region"
+        aria-label={listLabel}
+        className={cn("company-scroll-list min-w-0", listClassName)}
+        onKeyDown={(event) => {
+          if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+          requestAnimationFrame(() => {
+            const focused = document.activeElement;
+            const area = left.current;
+            if (focused instanceof HTMLElement && area?.contains(focused) && focused !== area) {
+              const a = area.getBoundingClientRect();
+              const f = focused.getBoundingClientRect();
+              if (f.bottom > a.bottom) area.scrollTop += f.bottom - a.bottom;
+              else if (f.top < a.top) area.scrollTop += f.top - a.top;
+            }
+          });
+        }}
+      >
+        {list}
+      </div>
+      <section
+        ref={right}
+        tabIndex={0}
+        aria-label={panelLabel}
+        className={cn("company-scroll-panel min-w-0 self-start", panelClassName)}
+      >
+        {panel}
+      </section>
+    </div>
+  );
 }

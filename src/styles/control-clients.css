@@ -724,6 +724,13 @@
     scrollbar-color: var(--muted-foreground) var(--muted);
     padding-right: 8px;
   }
+  /* Grouped sections keep their own columns while the outer page remains scrollable. */
+  .control-company .control-split-body .control-split-list,
+  .control-company .control-split-body .control-split-panel {
+    height: clamp(560px, 65vh, 900px);
+    max-height: clamp(560px, 65vh, 900px);
+    overflow-y: scroll;
+  }
 }
 
 /* One Control two-column standard, independent of sort and persona. */

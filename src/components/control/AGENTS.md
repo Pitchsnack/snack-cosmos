@@ -2,3 +2,4 @@
 - Keep a deal's own company identity separate from its client-group label; grouping must not replace the company chip.
 - Control My Company Profiles/Split share one CompanyScrollLayout host; shared ProfilePanelHead owns stable identity and the tab row owns extra actions, so sort/persona changes cannot restore owner-header variants.
 - Two-column widths come only from CARD_COLUMN_GRID; control CSS sets no template or width on the layout host, and my-company-toolbar.test.ts plus control_card_column.py lock 416px.
+- Grouped Profiles/Split pass pageScroll to CompanyScrollLayout: the outer page stays scrollable and grouped columns chain at their edges; ungrouped views keep the viewport lock.

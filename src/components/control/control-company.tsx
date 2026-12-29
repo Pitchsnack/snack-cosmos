@@ -417,6 +417,7 @@ export function ControlCompany({ kind }: { kind: ClientKind }) {
   ) => (
     <CompanyScrollLayout
       mode={mode}
+      pageScroll={grouped}
       className={grouped ? "control-split-body" : "control-two-columns"}
       listClassName="control-split-list"
       panelClassName="control-split-panel"

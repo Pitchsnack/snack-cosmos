@@ -52,4 +52,15 @@ describe("Control toolbar integration boundaries", () => {
     const host = readFileSync("src/components/control/control-company.tsx", "utf8");
     expect(host).not.toMatch(/grid-cols-\[minmax\(/);
   });
+  it("locks only ungrouped two-column views to the viewport", () => {
+    const host = readFileSync("src/components/control/control-company.tsx", "utf8");
+    expect(host).toContain("pageScroll={grouped}");
+    const layout = readFileSync("src/components/my-business/company-scroll-layout.tsx", "utf8");
+    expect(layout).toContain("const enabled = media.matches && !pageScroll;");
+    const css = readFileSync("src/styles/my-company-scroll.css", "utf8");
+    expect(css).toContain(
+      '.company-scroll-layout[data-company-page-scroll="true"] { height: auto; }',
+    );
+    expect(css).toContain("overscroll-behavior-y: auto");
+  });
 });
