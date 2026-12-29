@@ -12,9 +12,7 @@ export const REPORT_MIN_WIDTH = 1040;
 /** The Expand button that belongs to this report, if its place has one. The larger box itself never has one. */
 function expandFor(el: HTMLElement | null) {
   if (!el || el.closest(".hub-expand")) return null;
-  return (
-    el.closest(".hub-report")?.querySelector<HTMLButtonElement>(":scope>.hub-expand-btn") ?? null
-  );
+  return el.closest(".hub-report")?.querySelector<HTMLButtonElement>(".hub-expand-btn") ?? null;
 }
 
 /**

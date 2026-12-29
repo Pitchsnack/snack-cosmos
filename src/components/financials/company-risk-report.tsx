@@ -50,7 +50,7 @@ function Tile({ label, value, ok, safe }: { label: string; value: string; ok: bo
   );
 }
 
-export function CompanyRiskReport({ startupId }: { startupId: string }) {
+export function CompanyRiskReport({ startupId, adminScreen = false }: { startupId: string; adminScreen?: boolean }) {
   const fetchFin = useServerFn(getStartupFinancials);
   const { data, isLoading } = useQuery({ queryKey: financialsQueryKey(startupId), queryFn: () => fetchFin({ data: { startupId } }), staleTime: FINANCIALS_STALE_TIME });
   const [tab, setTab] = useState<Tab>("sum");
@@ -69,9 +69,9 @@ export function CompanyRiskReport({ startupId }: { startupId: string }) {
           <h1 className="text-[25px] font-bold tracking-[-0.015em] text-[#122B54]">Company Risk</h1>
           <p className="mt-0.5 text-[13px] text-muted-foreground">Juristic Name : {name} · liquidity and debt · FY{r.year}</p>
         </div>
-        <button type="button" onClick={() => window.print()} className="ml-auto inline-flex items-center gap-2 rounded-[9px] border border-[#E5E7EB] bg-white px-3.5 py-2 text-[13px] font-semibold text-[#0F1B33]">
+        {adminScreen && <button type="button" onClick={() => window.print()} className="ml-auto inline-flex items-center gap-2 rounded-[9px] border border-[#E5E7EB] bg-white px-3.5 py-2 text-[13px] font-semibold text-[#0F1B33]">
           <Download className="h-[15px] w-[15px] text-muted-foreground" />Download PDF
-        </button>
+        </button>}
       </div>
 
       <div role="tablist" className="flex gap-5 border-b border-[#E5E7EB]">

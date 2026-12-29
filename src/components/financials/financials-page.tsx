@@ -24,6 +24,7 @@ import { ValuationTab } from "@/components/financials/valuation-tab";
 import { CompanyRiskReport } from "@/components/financials/company-risk-report";
 import { FinancialsOverview } from "@/components/financials/financials-overview";
 import { ReportScroll } from "@/components/reports/report-scroll";
+import { isAdminReportScreen, useReportHeaderExpand } from "@/components/reports/touch-report";
 import { FinancialsEdit } from "@/components/financials/financials-edit";
 import { FinIcon } from "@/components/financials/fin-icon";
 import { CASH_FLOW_SECTIONS, INCOME_ROWS, POSITION_ROWS, fmtCapital } from "@/lib/financials";
@@ -72,6 +73,8 @@ export function StartupFinancialsPage({
   initialProfileEdit?: boolean;
 }) {
   const { language } = useTranslation();
+  const adminScreen = isAdminReportScreen({ workspace, readOnly });
+  const expand = useReportHeaderExpand();
   const fetchFinancials = useServerFn(getStartupFinancials);
   const clearFinancials = useServerFn(clearStartupFinancials);
   const enrichFinancials = useServerFn(autoEnrichFinancials);
@@ -147,7 +150,13 @@ export function StartupFinancialsPage({
       await queryClient.invalidateQueries({ queryKey: ["company-info-th", id] });
       setYear(undefined);
       toast.success(`Refreshed ${result.years.length} fiscal year(s) from DBD.`, { id: toastId });
-      return (result.years as any[])
+      return (
+        result.years as Array<{
+          fiscalYear?: unknown;
+          fiscal_year?: unknown;
+          year?: unknown;
+        } | null>
+      )
         .map((y) => Number(y?.fiscalYear ?? y?.fiscal_year ?? y?.year))
         .filter(Boolean);
     } catch (e) {
@@ -217,10 +226,14 @@ export function StartupFinancialsPage({
       {(isControl || queued) && <RegisterJobStatus reg={data.profile.registeredNumber} />}
       <div
         className={
-          embedded ? "flex flex-wrap items-center gap-3" : "flex flex-wrap items-start gap-3"
+          !adminScreen
+            ? "report-title-row flex flex-wrap items-center gap-3"
+            : embedded
+              ? "flex flex-wrap items-center gap-3"
+              : "flex flex-wrap items-start gap-3"
         }
       >
-        <div className="min-w-0">
+        <div className={adminScreen ? "min-w-0" : "min-w-0 flex-1"}>
           {!embedded && (
             <Button asChild variant="ghost" size="sm" className="-ml-2 mb-1 text-muted-foreground">
               <Link to={backTo} search={{ panel: id } as never}>
@@ -241,7 +254,13 @@ export function StartupFinancialsPage({
             {sortedYears.length ? ` · Summary for ${range}` : ""}
           </p>
         </div>
-        <div className="ml-auto flex items-center gap-2">
+        <div
+          className={
+            adminScreen
+              ? "ml-auto flex items-center gap-2"
+              : "report-title-actions ml-auto flex flex-wrap items-center gap-2"
+          }
+        >
           <Badge variant="outline">Unit : Baht ({data.currency})</Badge>
           {sortedYears.length > 0 && (
             <DropdownMenu>
@@ -264,14 +283,17 @@ export function StartupFinancialsPage({
               </DropdownMenuContent>
             </DropdownMenu>
           )}
-          <button
-            type="button"
-            onClick={() => window.print()}
-            className="inline-flex items-center gap-2 rounded-[9px] border border-[#E5E7EB] bg-white px-3.5 py-2 text-[13px] font-semibold text-[#0F1B33]"
-          >
-            <FinIcon name="download" className="h-[15px] w-[15px] text-muted-foreground" />
-            Export PDF
-          </button>
+          {adminScreen && (
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="inline-flex items-center gap-2 rounded-[9px] border border-[#E5E7EB] bg-white px-3.5 py-2 text-[13px] font-semibold text-[#0F1B33]"
+            >
+              <FinIcon name="download" className="h-[15px] w-[15px] text-muted-foreground" />
+              Export PDF
+            </button>
+          )}
+          {!adminScreen && expand}
           {canManage && (
             <Button
               size="sm"

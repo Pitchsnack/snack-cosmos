@@ -80,6 +80,22 @@
   padding-right: 64px;
   margin-bottom: 18px;
 }
+.reports-hub:not([data-mode="admin"]) > .hub-header {
+  align-items: center;
+}
+.reports-hub:not([data-mode="admin"]) > .hub-header > .hub-actions:empty {
+  display: none;
+}
+.report-title-row .report-title-actions {
+  margin-left: auto;
+}
+.report-title-actions .hub-expand-btn {
+  position: static;
+  flex-shrink: 0;
+}
+.hub-report[data-inline-expand="true"] {
+  padding-top: 0;
+}
 .hub-tile {
   width: 52px;
   height: 52px;

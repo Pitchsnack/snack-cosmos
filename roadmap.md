@@ -1,3 +1,7 @@
+# Admin-only report PDF buttons (Dec 29)
+- [x] Remove marketplace PDF actions and align report headers; preserve Admin and printing/sharing.
+- [x] 84 report tests pass; automatic TypeScript/build, focused ESLint (no errors), formatting and diff checks pass. Existing lint warnings remain. No sign-in, browser checks, screenshots, database or package changes.
+
 # Desktop whole-table Expand (Dec 29)
 - [x] Window-wide desktop Expand and first-fitting statement layouts, preserving tablets/Admin/PDF.
 - [x] 71 tests pass (10 desktop, 17 tablet, 21 financial rules, 23 seller deal reports); automatic TypeScript/build, focused ESLint, Prettier and diff checks pass. No sign-in, app browser checks or screenshots; actual live-data scales remain unmeasured as requested.

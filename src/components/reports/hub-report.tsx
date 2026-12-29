@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { useHubCopy } from "./hub-copy";
 import { ReportScroll } from "./report-scroll";
 import { CreditRiskReport } from "./credit-risk-report";
+import { isAdminReportScreen } from "./touch-report";
 
 export type HubReportProps = {
   hub: HubData;
@@ -235,6 +236,7 @@ function HubReportContent({ hub, row, tab: tabProp, onTab }: HubReportProps) {
   return (
     <FinancialReportHeader
       data={f}
+      adminScreen={isAdminReportScreen({ mode: hub.mode })}
       report={row.key === "pnl" ? "pnl" : "statements"}
       tab={tab}
       onTab={setTab}

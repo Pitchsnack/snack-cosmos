@@ -132,6 +132,39 @@ describe("Touch tablet report contract", () => {
     expect(expand).toHaveBeenCalledOnce();
     expect(host.querySelector(".statement-expand")).toBeNull();
   });
+  it.each([false, true])(
+    "inline header Expand still fits and opens the report (touch: %s)",
+    (enabled) => {
+      const expand = vi.fn();
+      act(() =>
+        root.render(
+          <TouchReportContext.Provider value={{ ...context(), enabled }}>
+            <section className="hub-report">
+              <header>
+                <div className="report-title-actions">
+                  <button className="hub-expand-btn" onClick={expand}>
+                    Expand
+                  </button>
+                </div>
+              </header>
+              <ReportScroll>
+                <table>
+                  <tbody>
+                    <tr>
+                      <td>Figure</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </ReportScroll>
+            </section>
+          </TouchReportContext.Provider>,
+        ),
+      );
+      expect(host.querySelector(".rs-wrap[data-fit]")).not.toBeNull();
+      click(host.querySelector("td")!);
+      expect(expand).toHaveBeenCalledOnce();
+    },
+  );
   it("all three statements have the second Expand, sharing the same action and tab updates", () => {
     const ctx = context();
     act(() =>

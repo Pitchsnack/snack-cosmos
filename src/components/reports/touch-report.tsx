@@ -1,4 +1,20 @@
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+
+/** Screen identity, not the signed-in person's Control role, owns PDF actions. */
+export function isAdminReportScreen({
+  mode,
+  workspace,
+  readOnly = false,
+}: {
+  mode?: string;
+  workspace?: string;
+  readOnly?: boolean;
+}) {
+  return mode !== undefined ? mode === "admin" : workspace === "startups" && !readOnly;
+}
+
+export const ReportHeaderExpandContext = createContext<ReactNode>(null);
+export const useReportHeaderExpand = () => useContext(ReportHeaderExpandContext);
 
 export const TOUCH_TABLET_QUERY =
   "screen and (hover: none) and (pointer: coarse) and (min-width: 601px)";

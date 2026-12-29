@@ -10,7 +10,11 @@ import { RatiosTable } from "./ratios-table";
 import { FinancialsOverview } from "./financials-overview";
 import { CompanyProfileCard } from "./company-profile-card";
 import { ReportScroll } from "@/components/reports/report-scroll";
-import { useReportScale, useTouchReport } from "@/components/reports/touch-report";
+import {
+  useReportHeaderExpand,
+  useReportScale,
+  useTouchReport,
+} from "@/components/reports/touch-report";
 import { Maximize2 } from "lucide-react";
 
 /** Same filed data and views in every report host; print includes every section, not just the open tab. */
@@ -209,10 +213,12 @@ export function FinancialReportView({
 export function FinancialReportHeader({
   data,
   report,
+  adminScreen = false,
   children,
   tab,
   onTab,
 }: {
+  adminScreen?: boolean;
   data: StartupFinancials;
   report: "statements" | "pnl";
   children?: React.ReactNode;
@@ -222,6 +228,7 @@ export function FinancialReportHeader({
   const { language } = useTranslation();
   const th = language === "th";
   const touch = useTouchReport();
+  const expand = useReportHeaderExpand();
   const [year, setYear] = useState<number | undefined>();
   const years = [...data.years].sort((a, b) => a - b);
   const activeYear = year ?? years.at(-1);
@@ -249,7 +256,13 @@ export function FinancialReportHeader({
     );
   return (
     <article className="space-y-4">
-      <header className="flex flex-wrap items-center gap-3 pr-28">
+      <header
+        className={
+          adminScreen
+            ? "flex flex-wrap items-center gap-3 pr-28"
+            : "report-title-row flex flex-wrap items-center gap-3"
+        }
+      >
         <div className="min-w-0 flex-1">
           <h2>
             {report === "statements"
@@ -266,28 +279,37 @@ export function FinancialReportHeader({
             {years.length ? ` · ${th ? "สรุปปี" : "Summary for"} ${years[0]}–${years.at(-1)}` : ""}
           </p>
         </div>
-        <span className="text-sm text-muted-foreground">
-          {th ? "หน่วย : บาท" : "Unit : Baht"} ({data.currency})
-        </span>
-        <select
-          aria-label={th ? "ปีบัญชี" : "Fiscal year"}
-          className="financial-screen-controls rounded-md border border-border bg-card p-2 text-sm"
-          value={activeYear ?? ""}
-          onChange={(e) => setYear(Number(e.target.value))}
+        <div
+          className={
+            adminScreen ? "contents" : "report-title-actions flex flex-wrap items-center gap-3"
+          }
         >
-          {years.map((y) => (
-            <option key={y} value={y}>
-              {th ? y + 543 : y}
-            </option>
-          ))}
-        </select>
-        <Button
-          className="financial-screen-controls"
-          variant="outline"
-          onClick={() => window.print()}
-        >
-          {th ? "ส่งออก PDF" : "Export PDF"}
-        </Button>
+          <span className="text-sm text-muted-foreground">
+            {th ? "หน่วย : บาท" : "Unit : Baht"} ({data.currency})
+          </span>
+          <select
+            aria-label={th ? "ปีบัญชี" : "Fiscal year"}
+            className="financial-screen-controls rounded-md border border-border bg-card p-2 text-sm"
+            value={activeYear ?? ""}
+            onChange={(e) => setYear(Number(e.target.value))}
+          >
+            {years.map((y) => (
+              <option key={y} value={y}>
+                {th ? y + 543 : y}
+              </option>
+            ))}
+          </select>
+          {adminScreen && (
+            <Button
+              className="financial-screen-controls"
+              variant="outline"
+              onClick={() => window.print()}
+            >
+              {th ? "ส่งออก PDF" : "Export PDF"}
+            </Button>
+          )}
+          {!touch.expanded && expand}
+        </div>
       </header>
       <ReportScroll expandHint>
         <CompanyProfileCard

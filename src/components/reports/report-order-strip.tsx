@@ -9,9 +9,10 @@ import { dayMonth, dayMonthTime, useStartupReportOrders, type ReportOrder } from
 
 /** One strip above the Financials / Valuation tab body: Paid · Generated · Published. */
 export function ReportOrderStrip({
-  startupId, kind, regNo, onGenerate, onEdit,
+  startupId, kind, regNo, onGenerate, onEdit, adminScreen = false,
 }: {
   startupId: string;
+  adminScreen?: boolean;
   kind: "financials" | "valuation";
   regNo?: string | null;
   /** Runs the DBD extraction; resolves with the fiscal years filled, or null on failure. */
@@ -103,7 +104,7 @@ export function ReportOrderStrip({
             <button type="button" disabled={publish.isPending} onClick={() => publish.mutate()}
               className="rounded-lg bg-sidebar px-3.5 py-2 text-[13px] font-semibold text-sidebar-foreground disabled:opacity-50">Verify & publish</button>
           )}
-          {step === 3 && (
+          {adminScreen && step === 3 && (
             <button type="button" onClick={() => window.print()} className="rounded-lg border border-border bg-background px-3.5 py-2 text-[13px] font-semibold">Download PDF</button>
           )}
         </div>
