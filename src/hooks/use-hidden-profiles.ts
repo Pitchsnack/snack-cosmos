@@ -16,9 +16,9 @@ import { useHasSession } from "@/hooks/use-has-session";
 
 const KEY = ["hidden-profiles"] as const;
 
-export function useHiddenProfiles() {
+export function useHiddenProfiles(on = true) {
   const fn = useServerFn(listHiddenProfiles);
-  const enabled = useHasSession();
+  const enabled = useHasSession() && on;
   const q = useQuery({ queryKey: KEY, queryFn: () => fn(), enabled, staleTime: 30_000 });
   const byStartup = useMemo(() => {
     const m = new Map<string, HiddenProfileRow>();

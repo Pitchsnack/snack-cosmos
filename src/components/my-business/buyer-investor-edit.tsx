@@ -52,10 +52,10 @@ import { listAssignableTenants } from "@/lib/tenants.functions";
 import { listAssignableUsers } from "@/lib/startup-ownership.functions";
 import { useSessionContext } from "@/hooks/use-session-context";
 import { REGION_OPTIONS, regionForCountry } from "@/lib/country-region";
+import { buyerInvestorKey } from "./buyer-detail-loader";
 
 export const BUYER_INVESTOR_KEY = ["buyer-investor", "me"];
-/** One investor profile by id (the wizard, Buyer › My Company with several profiles). */
-export const buyerInvestorKey = (id: string) => ["buyer-investor", "id", id];
+export { buyerInvestorKey };
 
 // Same taxonomies as Investors Directory › Edit investor.
 export const INVESTOR_CLASSIFICATIONS = [INDIVIDUAL_TYPE, "Angel", "Venture Capital", "Private Equity", "Corporate VC", "Family Office", "Corporate Enterprise", "Sovereign Fund", "Incubator/Accelerator"];

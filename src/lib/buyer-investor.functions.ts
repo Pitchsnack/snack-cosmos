@@ -221,21 +221,47 @@ export const getMyBuyerInvestor = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => loadBuyerData(context, { ...(await ensureLinked(context.userId)), extra: false }));
 
+async function buyerById(context: { userId: string }, id: string) {
+  try { return { ok: true as const, data: await loadBuyerData(context, await resolveBuyer(context.userId, id)) }; }
+  catch (e) {
+    if ((e as Error).message === "This profile isn't yours.") {
+      // A deleted (or never-existing) profile is "not found", not a permission problem.
+      const sb = await admin();
+      const { data: inv } = await sb.from("investors").select("id").eq("id", id).maybeSingle();
+      return { ok: false as const, data: null, missing: !inv };
+    }
+    throw e;
+  }
+}
+
 /** The buyer wizard and Buyer › My Company: one investor profile by id, owner checked here. */
 export const getBuyerInvestorById = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => z.object({ id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => buyerById(context, data.id));
+
+/**
+ * Control › My Company: the investor profiles of the cards on screen in one request.
+ * Every id passes the same owner check as getBuyerInvestorById; one profile that
+ * cannot be read is marked failed and never hides the others.
+ */
+export const getBuyerInvestorsByIds = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ ids: z.array(z.string().uuid()).min(1).max(200) }).parse(d))
   .handler(async ({ data, context }) => {
-    try { return { ok: true as const, data: await loadBuyerData(context, await resolveBuyer(context.userId, data.id)) }; }
-    catch (e) {
-      if ((e as Error).message === "This profile isn't yours.") {
-        // A deleted (or never-existing) profile is "not found", not a permission problem.
-        const sb = await admin();
-        const { data: inv } = await sb.from("investors").select("id").eq("id", data.id).maybeSingle();
-        return { ok: false as const, data: null, missing: !inv };
-      }
-      throw e;
+    const ids = [...new Set(data.ids)];
+    const items: Record<string, Awaited<ReturnType<typeof buyerById>> | { ok: false; data: null; failed: true }> = {};
+    // A few profiles at a time: each one makes several reads of its own.
+    for (let at = 0; at < ids.length; at += 4) {
+      await Promise.all(ids.slice(at, at + 4).map(async (id) => {
+        try { items[id] = await buyerById(context, id); }
+        catch (e) {
+          console.error("Investor profile could not be loaded", id, (e as Error).message);
+          items[id] = { ok: false as const, data: null, failed: true as const };
+        }
+      }));
     }
+    return { items };
   });
 
 /** Ids of the investor profiles this account holds: its own, plus Admin's extra ones (newest first). */

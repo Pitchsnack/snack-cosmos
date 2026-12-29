@@ -3,3 +3,4 @@
 - Control My Company Profiles/Split share one CompanyScrollLayout host; shared ProfilePanelHead owns stable identity and the tab row owns extra actions, so sort/persona changes cannot restore owner-header variants.
 - Two-column widths come only from CARD_COLUMN_GRID; control CSS sets no template or width on the layout host, and my-company-toolbar.test.ts plus control_card_column.py lock 416px.
 - Grouped Profiles/Split pass pageScroll to CompanyScrollLayout: the outer page stays scrollable and grouped columns chain at their edges; ungrouped views keep the viewport lock.
+- Control My Company card details come only from useControlProfileDetails: each tab reads its own (sellers by the ids getControlClients returned, buyers through the BuyerDetailLoader batch, advisors the firms list) and ProfilePending draws waiting or missing cards, so no tab loads another's data and no card waits without a message.

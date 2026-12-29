@@ -64,6 +64,16 @@ vi.mock("@/hooks/use-startups", () => ({
     },
   }),
 }));
+vi.mock("@/components/control/control-profile-details", () => ({
+  useControlProfileDetails: () => ({
+    sellers: (state.dto as ClientWorkspace)?.profiles?.filter((p) => p.kind === "seller") ?? [],
+    firms: (state.dto as ClientWorkspace)?.profiles?.filter((p) => p.kind === "advisor") ?? [],
+    state: () => "ready",
+    failed: false,
+    retry: () => {},
+    buyerLoader: null,
+  }),
+}));
 vi.mock("@/hooks/use-hidden-profiles", () => ({
   useHiddenProfiles: () => ({ byStartup: new Map() }),
 }));

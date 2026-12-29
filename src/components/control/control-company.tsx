@@ -7,7 +7,6 @@ import { useState, useEffect, useRef } from "react";
 import { StandardCardOwnerExtras } from "@/components/marketplace/standard-card-owner-extras";
 import { useNavigate } from "@tanstack/react-router";
 import { useControlClients, useRefreshControlClients } from "@/hooks/use-control-clients";
-import { useStartups } from "@/hooks/use-startups";
 import { useHiddenProfiles } from "@/hooks/use-hidden-profiles";
 import { usePersona } from "@/hooks/use-marketplace";
 import { useTranslation } from "@/i18n/language";
@@ -23,7 +22,10 @@ import {
 } from "@/lib/control-client-groups";
 import { SellerOwnerCardData } from "@/components/my-business/seller-owner-card";
 import { AdminInvestorProfiles } from "@/components/my-business/admin-investor-profiles";
-import { useMyAdvisorFirms, FirmPanel } from "@/components/advisor/advisor-my-company";
+import { FirmPanel } from "@/components/advisor/advisor-my-company";
+import { BuyerDetailLoader } from "@/components/my-business/buyer-detail-loader";
+import { useControlProfileDetails } from "./control-profile-details";
+import { ProfilePending } from "./profile-pending";
 import { FirmCard } from "@/components/advisor/advisor-firm-card";
 import { OwnerFirmListView, OwnerListHead } from "@/components/marketplace/owner-list-rows";
 import { advisorOwnerStatus } from "@/lib/owner-status";
@@ -107,21 +109,9 @@ export function ControlCompany({ kind }: { kind: ClientKind }) {
     )
       setSelected(id);
   }, [kind, q.data]);
-  const startup = useStartups({ scope: "workspace", pageSize: 100 }),
-    hidden = useHiddenProfiles(),
-    firms = useMyAdvisorFirms();
+  const hidden = useHiddenProfiles(kind === "seller");
   const opener = useBrowseCardOpener<string>({ view: mode, onSelect: setSelected });
-  if (!q.enabled) return null;
-  if (q.error)
-    return (
-      <div role="alert">
-        {c("Could not load clients.", "ไม่สามารถโหลดลูกค้าได้")}{" "}
-        <Button onClick={() => void q.refetch()}>{c("Retry", "ลองอีกครั้ง")}</Button>
-      </div>
-    );
-  if (!q.data) return <p>{c("Loading clients…", "กำลังโหลดลูกค้า…")}</p>;
-  const d = q.data;
-  const profiles = selectedProfiles(d.profiles, d.groups, d.choice).filter((p) => p.kind === kind);
+  const profiles = visible;
   const filtered = profiles
     .filter(
       (p) =>
@@ -139,10 +129,34 @@ export function ControlCompany({ kind }: { kind: ClientKind }) {
     .sort((a, b) =>
       sort === "name" ? a.name.localeCompare(b.name) : b.updatedAt.localeCompare(a.updatedAt),
     );
-  const sections = companySections(filtered, d.groups, kind),
-    chosen = d.groups.find(
-      (g) => g.root.id === d.choice.clientId && g.root.kind === d.choice.clientKind,
+  const sections = companySections(filtered, q.data?.groups ?? [], kind);
+  // The cards on screen: folded client groups show none of theirs.
+  const shown =
+    q.data?.choice.clientMode !== "all" || sort !== "group"
+      ? filtered
+      : [
+          ...(openGroups.includes("none") ? sections.missing : []),
+          ...sections.many.filter((g) => openGroups.includes(g.key)).flatMap((g) => g.profiles),
+          ...(openGroups.includes("other") ? sections.other : []),
+        ];
+  const loaded = useControlProfileDetails({
+    kind,
+    ids: profiles.map((p) => p.id),
+    shownIds: [...shown.map((p) => p.id), ...(opener.popupId ? [opener.popupId] : [])],
+  });
+  if (!q.enabled) return null;
+  if (q.error)
+    return (
+      <div role="alert">
+        {c("Could not load clients.", "ไม่สามารถโหลดลูกค้าได้")}{" "}
+        <Button onClick={() => void q.refetch()}>{c("Retry", "ลองอีกครั้ง")}</Button>
+      </div>
     );
+  if (!q.data) return <p>{c("Loading clients…", "กำลังโหลดลูกค้า…")}</p>;
+  const d = q.data;
+  const chosen = d.groups.find(
+    (g) => g.root.id === d.choice.clientId && g.root.kind === d.choice.clientKind,
+  );
   const activeId = filtered.find((p) => p.id === selected)?.id ?? filtered[0]?.id ?? null;
   const viewFor = (id: string) => cardViews[id] ?? "public";
   const setCardView = (id: string, view: "public" | "private") => {
@@ -150,7 +164,7 @@ export function ControlCompany({ kind }: { kind: ClientKind }) {
     setCardViews((previous) => ({ ...previous, [id]: view }));
   };
   const pickerProfiles = profiles.map((p) => {
-    const firm = kind === "advisor" ? firms.data?.find((f) => f.id === p.id) : null;
+    const firm = kind === "advisor" ? loaded.firms.find((f) => f.id === p.id) : null;
     const name =
       kind === "advisor" && p.name === p.ref ? c("New firm profile", "โปรไฟล์บริษัทใหม่") : p.name;
     return { ...p, name: firm?.name || name, ref: p.ref || c("No ID yet", "ยังไม่มีรหัส") };
@@ -163,7 +177,16 @@ export function ControlCompany({ kind }: { kind: ClientKind }) {
       if (!openGroups.includes(key)) setSelected(ps[0]?.id ?? null);
     } else setOpenGroups((v) => (v.includes(key) ? v.filter((x) => x !== key) : [...v, key]));
   };
-  const sts = startup.data?.items ?? [];
+  const sts = loaded.sellers;
+  const pending = (id: string, shape: "card" | "row" | "panel") => (
+    <ProfilePending
+      shape={shape}
+      missing={loaded.state(id) === "missing"}
+      message={c("This profile couldn't be loaded.", "ไม่สามารถโหลดโปรไฟล์นี้ได้")}
+      retryLabel={c("Retry", "ลองอีกครั้ง")}
+      onRetry={() => loaded.retry(id)}
+    />
+  );
   const edit = (p: ClientProfile) => {
     setPersona(p.kind);
     return p.kind === "seller"
@@ -201,7 +224,7 @@ export function ControlCompany({ kind }: { kind: ClientKind }) {
   );
   const card = (p: ClientProfile) => {
     const st = sts.find((s) => s.id === p.id),
-      f = firms.data?.find((f) => f.id === p.id);
+      f = loaded.firms.find((f) => f.id === p.id);
     return (
       <div
         key={profileKey(p.kind, p.id)}
@@ -222,7 +245,9 @@ export function ControlCompany({ kind }: { kind: ClientKind }) {
                 }
           }
         >
-          {mode !== "list" && kind === "seller" && st ? (
+          {loaded.state(p.id) !== "ready" ? (
+            pending(p.id, mode === "list" ? "row" : "card")
+          ) : mode !== "list" && kind === "seller" && st ? (
             <BusinessCard
               s={st}
               view={viewFor(p.id)}
@@ -289,9 +314,7 @@ export function ControlCompany({ kind }: { kind: ClientKind }) {
                 />
               </>
             )
-          ) : (
-            <p>{c("Loading profile…", "กำลังโหลดโปรไฟล์…")}</p>
-          )}
+          ) : null}
         </StandardCardOwnerExtras.Provider>
         {mode === "list" && actions(p)}
       </div>
@@ -387,8 +410,9 @@ export function ControlCompany({ kind }: { kind: ClientKind }) {
   const panel = (id: string | null) => {
     if (!id)
       return <p className="p-6 text-muted-foreground">{c("Choose a profile", "เลือกโปรไฟล์")}</p>;
+    if (loaded.state(id) !== "ready") return pending(id, "panel");
     const st = sts.find((s) => s.id === id),
-      f = firms.data?.find((f) => f.id === id);
+      f = loaded.firms.find((f) => f.id === id);
     const content =
       kind === "seller" && st ? (
         <SellerCompanyPanel key={id} s={st} view={viewFor(id)} onView={(v) => setCardView(id, v)} />
@@ -530,278 +554,302 @@ export function ControlCompany({ kind }: { kind: ClientKind }) {
     </div>
   );
   return (
-    <div className="control-company space-y-5" data-company-mode={mode}>
-      <div className="control-company-title-row">
-        <div className="min-w-0">
-          <h1 tabIndex={-1} className="text-3xl font-semibold">
-            {c("My Company", "บริษัทของฉัน")}
-          </h1>
-          <p className="control-company-subtitle mt-1 text-sm text-muted-foreground">{subtitle}</p>
-        </div>
-        {toolbar}
-      </div>
-      {chosen && (
-        <div className="rounded-xl border bg-card p-4 space-y-3">
-          <div className="flex items-center gap-3">
-            <h2 className="flex-1 text-xl font-semibold">{chosen.root.name}</h2>
-            <Button variant="ghost" onClick={() => void edit(chosen.root)}>
-              {c("Edit client", "แก้ไขลูกค้า")}
-            </Button>
-            <Button variant="ghost" onClick={() => setDetails(!details)}>
-              {c("Details", "รายละเอียด")}
-            </Button>
+    <BuyerDetailLoader.Provider value={loaded.buyerLoader}>
+      <div className="control-company space-y-5" data-company-mode={mode}>
+        <div className="control-company-title-row">
+          <div className="min-w-0">
+            <h1 tabIndex={-1} className="text-3xl font-semibold">
+              {c("My Company", "บริษัทของฉัน")}
+            </h1>
+            <p className="control-company-subtitle mt-1 text-sm text-muted-foreground">
+              {subtitle}
+            </p>
           </div>
-          <p className="text-sm text-muted-foreground">
-            {c("Client since", "เป็นลูกค้าตั้งแต่")}{" "}
-            {chosen.root.since
-              ? new Date(chosen.root.since).toLocaleDateString(
-                  language === "th" ? "th-TH" : "en-GB",
-                  { month: "long", year: "numeric" },
-                )
-              : "—"}{" "}
-            · {c("Managed by PitchSnack", "ดูแลโดย PitchSnack")}
-          </p>
-          <div className="control-client-dashboard">
-            {(["seller", "buyer", "advisor"] as ClientKind[]).map((k) => (
-              <button
-                key={k}
-                onClick={() => {
-                  setPersona(k);
-                  void navigate({
-                    to: k === "seller" ? "/my-startups" : "/marketplace/my-company",
-                  });
-                }}
-              >
-                <b>{chosen.profiles.filter((p) => p.kind === k).length}</b>
-                {k === "seller"
-                  ? c("Businesses", "ธุรกิจ")
-                  : k === "buyer"
-                    ? c("Investor profiles", "โปรไฟล์นักลงทุน")
-                    : c("Firm profiles", "โปรไฟล์บริษัท")}
-                <small className="block">
-                  {chosen.profiles.filter((p) => p.kind === k && p.live).length}{" "}
-                  {c("live", "เผยแพร่")} ·{" "}
-                  {chosen.profiles.filter((p) => p.kind === k && !p.live).length}{" "}
-                  {c("not live", "ยังไม่เผยแพร่")}
-                </small>
-              </button>
-            ))}
-            <div>
-              <b>{chosen.deals}</b>
-              {c("Open deals", "ดีลที่เปิดอยู่")}
-            </div>
-            <div>
-              <b>{chosen.unread}</b>
-              {c("Unread messages", "ข้อความที่ยังไม่ได้อ่าน")}
-            </div>
-          </div>
-          {details && (
-            <div className="grid gap-2 text-sm">
-              <p>
-                {c("Client profile", "โปรไฟล์หลักของลูกค้า")}: {chosen.root.name} ·{" "}
-                {chosen.root.ref}
-              </p>
-              <p>
-                {c("Registration number", "เลขทะเบียน")}: {chosen.root.registration ?? "—"}
-                {chosen.root.registrationChecked && (
-                  <span className="ml-2 text-muted-foreground">
-                    ✓ {c("Company register", "ทะเบียนบริษัท")}
-                  </span>
-                )}
-              </p>
-              <p>
-                {c("Lead", "ผู้ดูแล")}: {d.members.find((m) => m.id === chosen.leadId)?.name ?? "—"}{" "}
-                {d.admin && (
-                  <Button size="sm" variant="ghost" onClick={() => setLead(chosen)}>
-                    {c("Change", "เปลี่ยน")}
-                  </Button>
-                )}
-              </p>
-              <p>
-                {c("Main contact", "ผู้ติดต่อหลัก")}: {chosen.root.contact ?? "—"}
-              </p>
-              <p>
-                {c("Email", "อีเมล")}: {chosen.root.email ?? "—"}
-              </p>
-              <p>
-                {c("Workspace", "พื้นที่ทำงาน")}:{" "}
-                {chosen.root.workspaceId
-                  ? (d.workspaceNames?.[chosen.root.workspaceId] ?? "Control")
-                  : "Control"}
-              </p>
-            </div>
-          )}
+          {toolbar}
         </div>
-      )}
-      <div className="control-company-filters">
-        <div className="control-company-search-box">
-          <Search aria-hidden className="h-4 w-4 shrink-0 text-muted-foreground" />
-          <Input
-            aria-label={c("Search profiles", "ค้นหาโปรไฟล์")}
-            className="control-company-search"
-            placeholder={searchPlaceholder}
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-        </div>
-        <Select value={type} onValueChange={setType}>
-          <SelectTrigger className="w-auto">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">{c("All types", "ทุกประเภท")}</SelectItem>
-            {[...new Set(profiles.map((p) => p.type).filter((t): t is string => !!t))].map((t) => (
-              <SelectItem key={t} value={t}>
-                {t}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <Select value={status} onValueChange={setStatus}>
-          <SelectTrigger className="w-auto">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">{c("All statuses", "ทุกสถานะ")}</SelectItem>
-            <SelectItem value="none">
-              {c("No client yet", "ยังไม่มีลูกค้า")} ({profiles.filter((p) => !rootKey(p)).length})
-            </SelectItem>
-            <SelectItem value="live">{c("Live", "เผยแพร่แล้ว")}</SelectItem>
-            <SelectItem value="draft">{c("Not live", "ยังไม่เผยแพร่")}</SelectItem>
-          </SelectContent>
-        </Select>
-        {(
-          [
-            [sector, setSector, "Sector"],
-            [hq, setHq, "HQ"],
-          ] as const
-        ).map(([value, set, label]) => (
-          <Select key={label} value={value} onValueChange={set}>
-            <SelectTrigger className="w-auto">
-              <SelectValue placeholder={label} />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">{label}</SelectItem>
-              {[
-                ...new Set(
-                  profiles
-                    .map((p) => (label === "Sector" ? p.sector : p.hq))
-                    .filter((x): x is string => !!x),
-                ),
-              ].map((x) => (
-                <SelectItem key={x} value={x}>
-                  {x}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        ))}
-        <Select
-          value={sort}
-          onValueChange={(next) => {
-            if (next === "group" && (mode === "split" || mode === "profiles")) {
-              const key = openGroups[0];
-              setOpenGroups(key ? [key] : []);
-              const ps =
-                key === "none"
-                  ? sections.missing
-                  : key === "other"
-                    ? sections.other
-                    : sections.many.find((g) => g.key === key)?.profiles;
-              setSelected(ps?.[0]?.id ?? null);
-            }
-            setSort(next);
-          }}
-        >
-          <SelectTrigger className="w-auto">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="group">{c("Group by client", "จัดกลุ่มตามลูกค้า")}</SelectItem>
-            <SelectItem value="updated">{c("Recently updated", "อัปเดตล่าสุด")}</SelectItem>
-            <SelectItem value="name">{c("Name A–Z", "ชื่อ ก–ฮ")}</SelectItem>
-          </SelectContent>
-        </Select>
-        <Button variant="outline" onClick={() => void refresh()}>
-          <RefreshCw aria-hidden className="h-4 w-4" />
-          {c("Refresh", "รีเฟรช")}
-        </Button>
-      </div>
-      <p className="text-sm text-muted-foreground">
-        {chosen ? (
-          `${chosen.root.name} · ${filtered.length} ${plural}`
-        ) : (
-          <>
-            <strong>{filtered.length}</strong> {c("in all", "ทั้งหมด")} ·{" "}
-            <strong>{sections.many.length}</strong>{" "}
-            {c(
-              `${sections.many.length === 1 ? "client" : "clients"} with several`,
-              "ลูกค้าที่มีหลายโปรไฟล์",
-            )}{" "}
-            · <strong>{sections.other.length}</strong> {c("under Other", "ในอื่น ๆ")}
-            {sections.missing.length > 0 && (
-              <>
-                {" "}
-                ·{" "}
+        {chosen && (
+          <div className="rounded-xl border bg-card p-4 space-y-3">
+            <div className="flex items-center gap-3">
+              <h2 className="flex-1 text-xl font-semibold">{chosen.root.name}</h2>
+              <Button variant="ghost" onClick={() => void edit(chosen.root)}>
+                {c("Edit client", "แก้ไขลูกค้า")}
+              </Button>
+              <Button variant="ghost" onClick={() => setDetails(!details)}>
+                {c("Details", "รายละเอียด")}
+              </Button>
+            </div>
+            <p className="text-sm text-muted-foreground">
+              {c("Client since", "เป็นลูกค้าตั้งแต่")}{" "}
+              {chosen.root.since
+                ? new Date(chosen.root.since).toLocaleDateString(
+                    language === "th" ? "th-TH" : "en-GB",
+                    { month: "long", year: "numeric" },
+                  )
+                : "—"}{" "}
+              · {c("Managed by PitchSnack", "ดูแลโดย PitchSnack")}
+            </p>
+            <div className="control-client-dashboard">
+              {(["seller", "buyer", "advisor"] as ClientKind[]).map((k) => (
                 <button
-                  className="control-amber-chip control-client-warning"
+                  key={k}
                   onClick={() => {
-                    setOpenGroups((v) => (groupedSplit ? ["none"] : [...new Set([...v, "none"])]));
-                    if (groupedSplit) setSelected(sections.missing[0]?.id ?? null);
-                    document
-                      .getElementById("client-group-none")
-                      ?.scrollIntoView({ block: "start" });
+                    setPersona(k);
+                    void navigate({
+                      to: k === "seller" ? "/my-startups" : "/marketplace/my-company",
+                    });
                   }}
                 >
-                  ⚠ {sections.missing.length} {c("without a client", "รายการที่ยังไม่มีลูกค้า")}
+                  <b>{chosen.profiles.filter((p) => p.kind === k).length}</b>
+                  {k === "seller"
+                    ? c("Businesses", "ธุรกิจ")
+                    : k === "buyer"
+                      ? c("Investor profiles", "โปรไฟล์นักลงทุน")
+                      : c("Firm profiles", "โปรไฟล์บริษัท")}
+                  <small className="block">
+                    {chosen.profiles.filter((p) => p.kind === k && p.live).length}{" "}
+                    {c("live", "เผยแพร่")} ·{" "}
+                    {chosen.profiles.filter((p) => p.kind === k && !p.live).length}{" "}
+                    {c("not live", "ยังไม่เผยแพร่")}
+                  </small>
                 </button>
-              </>
+              ))}
+              <div>
+                <b>{chosen.deals}</b>
+                {c("Open deals", "ดีลที่เปิดอยู่")}
+              </div>
+              <div>
+                <b>{chosen.unread}</b>
+                {c("Unread messages", "ข้อความที่ยังไม่ได้อ่าน")}
+              </div>
+            </div>
+            {details && (
+              <div className="grid gap-2 text-sm">
+                <p>
+                  {c("Client profile", "โปรไฟล์หลักของลูกค้า")}: {chosen.root.name} ·{" "}
+                  {chosen.root.ref}
+                </p>
+                <p>
+                  {c("Registration number", "เลขทะเบียน")}: {chosen.root.registration ?? "—"}
+                  {chosen.root.registrationChecked && (
+                    <span className="ml-2 text-muted-foreground">
+                      ✓ {c("Company register", "ทะเบียนบริษัท")}
+                    </span>
+                  )}
+                </p>
+                <p>
+                  {c("Lead", "ผู้ดูแล")}:{" "}
+                  {d.members.find((m) => m.id === chosen.leadId)?.name ?? "—"}{" "}
+                  {d.admin && (
+                    <Button size="sm" variant="ghost" onClick={() => setLead(chosen)}>
+                      {c("Change", "เปลี่ยน")}
+                    </Button>
+                  )}
+                </p>
+                <p>
+                  {c("Main contact", "ผู้ติดต่อหลัก")}: {chosen.root.contact ?? "—"}
+                </p>
+                <p>
+                  {c("Email", "อีเมล")}: {chosen.root.email ?? "—"}
+                </p>
+                <p>
+                  {c("Workspace", "พื้นที่ทำงาน")}:{" "}
+                  {chosen.root.workspaceId
+                    ? (d.workspaceNames?.[chosen.root.workspaceId] ?? "Control")
+                    : "Control"}
+                </p>
+              </div>
             )}
-          </>
-        )}
-      </p>
-      {filtered.length === 0 ? (
-        <p>
-          {chosen
-            ? `${chosen.root.name} ${c("has no", "ไม่มี")} ${plural}. ${c("Pick another tab, or add one here.", "เลือกแท็บอื่นหรือเพิ่มโปรไฟล์ที่นี่")}`
-            : c("No profiles in this selection.", "ไม่มีโปรไฟล์ที่ตรงกับการเลือก")}
-        </p>
-      ) : groupedSplit ? (
-        list
-      ) : mode === "profiles" || mode === "split" ? (
-        twoColumns(
-          list,
-          filtered.find((p) => p.id === activeId),
-        )
-      ) : (
-        list
-      )}
-      <Dialog open={!!opener.popupId} onOpenChange={(o) => !o && opener.close()}>
-        <DialogContent className="max-h-[88vh] overflow-y-auto sm:max-w-[1000px] [&>button.absolute]:hidden">
-          <div className={POPUP_HEAD}>
-            <DialogTitle className="flex-1">{c("Profile", "โปรไฟล์")}</DialogTitle>
-            <PopupClose />
           </div>
-          {panel(opener.popupId)}
-        </DialogContent>
-      </Dialog>
-      {move && (
-        <ClientMoveDialog
-          profile={move}
-          workspace={d}
-          onClose={() => {
-            const id = move.id;
-            setMove(null);
-            requestAnimationFrame(() => {
-              const el =
-                document.querySelector<HTMLElement>(`[data-client-action="${id}"]`) ??
-                document.querySelector<HTMLElement>("h1");
-              el?.focus();
-            });
-          }}
-        />
-      )}{" "}
-      {lead && <ClientLeadDialog group={lead} workspace={d} onClose={() => setLead(null)} />}
-    </div>
+        )}
+        <div className="control-company-filters">
+          <div className="control-company-search-box">
+            <Search aria-hidden className="h-4 w-4 shrink-0 text-muted-foreground" />
+            <Input
+              aria-label={c("Search profiles", "ค้นหาโปรไฟล์")}
+              className="control-company-search"
+              placeholder={searchPlaceholder}
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </div>
+          <Select value={type} onValueChange={setType}>
+            <SelectTrigger className="w-auto">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">{c("All types", "ทุกประเภท")}</SelectItem>
+              {[...new Set(profiles.map((p) => p.type).filter((t): t is string => !!t))].map(
+                (t) => (
+                  <SelectItem key={t} value={t}>
+                    {t}
+                  </SelectItem>
+                ),
+              )}
+            </SelectContent>
+          </Select>
+          <Select value={status} onValueChange={setStatus}>
+            <SelectTrigger className="w-auto">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">{c("All statuses", "ทุกสถานะ")}</SelectItem>
+              <SelectItem value="none">
+                {c("No client yet", "ยังไม่มีลูกค้า")} ({profiles.filter((p) => !rootKey(p)).length}
+                )
+              </SelectItem>
+              <SelectItem value="live">{c("Live", "เผยแพร่แล้ว")}</SelectItem>
+              <SelectItem value="draft">{c("Not live", "ยังไม่เผยแพร่")}</SelectItem>
+            </SelectContent>
+          </Select>
+          {(
+            [
+              [sector, setSector, "Sector"],
+              [hq, setHq, "HQ"],
+            ] as const
+          ).map(([value, set, label]) => (
+            <Select key={label} value={value} onValueChange={set}>
+              <SelectTrigger className="w-auto">
+                <SelectValue placeholder={label} />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">{label}</SelectItem>
+                {[
+                  ...new Set(
+                    profiles
+                      .map((p) => (label === "Sector" ? p.sector : p.hq))
+                      .filter((x): x is string => !!x),
+                  ),
+                ].map((x) => (
+                  <SelectItem key={x} value={x}>
+                    {x}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          ))}
+          <Select
+            value={sort}
+            onValueChange={(next) => {
+              if (next === "group" && (mode === "split" || mode === "profiles")) {
+                const key = openGroups[0];
+                setOpenGroups(key ? [key] : []);
+                const ps =
+                  key === "none"
+                    ? sections.missing
+                    : key === "other"
+                      ? sections.other
+                      : sections.many.find((g) => g.key === key)?.profiles;
+                setSelected(ps?.[0]?.id ?? null);
+              }
+              setSort(next);
+            }}
+          >
+            <SelectTrigger className="w-auto">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="group">{c("Group by client", "จัดกลุ่มตามลูกค้า")}</SelectItem>
+              <SelectItem value="updated">{c("Recently updated", "อัปเดตล่าสุด")}</SelectItem>
+              <SelectItem value="name">{c("Name A–Z", "ชื่อ ก–ฮ")}</SelectItem>
+            </SelectContent>
+          </Select>
+          <Button variant="outline" onClick={() => void refresh()}>
+            <RefreshCw aria-hidden className="h-4 w-4" />
+            {c("Refresh", "รีเฟรช")}
+          </Button>
+        </div>
+        <p className="text-sm text-muted-foreground">
+          {chosen ? (
+            `${chosen.root.name} · ${filtered.length} ${plural}`
+          ) : (
+            <>
+              <strong>{filtered.length}</strong> {c("in all", "ทั้งหมด")} ·{" "}
+              <strong>{sections.many.length}</strong>{" "}
+              {c(
+                `${sections.many.length === 1 ? "client" : "clients"} with several`,
+                "ลูกค้าที่มีหลายโปรไฟล์",
+              )}{" "}
+              · <strong>{sections.other.length}</strong> {c("under Other", "ในอื่น ๆ")}
+              {sections.missing.length > 0 && (
+                <>
+                  {" "}
+                  ·{" "}
+                  <button
+                    className="control-amber-chip control-client-warning"
+                    onClick={() => {
+                      setOpenGroups((v) =>
+                        groupedSplit ? ["none"] : [...new Set([...v, "none"])],
+                      );
+                      if (groupedSplit) setSelected(sections.missing[0]?.id ?? null);
+                      document
+                        .getElementById("client-group-none")
+                        ?.scrollIntoView({ block: "start" });
+                    }}
+                  >
+                    ⚠ {sections.missing.length} {c("without a client", "รายการที่ยังไม่มีลูกค้า")}
+                  </button>
+                </>
+              )}
+            </>
+          )}
+        </p>
+        {loaded.failed && (
+          <div
+            role="alert"
+            data-profiles-failed
+            className="flex flex-wrap items-center gap-3 rounded-lg border border-border bg-card px-4 py-2 text-sm"
+          >
+            <span>
+              {c("Some profiles couldn't be loaded.", "ไม่สามารถโหลดโปรไฟล์บางรายการได้")}
+            </span>
+            <Button size="sm" variant="outline" onClick={() => loaded.retry()}>
+              {c("Retry", "ลองอีกครั้ง")}
+            </Button>
+          </div>
+        )}
+        {filtered.length === 0 ? (
+          <p>
+            {chosen
+              ? `${chosen.root.name} ${c("has no", "ไม่มี")} ${plural}. ${c("Pick another tab, or add one here.", "เลือกแท็บอื่นหรือเพิ่มโปรไฟล์ที่นี่")}`
+              : c("No profiles in this selection.", "ไม่มีโปรไฟล์ที่ตรงกับการเลือก")}
+          </p>
+        ) : groupedSplit ? (
+          list
+        ) : mode === "profiles" || mode === "split" ? (
+          twoColumns(
+            list,
+            filtered.find((p) => p.id === activeId),
+          )
+        ) : (
+          list
+        )}
+        <Dialog open={!!opener.popupId} onOpenChange={(o) => !o && opener.close()}>
+          <DialogContent className="max-h-[88vh] overflow-y-auto sm:max-w-[1000px] [&>button.absolute]:hidden">
+            <div className={POPUP_HEAD}>
+              <DialogTitle className="flex-1">{c("Profile", "โปรไฟล์")}</DialogTitle>
+              <PopupClose />
+            </div>
+            {panel(opener.popupId)}
+          </DialogContent>
+        </Dialog>
+        {move && (
+          <ClientMoveDialog
+            profile={move}
+            workspace={d}
+            onClose={() => {
+              const id = move.id;
+              setMove(null);
+              requestAnimationFrame(() => {
+                const el =
+                  document.querySelector<HTMLElement>(`[data-client-action="${id}"]`) ??
+                  document.querySelector<HTMLElement>("h1");
+                el?.focus();
+              });
+            }}
+          />
+        )}{" "}
+        {lead && <ClientLeadDialog group={lead} workspace={d} onClose={() => setLead(null)} />}
+      </div>
+    </BuyerDetailLoader.Provider>
   );
 }

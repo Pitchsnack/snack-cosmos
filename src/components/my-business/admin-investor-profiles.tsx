@@ -1,7 +1,8 @@
 import { ProfileViewTabs } from "@/components/my-business/profile-view-tabs";
 import { setupText } from "@/i18n/language";
 import { CARD_COLUMN_GRID } from "@/components/my-business/card-column";
-import { useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
+import { BuyerDetailLoader } from "@/components/my-business/buyer-detail-loader";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { finishAddYes } from "@/lib/add-company-finish";
 import { useServerFn } from "@tanstack/react-start";
@@ -141,13 +142,14 @@ export function AdminInvestorProfiles({ ids, openId, part, mode = "grid", view, 
 
 function ExtraProfile({ id, open, part, mode = "grid", view: controlledView, onView, onSelect, close, folderCards = false, hideViewTabs = false, sharedPanel = false }: { sharedPanel?: boolean; hideViewTabs?: boolean; folderCards?: boolean; close?: React.ReactNode; id: string; open: boolean; part?: "list" | "panel" | "directory"; mode?: "grid" | "list"; view?: "public" | "private"; onView?: (view: "public" | "private") => void; onSelect?: (id: string) => void }) {
   const fetchById = useServerFn(getBuyerInvestorById);
+  const batch = useContext(BuyerDetailLoader);
   const navigate = useNavigate();
   const ref = useRef<HTMLDivElement | null>(null);
   const [localView, setLocalView] = useState<"public" | "private">("public");
   const view = controlledView ?? localView;
   const setView = onView ?? setLocalView;
   const [editing, setEditing] = useState<{ section?: string; from?: "public" | "private"; add?: boolean } | null>(null);
-  const { data: r } = useQuery({ queryKey: buyerInvestorKey(id), queryFn: async () => { const x = await fetchById({ data: { id } }); return x.ok ? { ok: true as const, data: x.data as Data } : { ok: false as const, data: null }; } });
+  const { data: r } = useQuery({ queryKey: buyerInvestorKey(id), queryFn: batch ? () => batch(id) : async () => { const x = await fetchById({ data: { id } }); return x.ok ? { ok: true as const, data: x.data as Data } : { ok: false as const, data: null }; }, ...(batch ? { retry: 1, retryDelay: 400 } : {}) });
   useEffect(() => { if (!part && open && r?.ok) ref.current?.scrollIntoView({ block: "center" }); }, [open, r?.ok, part]);
   if (!r) return <Skeleton className="h-[220px]" />;
   if (!r.ok || !r.data) return null;

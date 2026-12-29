@@ -621,3 +621,8 @@
 # Control Profiles grouped layout (Dec 29)
 - [x] Share Split full-width groups, scrolling, card tabs and private contacts in Profiles only for Control.
 - [x] 392 regressions pass (117 Control, 112 My Company, 141 card-opening, 22 privacy); one opt-in E2E test skipped. TypeScript/build, focused lint, formatting and diff checks pass. Real Seller/Buyer/Advisor Profiles screenshots, contact scrolling, card tabs/group toggling and narrow-screen stacking checked; screenshots saved to Files, no test groups or record/package changes.
+
+# Control My Company loading (Dec 30)
+- [x] Card-sized placeholders, error line with Retry and not-found card on all three tabs; "Loading profile…" removed.
+- [x] Each tab reads only its own details; sellers by id with no 100 limit; buyers in one batched request; loaded cards stay while refreshing.
+- [x] Tests for placeholders, error line, not-found card, per-tab requests and refreshing; Control, My Company and card-opening suites, TypeScript and code checks. No sign-in or browser checks.
