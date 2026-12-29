@@ -4,6 +4,7 @@ import { MoveHorizontal } from "lucide-react";
 import { useTranslation } from "@/i18n/language";
 import { clickOpensLarger, fitScale } from "@/lib/report-fit";
 import { isReportControl, ReportScaleContext, useTouchReport } from "./touch-report";
+import { DESKTOP_REPORT_QUERY } from "@/components/financials/statement-fit";
 
 /** The width every report lays out at with no overlaps (its full size, as after Expand). */
 export const REPORT_MIN_WIDTH = 1040;
@@ -46,6 +47,12 @@ export function ReportScroll({
     const el = ref.current,
       b = body.current;
     if (!el || !b) return;
+    if (touch.expanded && !touch.enabled && window.matchMedia(DESKTOP_REPORT_QUERY).matches) {
+      b.style.width = "";
+      setFit((f) => (f.on ? { on: false, scale: 1, w: 0, h: 0 } : f));
+      setSt((s) => (s.more ? { more: false, left: false, right: false } : s));
+      return;
+    }
     const wholeStatement = touch.enabled && touch.expanded && !!b.querySelector(".statement-table");
     if (wholeStatement) {
       // Fit the compact statement's natural width; short statements stay at full size.

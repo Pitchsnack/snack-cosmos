@@ -1,4 +1,11 @@
-import { Fragment } from "react";
+import { Fragment, useLayoutEffect, useRef, useState } from "react";
+import { useTouchReport } from "@/components/reports/touch-report";
+import {
+  chooseStatementFit,
+  DESKTOP_REPORT_QUERY,
+  STATEMENT_FIT_LEVELS,
+  statementNaturalWidth,
+} from "./statement-fit";
 import { cn } from "@/lib/utils";
 import { EMPTY, fmtAmount, fmtNumber, type StatementRowDef } from "@/lib/financials";
 import type { StatementItem } from "@/lib/financials.functions";
@@ -11,13 +18,67 @@ export function StatementTable({
   rows,
   items,
   sections,
+  fitKey = "",
+  onFit,
 }: {
   years: number[];
   rows?: StatementRowDef[];
   items: StatementItem[];
   /** Optional grouped layout (cash flow). */
   sections?: { title: string; rows: StatementRowDef[] }[];
+  fitKey?: string;
+  onFit?: (key: string, scale: number) => void;
 }) {
+  const touch = useTouchReport();
+  const wrap = useRef<HTMLDivElement>(null);
+  const tableRef = useRef<HTMLTableElement>(null);
+  const [fit, setFit] = useState<{ scale: number; width: number; height: number } | null>(null);
+  useLayoutEffect(() => {
+    if (!touch.expanded || touch.enabled || !window.matchMedia(DESKTOP_REPORT_QUERY).matches) {
+      setFit(null);
+      return;
+    }
+    const box = wrap.current,
+      table = tableRef.current;
+    if (!box || !table) return;
+    const update = () => {
+      const available = box.clientWidth;
+      if (!available) return;
+      const probe = table.cloneNode(true) as HTMLTableElement;
+      probe.setAttribute("aria-hidden", "true");
+      probe.style.cssText =
+        "position:absolute;left:0;top:0;visibility:hidden;width:max-content;min-width:0;transform:none;pointer-events:none";
+      box.append(probe);
+      const widths: number[] = [];
+      for (const level of STATEMENT_FIT_LEVELS) {
+        probe.dataset["statementFit"] = level;
+        widths.push(statementNaturalWidth(probe));
+        if (widths[widths.length - 1]! <= available) break;
+      }
+      probe.remove();
+      const result = chooseStatementFit(available, widths);
+      table.dataset["statementFit"] = STATEMENT_FIT_LEVELS[result.level];
+      table.style.width = `${result.width}px`;
+      const next = { scale: result.scale, width: result.width, height: table.offsetHeight };
+      setFit((prev) =>
+        prev?.scale === next.scale && prev.width === next.width && prev.height === next.height
+          ? prev
+          : next,
+      );
+      onFit?.(fitKey, result.scale);
+    };
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(box);
+    observer.observe(table);
+    window.addEventListener("resize", update);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", update);
+      delete table.dataset["statementFit"];
+      table.style.width = "";
+    };
+  }, [touch.expanded, touch.enabled, years, items, rows, sections, fitKey, onFit]);
   const byKey = new Map<string, StatementItem>();
   for (const it of items) byKey.set(`${it.item_code}:${it.fiscal_year}`, it);
 
@@ -25,8 +86,21 @@ export function StatementTable({
   const colCount = years.length * 2 + 1;
 
   return (
-    <div className="statement-scroll overflow-x-auto rounded-lg border border-border/60">
-      <table className="statement-table w-max min-w-full border-collapse text-[13px]">
+    <div
+      ref={wrap}
+      data-desktop-fit={fit ? true : undefined}
+      className="statement-scroll overflow-x-auto rounded-lg border border-border/60"
+      style={fit && fit.scale < 1 ? { height: fit.height * fit.scale } : undefined}
+    >
+      <table
+        ref={tableRef}
+        style={
+          fit && fit.scale < 1
+            ? { width: fit.width, transform: `scale(${fit.scale})`, transformOrigin: "0 0" }
+            : undefined
+        }
+        className="statement-table w-max min-w-full border-collapse text-[13px]"
+      >
         <thead>
           <tr>
             <th

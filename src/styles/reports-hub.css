@@ -795,6 +795,35 @@
   overflow-y: auto;
   margin-top: 14px;
 }
+@media screen and (hover: hover) and (pointer: fine) {
+  .hub-expand[data-desktop-reports] {
+    z-index: 100;
+    animation: none;
+    box-shadow:
+      0 0 0 100vmax rgba(15, 22, 47, 0.28),
+      0 24px 60px rgba(16, 24, 40, 0.3);
+  }
+  .hub-dialog:has(> .hub-expand[data-desktop-reports]) {
+    transform: none;
+    overflow: visible !important;
+  }
+  .hub-expand[data-desktop-reports] .rs {
+    overflow-x: hidden;
+  }
+  .hub-expand[data-desktop-reports] .rs-body {
+    min-width: 0;
+  }
+  .hub-expand[data-desktop-reports] .statement-title-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .hub-expand[data-desktop-reports] .statement-fit-hint {
+    font-size: 12.5px;
+    color: var(--muted-foreground);
+  }
+}
 .hub-expand-body .hub-report-tabs {
   margin: 0 0 14px;
 }

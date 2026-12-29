@@ -1,3 +1,7 @@
+# Desktop whole-table Expand (Dec 29)
+- [x] Window-wide desktop Expand and first-fitting statement layouts, preserving tablets/Admin/PDF.
+- [x] 71 tests pass (10 desktop, 17 tablet, 21 financial rules, 23 seller deal reports); automatic TypeScript/build, focused ESLint, Prettier and diff checks pass. No sign-in, app browser checks or screenshots; actual live-data scales remain unmeasured as requested.
+
 # Touch tablet reports (Dec 29)
 - [x] Touch-only list, compact statements, control taps, synchronized second Expand and fullscreen statements; preserved desktop/phone/Admin/PDF.
 - [x] 61 report tests pass (17 tablet, 21 existing financial rules, 23 seller deal report tests). Automatic TypeScript/build, formatting and diff checks pass; lint has no errors and one existing effect-dependency warning. Only the attached reference was opened; no sign-in, app browser checks or screenshots.

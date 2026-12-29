@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import type { StartupFinancials } from "@/lib/financials.functions";
 import { CASH_FLOW_SECTIONS, INCOME_ROWS, POSITION_ROWS } from "@/lib/financials";
 import { financialPdfSections } from "@/lib/financial-report-view";
@@ -31,6 +31,10 @@ export function FinancialReportView({
   const c = (en: string, th: string) => (language === "th" ? th : en);
   const touch = useTouchReport();
   const scale = useReportScale();
+  const [statementScales, setStatementScales] = useState<Record<string, number>>({});
+  const onStatementFit = useCallback((key: string, value: number) => {
+    setStatementScales((prev) => (prev[key] === value ? prev : { ...prev, [key]: value }));
+  }, []);
   const [own, setOwn] = useState(report === "pnl" ? "overview" : "income");
   const raw = touch.enabled ? touch.tab : (external ?? own);
   const tab =
@@ -96,6 +100,16 @@ export function FinancialReportView({
           {section !== "overview" && (
             <div className="statement-title-row">
               <h3 className="text-base font-semibold text-foreground">{labels[section]}</h3>
+              {!touch.enabled && touch.expanded && statementScales[section] !== undefined && (
+                <span className="statement-fit-hint">
+                  {c("Whole report", "แสดงทั้งรายงาน")}
+                  {statementScales[section]! < 1 &&
+                    c(
+                      ` · shown at ${Math.round(statementScales[section]! * 100)}% to fit`,
+                      ` · ย่อเหลือ ${Math.round(statementScales[section]! * 100)}% ให้พอดีจอ`,
+                    )}
+                </span>
+              )}
               {touch.enabled &&
                 report === "statements" &&
                 (touch.expanded ? (
@@ -137,13 +151,27 @@ export function FinancialReportView({
           )}
           {section === "ratios" && <RatiosTable years={data.years} ratios={data.ratios} />}
           {section === "income" && (
-            <StatementTable years={data.years} rows={INCOME_ROWS} items={data.income} />
+            <StatementTable
+              fitKey={section}
+              onFit={onStatementFit}
+              years={data.years}
+              rows={INCOME_ROWS}
+              items={data.income}
+            />
           )}
           {section === "position" && (
-            <StatementTable years={data.years} rows={POSITION_ROWS} items={data.position} />
+            <StatementTable
+              fitKey={section}
+              onFit={onStatementFit}
+              years={data.years}
+              rows={POSITION_ROWS}
+              items={data.position}
+            />
           )}
           {section === "cash-flow" && (
             <StatementTable
+              fitKey={section}
+              onFit={onStatementFit}
               years={data.years}
               items={data.cashFlow}
               sections={CASH_FLOW_SECTIONS.map((s) => ({ title: s.title, rows: s.rows }))}

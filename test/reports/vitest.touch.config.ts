@@ -5,6 +5,7 @@ export default {
     environment: "happy-dom",
     include: [
       "test/reports/touch-tablets.test.tsx",
+      "test/reports/desktop-expand.test.tsx",
       "test/financials/financial-report-view.test.ts",
       "test/financials/reports-hub.test.ts",
     ],

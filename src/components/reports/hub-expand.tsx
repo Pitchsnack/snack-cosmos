@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
+import { DESKTOP_REPORT_QUERY } from "@/components/financials/statement-fit";
 
 /** Larger view of the open report. Buyer: covers the Reports pop-up. Seller: covers the page area. */
 export function HubExpandBox({
@@ -36,6 +37,7 @@ export function HubExpandBox({
     height: number;
   } | null>(null);
   const [statementMeta, setStatementMeta] = useState("");
+  const [desktop, setDesktop] = useState(false);
   useEffect(() => {
     if (!touch || !box.current) return;
     const el = box.current;
@@ -48,6 +50,17 @@ export function HubExpandBox({
   }, [touch]);
   useLayoutEffect(() => {
     const measure = () => {
+      const computer = !touch && window.matchMedia(DESKTOP_REPORT_QUERY).matches;
+      setDesktop(computer);
+      if (computer) {
+        setRect({
+          top: 16,
+          left: 16,
+          width: Math.max(0, window.innerWidth - 32),
+          height: Math.max(0, window.innerHeight - 32),
+        });
+        return;
+      }
       if (touch) {
         setRect({ top: 0, left: 0, width: window.innerWidth, height: window.innerHeight });
         return;
@@ -74,15 +87,16 @@ export function HubExpandBox({
     };
     measure();
     window.addEventListener("resize", measure);
-    const locks = touch
-      ? [
-          document.body,
-          ...(dialog ? [dialog] : []),
-          ...(document.querySelector("main")
-            ? [document.querySelector("main") as HTMLElement]
-            : []),
-        ]
-      : [dialog ?? document.body];
+    const locks =
+      touch || window.matchMedia(DESKTOP_REPORT_QUERY).matches
+        ? [
+            document.body,
+            ...(dialog ? [dialog] : []),
+            ...(document.querySelector("main")
+              ? [document.querySelector("main") as HTMLElement]
+              : []),
+          ]
+        : [dialog ?? document.body];
     const prev = locks.map((el) => el.style.overflow);
     locks.forEach((el) => {
       el.style.overflow = "hidden";
@@ -133,13 +147,14 @@ export function HubExpandBox({
       ref={box}
       className="hub-expand"
       data-touch-reports={touch || undefined}
+      data-desktop-reports={desktop || undefined}
       data-in={dialog ? "dialog" : "page"}
       role="dialog"
       aria-modal="true"
       aria-labelledby="hub-expand-title"
       style={
         rect
-          ? dialog && !touch
+          ? dialog && !touch && !desktop
             ? {
                 position: "absolute",
                 top: rect.top,
