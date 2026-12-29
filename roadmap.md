@@ -580,3 +580,7 @@
 - [x] Full-width single-open group bars, aligned independent scrolling and card-only visibility tabs.
 - [x] Private existing-data Client contact box, No client assignment and bilingual copy.
 - [x] Regression checks, fresh real screenshots and report missing fields.
+
+# Control Profiles grouped layout (Dec 29)
+- [x] Share Split full-width groups, scrolling, card tabs and private contacts in Profiles only for Control.
+- [x] 392 regressions pass (117 Control, 112 My Company, 141 card-opening, 22 privacy); one opt-in E2E test skipped. TypeScript/build, focused lint, formatting and diff checks pass. Real Seller/Buyer/Advisor Profiles screenshots, contact scrolling, card tabs/group toggling and narrow-screen stacking checked; screenshots saved to Files, no test groups or record/package changes.

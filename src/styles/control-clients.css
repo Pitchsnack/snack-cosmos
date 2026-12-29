@@ -643,8 +643,9 @@
   height: 357px;
 }
 
-/* Control grouped Split: bars own both columns, never the normal company layout. */
-.control-company[data-company-mode="split"] .control-split-group {
+/* Control grouped Profiles/Split: bars own both columns, never the normal company layout. */
+.control-company:is([data-company-mode="profiles"], [data-company-mode="split"])
+  .control-split-group {
   border: 1px solid var(--border);
   border-radius: 14px;
   background: var(--card);

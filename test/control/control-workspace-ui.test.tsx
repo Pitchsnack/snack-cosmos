@@ -488,9 +488,13 @@ describe("Control-only workspace UI", () => {
       expect(h.textContent).toContain("Assign to client");
     },
   );
-  it.each(["seller", "buyer", "advisor"] as const)(
-    "Split %s has one full-width open group and selects its first card",
-    async (kind) => {
+  it.each(
+    (["seller", "buyer", "advisor"] as const).flatMap((kind) =>
+      (["profiles", "split"] as const).map((mode) => ({ kind, mode })),
+    ),
+  )(
+    "$mode $kind has one full-width open group and selects its first card",
+    async ({ kind, mode }) => {
       const profiles = [
         p(10, kind, 10, kind),
         p(11, kind, 10, kind),
@@ -506,9 +510,12 @@ describe("Control-only workspace UI", () => {
         admin: true,
       } satisfies ClientWorkspace;
       const h = await render(<ControlCompany kind={kind} />);
-      await act(async () =>
-        h.querySelector<HTMLButtonElement>('[aria-label="Split view"]')!.click(),
-      );
+      if (mode === "split")
+        await act(async () =>
+          h.querySelector<HTMLButtonElement>('[aria-label="Split view"]')!.click(),
+        );
+      expect(h.querySelector(".control-company")?.getAttribute("data-company-mode")).toBe(mode);
+      expect(h.querySelectorAll(".control-split-group")).toHaveLength(3);
       const bars = [...h.querySelectorAll<HTMLButtonElement>(".control-group-toggle")];
       const open = async (name: string) => {
         await act(async () => bars.find((b) => b.textContent?.includes(name))!.click());
@@ -564,6 +571,38 @@ describe("Control-only workspace UI", () => {
       const h = await render(<ControlCompany kind="seller" />);
       expect(h.querySelector(".control-client-contact")).toBeNull();
       expect(state.calls).not.toHaveBeenCalled();
+    },
+  );
+  it.each(["seller", "buyer", "advisor"] as const)(
+    "keeps the single No client group full-width when switching Grid to Profiles for %s",
+    async (kind) => {
+      state.dto = {
+        profiles: [p(30, kind), p(31, kind)],
+        groups: [],
+        members: [],
+        choice: { ...EMPTY_CHOICE },
+        admin: true,
+      } satisfies ClientWorkspace;
+      const h = await render(<ControlCompany kind={kind} />);
+      expect(h.querySelectorAll(".control-split-group")).toHaveLength(1);
+      expect(h.querySelectorAll(".control-split-body")).toHaveLength(1);
+      await act(async () =>
+        h.querySelector<HTMLButtonElement>('[aria-label="Grid view"]')!.click(),
+      );
+      expect(h.querySelectorAll(".control-split-group")).toHaveLength(0);
+      const bar = h.querySelector<HTMLButtonElement>(".control-group-toggle")!;
+      await act(async () => bar.click());
+      await act(async () => bar.click());
+      const profilesButton = [...h.querySelectorAll<HTMLButtonElement>("button")].find(
+        (b) => b.textContent === "Profiles",
+      )!;
+      await act(async () => profilesButton.click());
+      expect(h.querySelectorAll(".control-split-group")).toHaveLength(1);
+      expect(h.querySelectorAll(".control-split-body")).toHaveLength(1);
+      expect(h.querySelector("[data-test-panel]")?.getAttribute("data-test-panel")).toBe(id(30));
+      expect(h.querySelector(".control-client-contact")?.textContent).toContain(
+        "This profile has no client yet, so there's no contact to show.",
+      );
     },
   );
   it("shows stored client contacts and lead, omits unavailable fields, and translates Thai", async () => {

@@ -154,7 +154,8 @@ export function ControlCompany({ kind }: { kind: ClientKind }) {
       kind === "advisor" && p.name === p.ref ? c("New firm profile", "โปรไฟล์บริษัทใหม่") : p.name;
     return { ...p, name: firm?.name || name, ref: p.ref || c("No ID yet", "ยังไม่มีรหัส") };
   });
-  const groupedSplit = mode === "split" && sort === "group" && d.choice.clientMode === "all";
+  const groupedSplit =
+    (mode === "split" || mode === "profiles") && sort === "group" && d.choice.clientMode === "all";
   const toggle = (key: string, ps: ClientProfile[]) => {
     if (groupedSplit) {
       setOpenGroups(openGroups.includes(key) ? [] : [key]);
@@ -546,6 +547,20 @@ export function ControlCompany({ kind }: { kind: ClientKind }) {
       : kind === "buyer"
         ? c("Search investor profiles…", "ค้นหาโปรไฟล์นักลงทุน…")
         : c("Search firm profiles…", "ค้นหาโปรไฟล์บริษัท…");
+  const changeMode = (next: typeof mode) => {
+    if ((next === "split" || next === "profiles") && sort === "group") {
+      const key = openGroups[0];
+      setOpenGroups(key ? [key] : []);
+      const ps =
+        key === "none"
+          ? sections.missing
+          : key === "other"
+            ? sections.other
+            : sections.many.find((g) => g.key === key)?.profiles;
+      setSelected(ps?.[0]?.id ?? null);
+    }
+    setMode(next);
+  };
   const toolbar = (
     <div className="control-company-toolbar">
       <ProfileFavoriteSwitch
@@ -563,27 +578,14 @@ export function ControlCompany({ kind }: { kind: ClientKind }) {
       <Button
         variant={mode === "profiles" ? "default" : "outline"}
         aria-pressed={mode === "profiles"}
-        onClick={() => setMode("profiles")}
+        onClick={() => changeMode("profiles")}
       >
         {c("Profiles", "โปรไฟล์")}
       </Button>
       <ViewToggle
         className="control-company-views"
         value={mode === "profiles" ? ("" as never) : mode}
-        onChange={(next) => {
-          if (next === "split" && sort === "group") {
-            const key = openGroups[0];
-            setOpenGroups(key ? [key] : []);
-            const ps =
-              key === "none"
-                ? sections.missing
-                : key === "other"
-                  ? sections.other
-                  : sections.many.find((g) => g.key === key)?.profiles;
-            setSelected(ps?.[0]?.id ?? null);
-          }
-          setMode(next);
-        }}
+        onChange={changeMode}
       />
       <ProfileSwitcher
         items={pickerProfiles}
@@ -764,7 +766,7 @@ export function ControlCompany({ kind }: { kind: ClientKind }) {
         <Select
           value={sort}
           onValueChange={(next) => {
-            if (next === "group" && mode === "split") {
+            if (next === "group" && (mode === "split" || mode === "profiles")) {
               const key = openGroups[0];
               setOpenGroups(key ? [key] : []);
               const ps =
