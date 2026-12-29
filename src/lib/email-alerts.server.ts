@@ -123,7 +123,8 @@ export async function pipelineAlert(pipelineId: string, event: string, eventId?:
       organisation: "",
       "NDA expiry": p.nda_expires_at ? fmtDate(new Date(p.nda_expires_at)) : "",
     };
-    let [alert, role] = m;
+    const [alert] = m;
+    let [, role] = m;
     if (alert === "loi") {
       const sender = p.loi_from === "seller" ? "seller" : "buyer";
       role = event === "loi_sent" || event === "loi_revised_sent" ? (sender === "seller" ? "buyer" : "seller") : actorSide ? (actorSide === "seller" ? "buyer" : "seller") : sender;
@@ -137,7 +138,7 @@ export async function pipelineAlert(pipelineId: string, event: string, eventId?:
     if (alert === "nda_request") details.push(["Buyer", `${buyerCode}`], ["Verified", "Yes"]);
     if (alert === "nda_approved") details.push(["Listing", vars["listing code name"]], ["Approved", fmtDate()], ...(p.nda_expires_at ? [["Valid until", fmtDate(new Date(p.nda_expires_at))] as [string, string]] : []));
     if (alert === "nda_declined") details.push(["Listing", vars["listing code name"]]);
-    if (alert === "financial_report" && role === "buyer") details.push(["Report", "Verified financial report"], ["Download", p.report_allow_download ? "Allowed" : "View only"]);
+    if (alert === "financial_report" && role === "buyer") details.push(["Report", "Verified financial report"]);
     if (alert === "loi") details.push([role === "buyer" ? "Seller" : "Buyer", String(vars[role === "buyer" ? "seller company" : "buyer company"])], ["Reply", event === "loi_accepted" || event === "loi_revised_accepted" ? "Accepted" : event === "loi_declined" ? "Declined" : event === "loi_sent" || event === "loi_revised_sent" ? "Letter sent" : "Changes requested"]);
     const userIds = role === "seller" ? await sellerTeam(p.startup_id) : [p.buyer_user_id];
     await sendAlert({ alert, role, userIds, vars, details, refKey: eventId ? `${pipelineId}:${eventId}` : `${pipelineId}:${event}:${Date.now() - (Date.now() % 60000)}` });

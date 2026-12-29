@@ -62,7 +62,6 @@ export const getSellerHubBuyers = createServerFn({ method: "GET" })
         state: "asked" as const,
         at: p.nda_approved_at,
         openedAt: null,
-        allowDownload: false,
       };
     });
   });
@@ -273,7 +272,6 @@ export const saveHubShare = createServerFn({ method: "POST" })
       .object({
         pipelineId: z.string().uuid(),
         keys: z.array(z.enum(REPORT_KEYS)).min(1),
-        allowDownload: z.boolean(),
       })
       .parse(d),
   )
@@ -289,7 +287,7 @@ export const saveHubShare = createServerFn({ method: "POST" })
       throw new Error("Admin must authorise the report first");
     const { data: cur } = await sb
       .from("report_shares")
-      .select("*")
+      .select("id,report_keys,financials,valuation")
       .eq("pipeline_id", p.id)
       .is("revoked_at", null)
       .maybeSingle();
@@ -298,7 +296,6 @@ export const saveHubShare = createServerFn({ method: "POST" })
       report_keys: [...new Set([...(cur?.report_keys ?? []), ...data.keys])],
       financials: !!cur?.financials || data.keys.includes("statements"),
       valuation: !!cur?.valuation || data.keys.includes("valuation"),
-      allow_download: data.allowDownload,
       updated_at: now,
       updated_by: context.userId,
     };
@@ -333,7 +330,6 @@ export const saveHubShare = createServerFn({ method: "POST" })
       .from("deal_pipelines")
       .update({
         report_shared_at: p.report_shared_at ?? now,
-        report_allow_download: data.allowDownload,
       })
       .eq("id", p.id);
     if (data.keys.some((k) => !cur?.report_keys?.includes(k))) {
@@ -371,7 +367,7 @@ export const revokeHubShare = createServerFn({ method: "POST" })
       throw new Error("Admin cannot share or revoke reports");
     const { data: s } = await sb
       .from("report_shares")
-      .select("*")
+      .select("id,report_keys,financials,valuation")
       .eq("pipeline_id", p.id)
       .is("revoked_at", null)
       .maybeSingle();

@@ -96,7 +96,6 @@ export type PipelineRow = {
   spaAt: string | null;
   paymentAt: string | null;
   reportViewedAt: string | null;
-  reportAllowDownload: boolean;
   ndaExpiresAt: string | null;
   /** Raw stored expiry for legal-date displays; never a derived legacy fallback. */
   ndaStoredExpiresAt: string | null;
@@ -113,7 +112,7 @@ export type PipelineRow = {
   discussion?: DealDiscussion;
   askingPrice: number | null;
   /** Active seller share (null when none / revoked). */
-  share: { financials: boolean; valuation: boolean; allowDownload: boolean; sharedAt: string } | null;
+  share: { financials: boolean; valuation: boolean; sharedAt: string } | null;
   revokedAt: string | null;
   /** Set when either side withdrew; reason/comment only when mine or shared. */
   withdrawal: Withdrawal | null;
@@ -145,7 +144,6 @@ function mapRow(r: any, counterparty: PipelineRow["counterparty"], asking: numbe
     spaAt: r.spa_at,
     paymentAt: r.payment_at,
     reportViewedAt: r.report_viewed_at ?? null,
-    reportAllowDownload: !!r.report_allow_download,
     ndaExpiresAt: r.nda_expires_at ?? (r.nda_approved_at ? new Date(new Date(r.nda_approved_at).getTime() + 730 * 86_400_000).toISOString() : null),
     ndaStoredExpiresAt: r.nda_expires_at ?? null,
     loiStakePct: r.loi_stake_pct != null ? Number(r.loi_stake_pct) : null,
@@ -288,7 +286,7 @@ export const listPipeline = createServerFn({ method: "GET" })
       stIds.length ? sb.from("startups").select("id, startup_name, sector, logo_url, city, headquarters").in("id", stIds) : empty,
       stIds.length ? sb.from("startup_ownership").select("startup_id, owning_agent_user_id").in("startup_id", stIds) : empty,
       buyerIds.length ? (await import("./profile-verification.server")).verificationsByUsers(sb, buyerIds, "user_id, company_name, buyer_type, status").then((mp: Map<string, any>) => ({ data: [...mp.values()] })) : empty,
-      pipeIds.length ? sb.from("report_shares").select("*").in("pipeline_id", pipeIds).order("shared_at", { ascending: false }) : empty,
+      pipeIds.length ? sb.from("report_shares").select("pipeline_id,financials,valuation,shared_at,revoked_at").in("pipeline_id", pipeIds).order("shared_at", { ascending: false }) : empty,
       buyerIds.length ? sb.from("buyer_profiles").select("user_id, investor_id, is_primary, logo_url, ref_no, country").in("user_id", buyerIds) : empty,
       Promise.all(stIds.map((id) => deliveredKinds(sb, id))),
     ]);
@@ -417,7 +415,7 @@ export const listPipeline = createServerFn({ method: "GET" })
       const act = mine.find((x: any) => !x.revoked_at);
       const d = dk[r.startup_id];
       const live = !!act && ndaActive(r);
-      it.share = live ? { financials: act.financials && d.financials, valuation: act.valuation && d.valuation, allowDownload: act.allow_download, sharedAt: act.shared_at } : null;
+      it.share = live ? { financials: act.financials && d.financials, valuation: act.valuation && d.valuation, sharedAt: act.shared_at } : null;
       it.revokedAt = !act && mine[0]?.revoked_at ? mine[0].revoked_at : null;
       it.reports = data.as === "seller" ? { financials: d.financials, valuation: d.valuation } : { financials: !!it.share?.financials, valuation: !!it.share?.valuation };
       if (data.as === "buyer" && !it.share) it.reportSharedAt = null;
@@ -552,7 +550,7 @@ export const decideNda = createServerFn({ method: "POST" })
     if (data.shareReport) {
       const { saveShare } = await import("./report-shares.server");
       try {
-        await saveShare(await admin(), await load(p.id), context.userId, { financials: true, valuation: true, allowDownload: false });
+        await saveShare(await admin(), await load(p.id), context.userId, { financials: true, valuation: true });
         await log(p.id, "report_shared", context.userId);
       } catch { /* no authorised report yet — seller can share later */ }
     }
@@ -561,7 +559,7 @@ export const decideNda = createServerFn({ method: "POST" })
 
 export const shareReport = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => Id.extend({ financials: z.boolean().default(true), valuation: z.boolean().default(false), allowDownload: z.boolean().default(false) }).parse(d))
+  .inputValidator((d) => Id.extend({ financials: z.boolean().default(true), valuation: z.boolean().default(false) }).parse(d))
   .handler(async ({ data, context }) => {
     const p = await loadOpen(data.id);
     await assertSeller(context, p.startup_id);
@@ -789,9 +787,9 @@ export const getPipelineReport = createServerFn({ method: "POST" })
       await log(p.id, "report_viewed", context.userId);
       await (await import("./card-views.server")).recordFinancialView(p.hidden_profile_id, context.userId);
       const r = await buildReport(p.startup_id);
-      return { ...r, valuationShared: r.valuationShared && share.valuation, allowDownload: share.allow_download };
+      return { ...r, valuationShared: r.valuationShared && share.valuation };
     }
-    return { ...(await buildReport(p.startup_id)), allowDownload: true };
+    return await buildReport(p.startup_id);
   });
 
 /** Buyer: every received report side by side. */

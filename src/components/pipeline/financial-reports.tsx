@@ -158,7 +158,6 @@ export function FinancialReports({
             state: "asked",
             at: r.askedAt ?? "",
             openedAt: null,
-            allowDownload: false,
           }
         : null;
     let line = "";

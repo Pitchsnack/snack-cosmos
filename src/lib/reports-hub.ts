@@ -87,7 +87,6 @@ export type Audience = {
   state: "shared" | "yours" | "asked";
   at: string;
   openedAt: string | null;
-  allowDownload: boolean;
 };
 export type HubRow = {
   key: HubKey;
@@ -111,7 +110,6 @@ export type HubRow = {
   total: number | null;
   included: boolean;
   audience: Audience[];
-  allowDownload: boolean;
   freePeriod?: boolean;
   freeUntil?: string | null;
   orderAmount?: number | null;

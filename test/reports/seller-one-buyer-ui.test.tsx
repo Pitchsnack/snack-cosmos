@@ -103,7 +103,6 @@ const audience = {
   state: "asked" as const,
   at: "2026-12-09T00:00:00Z",
   openedAt: null,
-  allowDownload: false,
 };
 
 function row(key: HubKey, values: Partial<HubRow> = {}): HubRow {
@@ -129,7 +128,6 @@ function row(key: HubKey, values: Partial<HubRow> = {}): HubRow {
     total: null,
     included: false,
     audience: [],
-    allowDownload: false,
     ...values,
   };
 }

@@ -159,14 +159,13 @@ export function ShareAccessDialog({ p, mode, delivered, onClose, onDone }: {
   const years = [...(fin?.years ?? [])].sort((a, b) => a - b);
   const fy = years.length ? `FY${years[0]}–${years[years.length - 1]}` : "Statements, ratios and analyst notes";
   const manage = mode === "manage" && !!p.share;
-  const init = { f: manage ? p.share!.financials : p.reports.financials, v: manage ? p.share!.valuation : p.reports.valuation, dl: manage ? p.share!.allowDownload : false };
+  const init = { f: manage ? p.share!.financials : p.reports.financials, v: manage ? p.share!.valuation : p.reports.valuation };
   const [f, setF] = useState(init.f);
   const [v, setV] = useState(init.v);
-  const [dl, setDl] = useState(init.dl);
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
   const none = !(f && p.reports.financials) && !(v && p.reports.valuation);
-  const changed = f !== init.f || v !== init.v || dl !== init.dl;
+  const changed = f !== init.f || v !== init.v;
   const name = p.counterparty.name;
   const refresh = () => qc.invalidateQueries({ queryKey: ["pipeline"] });
 
@@ -176,7 +175,7 @@ export function ShareAccessDialog({ p, mode, delivered, onClose, onDone }: {
     catch (e) { toast.error((e as Error).message); }
     finally { setBusy(false); }
   };
-  const doShare = () => run(() => fShare({ data: { id: p.id, financials: f, valuation: v, allowDownload: dl } }),
+  const doShare = () => run(() => fShare({ data: { id: p.id, financials: f, valuation: v } }),
     manage ? `Access for ${name} updated.` : `Shared with ${name}.`, manage ? "saved" : "shared");
   const doRevoke = () => run(() => fRevoke({ data: { id: p.id } }), `Access revoked. ${name} can no longer open your reports.`, "revoked");
 
@@ -205,7 +204,6 @@ export function ShareAccessDialog({ p, mode, delivered, onClose, onDone }: {
               <div className="rounded-[12px] border border-[#FECACA] bg-[#FEF2F2] px-4 py-3.5">
                 <div className="text-[14px] font-semibold text-[#991B1B]">Revoke access for {name}?</div>
                 <p className="text-[12.5px] text-[#7F1D1D]">They can no longer open your reports in PitchSnack.</p>
-                {init.dl && <p className="text-[12.5px] text-[#7F1D1D]">PDFs they have already downloaded can't be taken back.</p>}
               </div>
               <div className="mt-4 flex justify-end gap-2">
                 <button type="button" autoFocus className={outline} onClick={() => setConfirm(false)}>Keep access</button>
@@ -225,16 +223,7 @@ export function ShareAccessDialog({ p, mode, delivered, onClose, onDone }: {
                   </div>
                 </div>
                 <div>
-                  <div className={cap}>Access</div>
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="text-[14px] font-semibold text-[#111827]">Allow download (PDF)</span>
-                    <button type="button" role="switch" aria-checked={dl} aria-label="Allow download (PDF)" onClick={() => setDl(!dl)}
-                      className={`relative h-[22px] w-[38px] rounded-full transition-colors ${dl ? "bg-[#111827]" : "bg-[#D1D5DB]"}`}>
-                      <span className={`absolute top-[3px] h-4 w-4 rounded-full bg-white transition-all ${dl ? "left-[19px]" : "left-[3px]"}`} />
-                    </button>
-                  </div>
-                  <p className="mt-1 text-[12.5px] text-[#6B7280]">{dl ? "They can also save a PDF. Their name is watermarked on every page." : "They read it in PitchSnack only, with their name watermarked. You see when they open it."}</p>
-                  <p className="mt-2 text-[12.5px] text-[#6B7280]">Access ends when the NDA ends, or when you revoke it.</p>
+                  <p className="text-[12.5px] text-[#6B7280]">Access ends when the NDA ends, or when you revoke it.</p>
                   {manage && none && <p className="mt-2 text-[12.5px] font-semibold text-[#B91C1C]">Tick at least one report, or revoke access.</p>}
                 </div>
               </div>

@@ -422,8 +422,6 @@ const TH_BASE: Record<string, string> = {
   "Verified financial report": "รายงานการเงินที่ตรวจสอบแล้ว",
   "Estimated valuation": "มูลค่าประเมิน",
   received: "ได้รับแล้ว",
-  "download allowed": "ดาวน์โหลดได้",
-  "view only": "ดูได้อย่างเดียว",
   "The seller stopped sharing the report on": "ผู้ขายหยุดแบ่งปันรายงานเมื่อ",
   "You asked for the report on": "คุณขอรายงานเมื่อ",
   "Not shared yet": "ยังไม่ได้แบ่งปัน",

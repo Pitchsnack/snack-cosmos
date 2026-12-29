@@ -124,7 +124,7 @@ export function TrackingCard({ p, seller, open, onToggle, onEnded, t, starred, o
         <Button size="sm" variant="outline" onClick={() => setDlg(seller ? "investor" : "seller")}>{seller ? t("Investor profile") : t("Seller profile")}</Button>
       </>],
     ["Financial & Valuation", p.share ? p.share.sharedAt : null,
-      seller ? sellerReportLine(p, t) : p.share ? `${sharedWhat(p.share, t)} ${t("received")}${p.share.allowDownload ? ` · ${t("download allowed")}` : ` · ${t("view only")}`}`
+      seller ? sellerReportLine(p, t) : p.share ? `${sharedWhat(p.share, t)} ${t("received")}`
         : p.revokedAt ? `${t("The seller stopped sharing the report on")} ${day(p.revokedAt)}`
         : p.reportRequestedAt ? <><b>{t("You asked for the report on")} {day(p.reportRequestedAt)}</b> · {t("waiting for the seller")}</>
         : t("Not shared yet"),
@@ -301,7 +301,7 @@ const sharedWhat = (s: { financials: boolean; valuation: boolean }, t: T) =>
   s.financials && s.valuation ? t("Financial report + valuation") : s.financials ? t("Verified financial report") : t("Estimated valuation");
 
 function sellerReportLine(p: PipelineRow, t: T) {
-  if (p.share) return `${sharedWhat(p.share, t)} ${t("shared")} ${day(p.share.sharedAt)} · ${p.share.allowDownload ? t("download allowed") : t("view only")}${p.reportViewedAt ? ` · ${t("opened")} ${day(p.reportViewedAt)}` : ` · ${t("not opened yet")}`}`;
+  if (p.share) return `${sharedWhat(p.share, t)} ${t("shared")} ${day(p.share.sharedAt)}${p.reportViewedAt ? ` · ${t("opened")} ${day(p.reportViewedAt)}` : ` · ${t("not opened yet")}`}`;
   if (!p.reports.financials && !p.reports.valuation) return <span className="inline-flex items-center gap-1.5 text-muted-foreground"><Lock className="h-3.5 w-3.5" />{t("Your report isn't ready yet — PitchSnack will let you know")}</span>;
   if (p.revokedAt) return `${t("You stopped sharing on")} ${day(p.revokedAt)}`;
   return p.reportRequestedAt ? `${t("Requested by the buyer")} ${day(p.reportRequestedAt)} · ${t("not shared")}` : t("Not shared yet");

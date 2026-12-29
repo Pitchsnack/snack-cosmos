@@ -1,3 +1,7 @@
+# Report sharing download wording (Dec 29)
+- [x] Remove controls, display fields and permission wording; leave stored settings and sharing access unchanged.
+- [x] 92 report/sharing regressions pass; automatic TypeScript/build and focused code/format/diff checks pass (four existing lint warnings). No sign-in, browser checks, screenshots, database or package changes.
+
 # Admin-only report PDF buttons (Dec 29)
 - [x] Remove marketplace PDF actions and align report headers; preserve Admin and printing/sharing.
 - [x] 84 report tests pass; automatic TypeScript/build, focused ESLint (no errors), formatting and diff checks pass. Existing lint warnings remain. No sign-in, browser checks, screenshots, database or package changes.

@@ -434,7 +434,6 @@ export function ReportsHub({
           state: "asked",
           at: row.askedAt ?? "",
           openedAt: null,
-          allowDownload: false,
         }
       : null;
   const canView =
