@@ -1,3 +1,4 @@
+import { ProfileViewTabs } from "@/components/my-business/profile-view-tabs";
 import { setupText } from "@/i18n/language";
 import { tr } from "@/i18n/language";
 import { OwnerHandoverBox } from "@/components/handover/owner-check";
@@ -583,10 +584,7 @@ export function SellerCompanyPanel({ s, view: controlledView, onView, hideViewTa
     onFinish={() => void navigate({ to: "/my-startups/setup/$id", params: { id: s.id } })}
     deleteDraft={{ kind: "startup", id: s.id, invalidate: [["startups"]] }} />;
   return <div className="rounded-xl border border-border bg-card p-5">
-    {!hideViewTabs && <div className="mb-3 flex gap-2">
-      <Button variant={view === "public" ? "secondary" : "ghost"} onClick={() => setView("public")}>{setupText("Listing view")}</Button>
-      <Button variant={view === "private" ? "secondary" : "ghost"} onClick={() => setView("private")}>{setupText("Exclusive view")}</Button>
-    </div>}
+    {!hideViewTabs && <ProfileViewTabs view={view} onView={setView} />}
     {view === "public" ? <PublicPanel s={s} pill={pill} /> : <>
       <PrivateKindPill id={s.id} />
       <StartupDetailPanel id={s.id} workspace="my-startups" showPublication headerPill={pill}

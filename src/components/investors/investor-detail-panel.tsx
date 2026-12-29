@@ -103,6 +103,7 @@ export function InvestorDetailPanel({
   buyer?: {
     data: InvestorDetail;
     topBar?: React.ReactNode;
+    hideHeader?: boolean;
     chips?: React.ReactNode;
     intro?: React.ReactNode;
     mediaAdd?: React.ReactNode;
@@ -197,10 +198,10 @@ export function InvestorDetailPanel({
 
   return (
     <div className="space-y-[14px] text-foreground">
-      <div data-company-panel-header="padded">
+      {!buyer?.hideHeader && <div data-company-panel-header="padded">
       {buyer?.topBar}
       {/* Header */}
-      {!sv?.hideHeader && <header className={cn("flex items-start justify-between gap-4", compact && "pt-1", sv && "flex-wrap")}>
+      {!sv?.hideHeader && !buyer?.hideHeader && <header className={cn("flex items-start justify-between gap-4", compact && "pt-1", sv && "flex-wrap")}>
         {sv ? <CompanyProfileIdentity name={i.investor_name} nameContent={<FacilitatedName facilitated={sv.facilitated}>{i.investor_name}</FacilitatedName>} logo={i.logo_signed_url} meta={<>{i.country}{i.country && i.investor_type && <span aria-hidden> · </span>}{i.investor_type}</>} line={sv.ndaLine} /> : <div className={cn("flex items-start gap-4", sv && "min-w-0 flex-1 flex-col sm:flex-row")}>
           <div className="flex h-12 w-36 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border/60 bg-muted/30">
             {i.logo_signed_url ? (
@@ -308,7 +309,7 @@ export function InvestorDetailPanel({
           )}
         </div>
       </header>}
-      </div>
+      </div>}
 
       {buyer?.intro}
       {/* Relationship state (Connect → Requested → Share) */}

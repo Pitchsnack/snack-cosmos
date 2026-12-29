@@ -458,14 +458,7 @@
 .control-company [data-client-profile][data-company-selected="true"] .standard-card {
   border-color: var(--accent);
 }
-.control-profile-view-label {
-  display: inline-flex;
-  margin-bottom: 8px;
-  color: var(--control-toolbar-navy);
-  font-size: 11px;
-  font-weight: 700;
-  text-transform: uppercase;
-}
+
 [data-control-persona="true"] [aria-selected="true"] {
   background: var(--role-accent);
   color: var(--role-on);

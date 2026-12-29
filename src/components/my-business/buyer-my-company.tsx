@@ -502,7 +502,10 @@ function Box({ title, rows }: { title: string; rows: [string, React.ReactNode][]
   );
 }
 
-export function PublicPanel({ p, org, d, investorId, pill, onEdit, onOpenEdit, close }: {
+export function PublicPanel({ p, org, d, investorId, pill, onEdit, onOpenEdit, close, viewTabs, panelView = "public", exclusiveContent }: {
+  viewTabs?: React.ReactNode;
+  panelView?: View;
+  exclusiveContent?: React.ReactNode;
   p: BuyerProfile;
   close?: React.ReactNode;
   org: BuyerOrg;
@@ -587,12 +590,14 @@ export function PublicPanel({ p, org, d, investorId, pill, onEdit, onOpenEdit, c
     ],
   };
   return (
-    <div className="overflow-hidden rounded-[14px] border border-border">
+    <div data-company-panel-shell className="overflow-hidden rounded-[14px] border border-border">
       <div className="px-5 pt-5">
-        <PanelHead close={close} kind="public" title={setupText(title)} meta={[p.ref_no, p.country ? tr(p.country) : null].filter(Boolean).join(" · ")}
+        {viewTabs}
+        <PanelHead close={close} kind={panelView} title={setupText(title)} meta={[p.ref_no, p.country ? tr(p.country) : null].filter(Boolean).join(" · ")}
           thumb={<div className={cn("grid h-14 w-14 shrink-0 place-items-center rounded-[10px]", tone.bg, tone.fg)}><TypeIcon type={org.type} className="h-6 w-6" /></div>}
-          editLabel="Edit information" onEdit={() => openProfileEdit({ section: "description", from: "public" })} pill={pill}
+          editLabel="Edit information" onEdit={() => openProfileEdit({ section: panelView === "public" ? "description" : "firm", from: panelView })} pill={pill}
           deleteDraft={iv ? { kind: "investor", id: iv.id, invalidate: [KEY, ["buyer-investor"]] } : undefined} />
+        {exclusiveContent ?? <>
         {iv && <div className="mt-4"><OwnerHandoverBox kind="investor" id={iv.id} onEdit={(x) => openProfileEdit({ section: x.edit.section as never, from: (x.edit.view ?? "public") as never })} /></div>}
         {postBox}
         {iv && p.status !== "live" && !setupDone && <SetupBanner n={prog.n} N={prog.N} onOpen={() => openWizard()} />}
@@ -603,6 +608,7 @@ export function PublicPanel({ p, org, d, investorId, pill, onEdit, onOpenEdit, c
             </div>
           } />
         </div>
+        </>}
       </div>
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#E9EBEF] bg-[#FAFAFB] px-5 py-3.5 text-[13px] text-[#6A7181] dark:border-border dark:bg-muted/40 dark:text-muted-foreground">
         {state === "live"

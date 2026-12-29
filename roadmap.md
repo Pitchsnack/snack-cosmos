@@ -1,3 +1,7 @@
+# Control profile panel tabs inside the white box
+- [x] Share Seller-style tabs inside Buyer/Advisor cards; stable Buyer header, no outer Advisor label.
+- [x] 397 regressions pass (122 Control, 112 My Company, 141 card-click, 22 privacy), one opt-in test skipped. Real 1280px Profiles/Buyer view switching/Grid pop-ups/ungrouped and grouped Split checked; gallery delivered. Build/TypeScript and focused lint/diff checks pass; no records or packages changed.
+
 # Control portfolio assignment confirmation (Dec 29)
 - [x] Add pick/review/Completed/assign-more/removal and Undo all with existing audited operations.
 - [x] Cover English/Thai, retries, clear search and unchanged owner cards: 16 workflow tests; 102 Control, 112 owner/deal-group, 141 card-click and 22 privacy tests pass (377 total).

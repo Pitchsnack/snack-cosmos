@@ -356,7 +356,7 @@ function RowTile({ icon, title, sub, right }: { icon: React.ReactNode; title: st
 /** A seller's or buyer's view of the panel (Browse advisors): no owner parts. */
 export type ClientView = { headerRight: React.ReactNode; top?: React.ReactNode; tileAction: (service: string) => React.ReactNode };
 
-export function FirmPanel({ f, client, views, onDeletedDraft, close }: { f: AdvisorFirm; client?: ClientView; views?: number; onDeletedDraft?: () => void; close?: React.ReactNode }) {
+export function FirmPanel({ f, client, views, onDeletedDraft, close, viewTabs }: { f: AdvisorFirm; client?: ClientView; views?: number; onDeletedDraft?: () => void; close?: React.ReactNode; viewTabs?: React.ReactNode }) {
   const { language } = useTranslation();
   const qc = useQueryClient();
   const openEdit = useOpenEdit();
@@ -425,6 +425,7 @@ export function FirmPanel({ f, client, views, onDeletedDraft, close }: { f: Advi
 
   return (
     <div data-company-panel-shell className="overflow-hidden rounded-[14px] border border-border bg-card shadow-card">
+      {viewTabs && <div className="px-5 pt-5">{viewTabs}</div>}
       {!client && <div className="px-5 pt-5 empty:hidden"><OwnerHandoverBox kind="firm" id={f.id} onEdit={(x) => edit((x.edit.section ?? "firm") as EditSection)} /></div>}
       {/* Header */}
       <div data-company-panel-header="flush" className={close ? POPUP_HEAD : cn("flex flex-wrap items-start gap-4 border-b border-border p-5", client && "advisor-client-header")}>

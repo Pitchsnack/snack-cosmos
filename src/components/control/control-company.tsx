@@ -1,3 +1,4 @@
+import { ProfileViewTabs } from "@/components/my-business/profile-view-tabs";
 import { POPUP_HEAD, PopupClose } from "@/components/marketplace/popup-close";
 import { useFavoriteStartups } from "@/hooks/use-favorites";
 import { Search, RefreshCw, Eye, Lock } from "lucide-react";
@@ -423,75 +424,22 @@ export function ControlCompany({ kind }: { kind: ClientKind }) {
           onView={(v) => setCardView(id, v)}
         />
       ) : kind === "buyer" ? (
-        <div>
-          {!split && viewFor(id) === "public" && (
-            <div
-              role="tablist"
-              aria-label={c("Profile visibility", "การแสดงโปรไฟล์")}
-              className="mb-3 flex gap-2"
-            >
-              <Button
-                role="tab"
-                aria-selected
-                variant="secondary"
-                onClick={() => setCardView(id, "public")}
-              >
-                {c("Listing view", "มุมมองประกาศ")}
-              </Button>
-              <Button
-                role="tab"
-                aria-selected={false}
-                variant="ghost"
-                onClick={() => setCardView(id, "private")}
-              >
-                {c("Exclusive view", "มุมมองพิเศษ")}
-              </Button>
-            </div>
-          )}
-          <AdminInvestorProfiles
-            ids={[id]}
-            openId={id}
-            part="panel"
-            hideViewTabs={split}
-            view={viewFor(id)}
-            onView={(v) => setCardView(id, v)}
-          />
-        </div>
+        <AdminInvestorProfiles
+          ids={[id]}
+          openId={id}
+          part="panel"
+          sharedPanel={!split}
+          hideViewTabs={split}
+          view={viewFor(id)}
+          onView={(v) => setCardView(id, v)}
+        />
       ) : f ? (
-        <div>
-          {!split && (
-            <div
-              role="tablist"
-              aria-label={c("Profile visibility", "การแสดงโปรไฟล์")}
-              className="mb-3 flex gap-2"
-            >
-              {(["public", "private"] as const).map((view) => (
-                <Button
-                  key={view}
-                  role="tab"
-                  aria-selected={viewFor(id) === view}
-                  variant={viewFor(id) === view ? "secondary" : "ghost"}
-                  onClick={() => setCardView(id, view)}
-                >
-                  {view === "public"
-                    ? c("Listing view", "มุมมองประกาศ")
-                    : c("Exclusive view", "มุมมองพิเศษ")}
-                </Button>
-              ))}
-            </div>
-          )}
-          {!split && mode !== "list" && (
-            <span className="control-profile-view-label">
-              {viewFor(id) === "public"
-                ? c(
-                    "Listing view · Seller and buyer preview",
-                    "มุมมองประกาศ · ตัวอย่างสำหรับผู้ขายและผู้ซื้อ",
-                  )
-                : c("Exclusive view · Shared after NDA", "มุมมองพิเศษ · แชร์หลังลงนาม NDA")}
-            </span>
-          )}
-          <FirmPanel f={f} />
-        </div>
+        <FirmPanel
+          f={f}
+          viewTabs={
+            split ? null : <ProfileViewTabs view={viewFor(id)} onView={(v) => setCardView(id, v)} />
+          }
+        />
       ) : null;
     return split ? (
       <>

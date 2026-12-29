@@ -77,7 +77,8 @@ const V_CHIP = {
 } as const;
 
 /** Right panel — the Investors Directory detail panel with the buyer options on. */
-export function BuyerPrivatePanel({ d, view = "private", onView, onOpenEdit, investorId, pill, close }: {
+export function BuyerPrivatePanel({ d, view = "private", onView, onOpenEdit, investorId, pill, close, contentOnly = false }: {
+  contentOnly?: boolean;
   close?: React.ReactNode;
   d: BuyerInvestorData;
   view?: "public" | "private";
@@ -181,7 +182,7 @@ export function BuyerPrivatePanel({ d, view = "private", onView, onOpenEdit, inv
     <InvestorDetailPanel
       id={i.id}
       onSelectStartup={() => {}}
-      buyer={{ label: setupText, data: toDetail(d), topBar, chips, intro, mediaAdd, afterPortfolio, footer,
+      buyer={{ label: setupText, data: toDetail(d), topBar: contentOnly ? null : topBar, hideHeader: contentOnly, chips, intro, mediaAdd, afterPortfolio, footer,
         sectionEdit: (k) => (k === "stages" && !showsStages(i.investor_type) ? null : <SectionEditLink tone="buyer" onClick={() => editAt(k)} />) }}
     />
   );
