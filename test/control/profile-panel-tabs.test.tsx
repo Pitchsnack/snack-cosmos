@@ -56,7 +56,7 @@ describe("Control shared profile panel tabs", () => {
     expect(extra).toContain("sharedPanel = false");
     expect(extra).toContain("hideViewTabs ? null : <ProfileViewTabs");
     expect(extra).toContain("<BuyerPrivatePanel contentOnly");
-    expect(source("my-business/buyer-private-view.tsx")).toContain("hideHeader: contentOnly");
+    expect(source("my-business/buyer-private-view.tsx")).toContain("hideHeader: true");
     expect(source("investors/investor-detail-panel.tsx")).toContain("!buyer?.hideHeader");
   });
   it("Seller and Advisor put the shared row inside their existing white shells", () => {

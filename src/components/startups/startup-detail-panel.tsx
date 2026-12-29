@@ -1,3 +1,4 @@
+import { ProfilePanelIdentity } from "@/components/my-business/profile-panel-head";
 import { RegisterJobStatus } from "@/components/approvals/register-job-status";
 import { useDbdJobs } from "@/components/approvals/use-dbd-jobs";
 import { activeDbdJob } from "@/lib/dbd-job";
@@ -75,7 +76,6 @@ import { useStartup } from "@/hooks/use-startup";
 import { usePermissions } from "@/hooks/use-session-context";
 import { GlobalStartupLineageBadge } from "@/components/global-startups/global-startup-lineage-badge";
 import { PreviewNeedsReassignmentBadge } from "@/components/intake/needs-reassignment-badge";
-import { PublicationActions } from "@/components/startups/publication-actions";
 import { ConnectionAction, ConnectionStateCard } from "@/components/startups/connection-action";
 import { useConnectionState } from "@/hooks/use-connection-state";
 
@@ -373,10 +373,13 @@ export function StartupDetailPanel({
   companyMenuDeleteDraft,
   ownerMedia,
   hideHeader = false,
+  ownerIdentity,
 }: {
   id: string;
   /** Control supplies its stable shared identity row; owner pages keep this header. */
   hideHeader?: boolean;
+  /** My Company identity only; retains the existing Share Info and report actions. */
+  ownerIdentity?: { reference?: string | null; meta: string };
   /** Seller › My Company only: missing logo/photo alert, empty tiles; opens Images & Logo. */
   ownerMedia?: () => void;
   /** My Company only: completeness pill, placed before the ⋮ menu. */
@@ -490,12 +493,14 @@ export function StartupDetailPanel({
           className={cn(
             "flex flex-col gap-3 @[600px]:flex-row @[600px]:items-start @[600px]:justify-between @[600px]:gap-4",
             compact && "pt-1",
+            ownerIdentity && "@[600px]:items-center",
           )}
         >
-          <div className="flex min-w-0 items-start gap-4">
+          <div className={cn("flex min-w-0 gap-4", ownerIdentity ? "flex-1 items-center" : "items-start")}>
             <div
               className={cn(
-                "flex h-12 w-36 shrink-0 items-center justify-center overflow-hidden rounded-lg",
+                "flex shrink-0 items-center justify-center overflow-hidden rounded-lg",
+                ownerIdentity ? "h-[76px] w-[76px]" : "h-12 w-36",
                 !(ownerMedia && !s.logo_signed_url) && "border border-border/60 bg-muted/30",
               )}
             >
@@ -509,6 +514,7 @@ export function StartupDetailPanel({
                 </span>
               )}
             </div>
+            {ownerIdentity ? <ProfilePanelIdentity title={bizName(s.startup_name)} meta={ownerIdentity.meta} reference={ownerIdentity.reference} weight="semibold" /> : (
             <div className="min-w-0 flex-1">
               <OwnershipPanelSlot id={s.id} />
               <h2
@@ -545,6 +551,7 @@ export function StartupDetailPanel({
                 />
               </div>
             </div>
+            )}
           </div>
 
           <div className="flex w-full min-w-0 flex-col gap-2 @[600px]:w-auto @[600px]:shrink-0 @[600px]:items-end">
@@ -738,13 +745,6 @@ export function StartupDetailPanel({
           companyId={id}
           initialReport="statements"
           onClose={() => setReportsOpen(false)}
-        />
-      )}
-
-      {showPublication && !replaceBody && (
-        <PublicationActions
-          startup={s as unknown as Parameters<typeof PublicationActions>[0]["startup"]}
-          canPublish={canManage}
         />
       )}
 

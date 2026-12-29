@@ -1,5 +1,32 @@
 import type { ReactNode } from "react";
-import { setupText } from "@/i18n/language";
+
+/** The owner's three identity lines, shared by normal and Control panels. */
+export function ProfilePanelIdentity({
+  title,
+  meta,
+  reference,
+  weight = "bold",
+}: {
+  title: string;
+  meta: string;
+  reference?: string | null;
+  weight?: "bold" | "semibold";
+}) {
+  return (
+    <div className="company-panel-identity min-w-0 flex-1">
+      <h2
+        title={title}
+        className={`company-panel-name line-clamp-2 ${weight === "semibold" ? "font-semibold" : "font-bold"}`}
+      >
+        {title}
+      </h2>
+      <div className="company-panel-meta" title={meta}>
+        {meta}
+      </div>
+      <div className="company-panel-reference">{reference}</div>
+    </div>
+  );
+}
 
 /** Control's stable identity row; extra actions belong beside visibility tabs. */
 export function ProfilePanelHead({
@@ -8,7 +35,9 @@ export function ProfilePanelHead({
   thumb,
   title,
   meta,
+  reference,
   status,
+  weight,
   tools,
 }: {
   view: "public" | "private";
@@ -16,7 +45,9 @@ export function ProfilePanelHead({
   thumb: ReactNode;
   title: string;
   meta: string;
+  reference?: string | null;
   status?: ReactNode;
+  weight?: "bold" | "semibold";
   tools: ReactNode;
 }) {
   return (
@@ -26,22 +57,7 @@ export function ProfilePanelHead({
       className="control-panel-head mb-4 border-b border-border pb-4"
     >
       <div className="control-panel-thumb">{thumb}</div>
-      <div className="min-w-0 flex-1">
-        <div className="control-panel-kind">
-          <span className="rounded-full bg-secondary px-2 py-0.5 text-[10.5px] font-bold uppercase tracking-wider">
-            {view === "public"
-              ? `${setupText("Listing view")} · ${audience}`
-              : setupText("Exclusive view · Shared after NDA")}
-          </span>
-          {status}
-        </div>
-        <h2 title={title} className="mt-0.5 truncate text-[21px] font-bold leading-tight">
-          {title}
-        </h2>
-        <div title={meta} className="truncate text-[13px] text-muted-foreground">
-          {meta}
-        </div>
-      </div>
+      <ProfilePanelIdentity title={title} meta={meta} reference={reference} weight={weight} />
       <div className="control-panel-tools">{tools}</div>
     </div>
   );

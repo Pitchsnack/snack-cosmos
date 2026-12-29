@@ -1,5 +1,6 @@
+import { ProfilePanelHead } from "@/components/my-business/profile-panel-head";
 import { POPUP_HEAD, POPUP_LEFT, POPUP_ACTS } from "@/components/marketplace/popup-close";
-import { setupText } from "@/i18n/language";
+import { setupText, tr } from "@/i18n/language";
 import { useOpenProfileEdit } from "@/components/my-business/profile-edit-popup";
 import { useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -118,21 +119,8 @@ export function BuyerPrivatePanel({ d, view = "private", onView, onOpenEdit, inv
         </div>
       )}
       <span className={close ? "hidden" : "flex-1"} />
-      <div className={close ? POPUP_ACTS : "contents"}>
-      {pill}
-      <CompanyMenu name={i.investor_name || "Investor profile"} onEdit={edit}
-        deleteDraft={{ kind: "investor", id: i.id, invalidate: [["buyer-profile", "me"], ["buyer-investor"], BUYER_INVESTOR_KEY] }}>
-        {web && <DropdownMenuItem onClick={() => window.open(web, "_blank", "noopener")}>{setupText("Open website")}</DropdownMenuItem>}
-      </CompanyMenu>
-      </div>
       {close}
     </div>
-  );
-  const chips = (
-    <>
-      <span className="inline-flex rounded-full bg-[#E8F6EE] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#166534] dark:bg-green-950/50 dark:text-green-400">{setupText("Exclusive view · Shared after NDA")}</span>
-      <span className={cn("inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold", v.cls)}>{v.label}</span>
-    </>
   );
   const intro = (
     <>
@@ -179,11 +167,20 @@ export function BuyerPrivatePanel({ d, view = "private", onView, onOpenEdit, inv
   ) : null;
 
   return (
+    <>
+    {!contentOnly && <>{topBar}<ProfilePanelHead weight="semibold" view="private" audience="" title={i.investor_name || setupText("Investor profile")}
+      meta={[i.investor_type ? tr(i.investor_type) : null, i.country ? tr(i.country) : null].filter(Boolean).join(" · ")} reference={d.buyer.ref_no}
+      thumb={i.logo_signed_url ? <img src={i.logo_signed_url} alt="" className="h-full w-full object-contain" /> : <span>{initials(i.investor_name || "?")}</span>}
+      tools={<>{pill}<CompanyMenu name={i.investor_name || setupText("Investor profile")} onEdit={edit}
+        deleteDraft={{ kind: "investor", id: i.id, invalidate: [["buyer-profile", "me"], ["buyer-investor"], BUYER_INVESTOR_KEY] }}>
+        {web && <DropdownMenuItem onClick={() => window.open(web, "_blank", "noopener")}>{setupText("Open website")}</DropdownMenuItem>}
+      </CompanyMenu></>} /></>}
     <InvestorDetailPanel
       id={i.id}
       onSelectStartup={() => {}}
-      buyer={{ label: setupText, data: toDetail(d), topBar: contentOnly ? null : topBar, hideHeader: contentOnly, chips, intro, mediaAdd, afterPortfolio, footer,
+      buyer={{ label: setupText, data: toDetail(d), topBar: null, hideHeader: true, chips: null, intro, mediaAdd, afterPortfolio, footer,
         sectionEdit: (k) => (k === "stages" && !showsStages(i.investor_type) ? null : <SectionEditLink tone="buyer" onClick={() => editAt(k)} />) }}
     />
+    </>
   );
 }

@@ -1,4 +1,4 @@
-import { ProfilePanelHead } from "@/components/my-business/profile-panel-head";
+import { ProfilePanelHead, ProfilePanelIdentity } from "@/components/my-business/profile-panel-head";
 import { POPUP_HEAD, POPUP_LEFT, POPUP_ACTS, PopupClose } from "@/components/marketplace/popup-close";
 import { CompanyScrollLayout } from "@/components/my-business/company-scroll-layout";
 import { DraftFooterText, PendingFooterText, POST_TEXT, PostOnlineBox, PostOnlineButton } from "@/components/my-business/post-online-banner";
@@ -422,7 +422,6 @@ export function FirmPanel({ f, client, views, onDeletedDraft, close, viewTabs, p
     } catch (e) { toast.error((e as Error).message); } finally { setBusy(false); }
   }
 
-  const statusLine = f.status === "live" ? "Live · in Browse advisors" : f.status === "draft" ? "Draft · not published" : "Paused · hidden from Browse advisors";
 
   return (
     <div data-company-panel-shell className="overflow-hidden rounded-[14px] border border-border bg-card shadow-card">
@@ -430,24 +429,17 @@ export function FirmPanel({ f, client, views, onDeletedDraft, close, viewTabs, p
       {!client && !viewTabs && <div className="px-5 pt-5 empty:hidden"><OwnerHandoverBox kind="firm" id={f.id} onEdit={(x) => edit((x.edit.section ?? "firm") as EditSection)} /></div>}
       {/* Header */}
       {viewTabs ? <div className="px-5"><ProfilePanelHead view={panelView} audience={setupText("Open to sellers and buyers")} title={f.name || setupText("New firm profile")}
-        meta={[f.refNo, f.firmType, f.city].filter(Boolean).join(" · ")}
-        status={<HeaderStatusPill status={f.status} label={setupText(statusLine)} />}
-        thumb={<FirmLogo f={f} size={56} radius={10} ring={false} />}
+        meta={[tr(f.firmType), f.city].filter(Boolean).join(" · ")} reference={f.refNo}
+        thumb={<FirmLogo f={f} size={76} radius={10} ring={false} />}
         tools={<>{!inSetup && <ChecklistPill f={f} onItem={edit} />}<CompanyMenu name={f.name || setupText("New firm profile")} onEdit={() => edit("firm")} deleteDraft={{ kind: "advisor_firm", id: f.id, invalidate: [ADVISOR_FIRMS_KEY], onDeleted: onDeletedDraft }} /></>} /></div> : (
-      <div data-company-panel-header="flush" className={close ? POPUP_HEAD : cn("flex flex-wrap items-start gap-4 border-b border-border p-5", client && "advisor-client-header")}>
+      <div data-company-panel-header="flush" className={close ? POPUP_HEAD : cn(client ? "flex flex-wrap items-start gap-4 border-b border-border p-5 advisor-client-header" : "flex items-center gap-4 border-b border-border p-5")}>
         <div className={close ? cn("flex items-start gap-4", POPUP_LEFT) : "contents"}>
-        <FirmLogo f={f} size={client ? 48 : 52} radius={client ? 11 : 13} ring={false} />
+        <FirmLogo f={f} size={client ? 48 : 76} radius={client ? 11 : 13} ring={false} />
         <div className={cn("min-w-0 flex-1", !client && !close && "max-sm:min-w-[180px]")}>
           {client ? <>
             <div className="advisor-client-name"><h2>{f.name || tr("New firm profile")}</h2>{f.verifiedAt ? <VerifiedAdvisorChip small /> : <span className="inline-flex h-5 items-center rounded-full border border-border bg-muted px-2 text-[11px] font-semibold text-muted-foreground">{tr("Not verified yet")}</span>}{f.managed && <ManagedBadge size="sm" shadow align="left" />}</div>
             <div className="advisor-client-meta">{[f.refNo, tr(f.firmType), f.city].filter(Boolean).join(" · ")}{f.yearFounded ? ` · ${tr("since")} ${f.yearFounded}` : ""}</div>
-          </> : <>          <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
-            {!client && <span className="inline-flex min-h-5 items-center rounded-[6px] bg-[#E0F5F2] px-2 py-0.5 text-[10.5px] font-bold uppercase leading-normal tracking-[.06em] text-[#0F766E]">{setupText("Open to sellers and buyers")}</span>}
-            {!client && <HeaderStatusPill status={f.status} label={setupText(statusLine)} />}
-            {f.verifiedAt ? <VerifiedAdvisorChip small /> : client && <span className="inline-flex h-5 items-center rounded-full border border-border bg-muted px-2 text-[11px] font-semibold text-muted-foreground">{tr("Not verified yet")}</span>}{client && f.managed && <ManagedBadge size="sm" shadow align="left" />}
-          </div>
-          <h2 className="mt-1 text-[21px] font-bold leading-tight">{f.name || "New firm profile"}</h2>
-          <div className="text-[13px] text-[#6A7181]">{[f.refNo, f.firmType, f.city].filter(Boolean).join(" · ")}</div></>}
+          </> : <ProfilePanelIdentity title={f.name || setupText("New firm profile")} meta={[tr(f.firmType), f.city].filter(Boolean).join(" · ")} reference={f.refNo} />}
         </div>
         </div>
         {client ? <div className={close ? POPUP_ACTS : "advisor-client-header-action"}>{client.headerRight}</div> : <div className={close ? POPUP_ACTS : "flex items-center"}>
@@ -485,6 +477,7 @@ export function FirmPanel({ f, client, views, onDeletedDraft, close, viewTabs, p
 
         </>}
 
+        {!client && f.verifiedAt && <VerifiedAdvisorChip small />}
         {!client && <FirmPhotosBox photos={f.media} firm={f.name} canEdit onEdit={() => edit("logo")} />}
 
         {!client && <AboutSection f={f} onEdit={() => edit("firm")} />}
@@ -740,16 +733,6 @@ function AddressDialog({ f, open, onOpenChange }: { f: AdvisorFirm; open: boolea
 }
 
 /* ---------------------------- Client feedback ----------------------------- */
-
-/** Header status pill: follows the profile's status and changes at once with it. */
-function HeaderStatusPill({ status, label }: { status: AdvisorFirm["status"]; label: string }) {
-  return (
-    <span className="advisor-status-pill" data-status={status}>
-      <span className="advisor-status-dot" aria-hidden />
-      {label}
-    </span>
-  );
-}
 
 /** About: the firm's description, shared by Browse advisors' panel and My Company (which adds Edit). */
 function AboutSection({ f, onEdit }: { f: AdvisorFirm; onEdit?: () => void }) {

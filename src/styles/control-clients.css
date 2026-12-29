@@ -740,8 +740,8 @@
   gap: 14px;
 }
 .control-panel-thumb {
-  width: 56px;
-  height: 56px;
+  width: 76px;
+  height: 76px;
   flex: none;
   display: grid;
   place-items: center;
@@ -749,6 +749,21 @@
   border-radius: 10px;
   background: var(--secondary);
   color: var(--secondary-foreground);
+}
+.company-panel-name {
+  font-size: 34px;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+.company-panel-meta {
+  font-size: 16.5px;
+  color: #6b7280;
+}
+.company-panel-reference {
+  font-size: 12px;
+  line-height: 1.4;
+  color: #6b7280;
+  font-variant-numeric: tabular-nums;
 }
 .control-panel-kind {
   display: flex;

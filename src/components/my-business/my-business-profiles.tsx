@@ -1,5 +1,5 @@
 import { ProfileViewTabs } from "@/components/my-business/profile-view-tabs";
-import { ProfilePanelHead } from "@/components/my-business/profile-panel-head";
+import { ProfilePanelHead, ProfilePanelIdentity } from "@/components/my-business/profile-panel-head";
 import { ShareStartupDialog } from "@/components/startups/share-startup-dialog";
 import { FavoriteToggle } from "@/components/startups/favorite-toggle";
 import { setupText } from "@/i18n/language";
@@ -323,12 +323,13 @@ function PublicPanel({ s, pill, onDeleted, hideHeader = false }: { s: StartupLis
   return (
     <div>
       {!hideHeader && <div data-company-panel-header="padded" className="mb-4 flex items-center gap-3.5 border-b border-border pb-4">
-        <div className="grid h-14 w-14 shrink-0 place-items-center rounded-[10px] bg-gradient-to-br from-accent to-accent-dark text-accent-foreground"><EyeOff className="h-5 w-5" /></div>
-        <div className="min-w-0 flex-1">
+        <div className={cn("grid shrink-0 place-items-center rounded-[10px] bg-gradient-to-br from-accent to-accent-dark text-accent-foreground", adminReview ? "h-14 w-14" : "h-[76px] w-[76px]")}><EyeOff className="h-5 w-5" /></div>
+        {adminReview ? <div className="min-w-0 flex-1">
           <KindPill kind="public" row={row} />
           <h2 className="mt-0.5 truncate text-[21px] font-bold leading-tight">{row?.code_name || row?.ref_no || "Listing view"}</h2>
           <div className="truncate text-[13px] text-muted-foreground">{[row?.ref_no, industry, provinceOnly(s.city, s.headquarters)].filter(Boolean).join(" · ")}</div>
-        </div>
+        </div> : <ProfilePanelIdentity title={row?.code_name || row?.ref_no || tr("Listing view")}
+          meta={[industry, provinceOnly(s.city, s.headquarters)].filter(Boolean).join(" · ")} reference={row?.ref_no} />}
         <div className="flex shrink-0 items-center gap-1.5">
           {adminReview ? (
             <DropdownMenu>
@@ -436,6 +437,7 @@ export function MyBusinessProfiles({ items: allItems, openId, resetKey = "" }: {
   }, [resetKey]);
 
   const current = items.find((i) => i.id === sel?.id) ?? null;
+  const { row: currentProfile } = useHiddenProfile(current?.id);
   const pick = (id: string, view: View) => {
     setSel({ id, view }); setMobileOpen(true);
     if (!adminReview) void navigate({ from: "/my-startups/", to: "/my-startups", search: (prev) => ({ ...prev, selected: id }), replace: true });
@@ -469,14 +471,12 @@ export function MyBusinessProfiles({ items: allItems, openId, resetKey = "" }: {
         <PublicPanel key={current.id} s={current} pill={pill} onDeleted={() => closeDeleted(current.id)} />
       ) : (
         <>
-          <div className="mb-2 flex items-center justify-between gap-3">
-            <PrivateKindPill id={current.id} />
-            {adminReview && pill}
-          </div>
+          {adminReview && <div className="mb-2 flex items-center justify-between gap-3"><PrivateKindPill id={current.id} />{pill}</div>}
+
           <StartupDetailPanel
             key={current.id}
             id={current.id}
-            showPublication
+            ownerIdentity={adminReview ? undefined : { reference: currentProfile?.ref_no, meta: [current.sector, provinceOnly(current.city, current.headquarters)].filter(Boolean).join(" · ") }}
             workspace="my-startups"
             headerPill={adminReview ? undefined : pill}
             companyMenuEdit={adminReview ? undefined : () => openEdit(current.id, "private", "images")}
@@ -599,12 +599,11 @@ export function SellerCompanyPanel({ s, view: controlledView, onView }: {
       </div>
     </div>
     <ProfilePanelHead view={view} audience={setupText("Buyer preview")} title={title}
-      meta={[row?.ref_no, s.sector, provinceOnly(s.city, s.headquarters)].filter(Boolean).join(" · ")}
-      status={<ApprovedChip row={row} />}
+      meta={[s.sector, provinceOnly(s.city, s.headquarters)].filter(Boolean).join(" · ")} reference={row?.ref_no}
       thumb={s.logo_signed_url ? <img src={s.logo_signed_url} alt="" width={56} height={56} className="h-full w-full object-contain" /> : <EyeOff className="h-5 w-5" />}
       tools={<>{pill}<CompanyMenu name={title} onEdit={() => edit(s.id, view, view === "public" ? "identity" : "images")} deleteDraft={{ kind: "startup", id: s.id, invalidate: [["startups"]] }} /></>} />
     {view === "public" ? <PublicPanel s={s} pill={pill} hideHeader /> : <>
-      <StartupDetailPanel id={s.id} workspace="my-startups" showPublication hideHeader headerPill={pill}
+      <StartupDetailPanel id={s.id} workspace="my-startups" hideHeader headerPill={pill}
         companyMenuEdit={() => edit(s.id, "private", "images")}
         companyMenuDeleteDraft={{ kind: "startup", id: s.id, invalidate: [["startups"]] }}
         ownerMedia={() => edit(s.id, "private", "images", "media")}

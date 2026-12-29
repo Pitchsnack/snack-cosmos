@@ -58,8 +58,8 @@ describe("Control toolbar integration boundaries", () => {
     const layout = readFileSync("src/components/my-business/company-scroll-layout.tsx", "utf8");
     expect(layout).toContain("const enabled = media.matches && !pageScroll;");
     const css = readFileSync("src/styles/my-company-scroll.css", "utf8");
-    expect(css).toContain(
-      '.company-scroll-layout[data-company-page-scroll="true"] { height: auto; }',
+    expect(css).toMatch(
+      /\.company-scroll-layout\[data-company-page-scroll="true"\]\s*\{\s*height: auto;\s*\}/,
     );
     expect(css).toContain("overscroll-behavior-y: auto");
   });

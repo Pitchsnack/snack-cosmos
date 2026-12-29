@@ -19,7 +19,8 @@ describe("Control stable panel identity", () => {
             view={view}
             audience="Buyer preview"
             title={title}
-            meta="PS-1043 · Automotive · Bangkok"
+            meta="Automotive · Bangkok, Thailand"
+            reference="PS-1043"
             thumb={<span>Logo</span>}
             tools={<span>100% · Menu</span>}
           />,
@@ -27,9 +28,9 @@ describe("Control stable panel identity", () => {
       );
       expect(host.querySelector("h2")?.textContent).toBe(title);
       expect(host.querySelector("h2")?.getAttribute("title")).toBe(title);
-      expect(host.querySelector("h2")?.className).toContain("truncate");
+      expect(host.querySelector("h2")?.className).toContain("line-clamp-2");
       expect(host.querySelector(".control-panel-tools")?.textContent).toBe("100% · Menu");
-      expect(host.querySelectorAll(".control-panel-kind > span")).toHaveLength(1);
+      expect(host.querySelectorAll(".control-panel-kind > span")).toHaveLength(0);
       expect(host.querySelectorAll("button")).toHaveLength(0);
       await act(async () => root.unmount());
       host.remove();

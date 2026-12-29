@@ -1,3 +1,7 @@
+# My Company panel headers (Dec 29)
+- [x] Update role headers, preserve lower content/status pills and remove seller Directory box without data changes. Advisor right panel has no card/cover; no new card or Live pill inserted.
+- [x] 11 new header/status/publication tests plus existing suites: 123 My Company/deal-client and 134 Control pass, one existing opt-in skipped. Automatic TypeScript/build, new-file lint, focused formatting and diff checks pass. Nine pre-existing buyer lint errors and seven existing warnings remain unchanged; no sign-in, browser checks, screenshots, data or package changes.
+
 # Report sharing download wording (Dec 29)
 - [x] Remove controls, display fields and permission wording; leave stored settings and sharing access unchanged.
 - [x] 92 report/sharing regressions pass; automatic TypeScript/build and focused code/format/diff checks pass (four existing lint warnings). No sign-in, browser checks, screenshots, database or package changes.

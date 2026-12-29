@@ -1,4 +1,4 @@
-import { ProfilePanelHead } from "@/components/my-business/profile-panel-head";
+import { ProfilePanelHead, ProfilePanelIdentity } from "@/components/my-business/profile-panel-head";
 import { POPUP_HEAD, POPUP_LEFT, POPUP_ACTS, PopupClose } from "@/components/marketplace/popup-close";
 import { CompanyScrollLayout } from "./company-scroll-layout";
 import { DraftFooterText, PendingFooterText, POST_TEXT, PostOnlineBox, PostOnlineButton } from "@/components/my-business/post-online-banner";
@@ -472,18 +472,12 @@ function Logo({ p, org, size }: { p: BuyerProfile; org: BuyerOrg; size: number }
   return <LogoTile logoUrl={p.logo_url} size={size} fallbackClassName={cn(tone.bg, tone.fg)}>{(org.name ?? "?").slice(0, 1).toUpperCase()}</LogoTile>;
 }
 
-function PanelHead({ kind, thumb, title, meta, editLabel, onEdit, pill, deleteDraft, close }: { kind: View; thumb: React.ReactNode; title: string; meta: string; editLabel: string; onEdit: () => void; pill: React.ReactNode; deleteDraft?: Omit<DeleteDraftTarget, "name">; close?: React.ReactNode }) {
+function PanelHead({ kind, thumb, title, meta, reference, editLabel, onEdit, pill, deleteDraft, close }: { kind: View; thumb: React.ReactNode; title: string; meta: string; reference?: string | null; editLabel: string; onEdit: () => void; pill: React.ReactNode; deleteDraft?: Omit<DeleteDraftTarget, "name">; close?: React.ReactNode }) {
   return (
     <div data-company-panel-header="padded" className={close ? cn("mb-4", POPUP_HEAD) : "mb-4 flex items-center gap-3.5 border-b border-border pb-4"}>
       <div className={close ? cn("flex items-center gap-3.5", POPUP_LEFT) : "contents"}>
       {thumb}
-      <div className="min-w-0 flex-1">
-        {kind === "public"
-          ? <span className="inline-flex rounded-full bg-[#EEF0FF] px-2 py-0.5 text-[10.5px] font-bold uppercase tracking-wider text-[#4338CA] dark:bg-indigo-950/50 dark:text-indigo-300">{setupText("Listing view · Seller preview")}</span>
-          : <span className="inline-flex rounded-full bg-[#E8F6EE] px-2 py-0.5 text-[10.5px] font-bold uppercase tracking-wider text-[#166534] dark:bg-green-950/50 dark:text-green-400">{setupText("Exclusive view · Shared after NDA")}</span>}
-        <h2 className="mt-0.5 truncate text-[21px] font-bold leading-tight">{title}</h2>
-        <div className="truncate text-[13px] text-muted-foreground">{meta}</div>
-      </div>
+      <ProfilePanelIdentity title={title} meta={meta} reference={reference} />
       </div>
       <div className={close ? POPUP_ACTS : "flex shrink-0 items-center gap-1.5"}>
         {pill}
@@ -594,11 +588,11 @@ export function PublicPanel({ p, org, d, investorId, pill, onEdit, onOpenEdit, c
     <div data-company-panel-shell className="overflow-hidden rounded-[14px] border border-border">
       <div className="px-5 pt-5">
         {viewTabs}
-        {viewTabs ? <ProfilePanelHead view={panelView} audience={setupText("Seller preview")} title={panelView === "private" ? org.name || setupText(title) : setupText(title)} meta={[p.ref_no, tr(org.type ?? "Investor"), p.country ? tr(p.country) : null].filter(Boolean).join(" · ")}
+        {viewTabs ? <ProfilePanelHead view={panelView} audience={setupText("Seller preview")} title={panelView === "private" ? org.name || setupText(title) : setupText(title)} meta={[tr(org.type ?? "Investor"), p.country ? tr(p.country) : null].filter(Boolean).join(" · ")} reference={p.ref_no}
           thumb={<TypeIcon type={org.type} className="h-6 w-6" />}
           tools={<>{pill}<CompanyMenu name={setupText(title)} onEdit={() => openProfileEdit({ section: panelView === "public" ? "description" : "firm", from: panelView })} deleteDraft={iv ? { kind: "investor", id: iv.id, invalidate: [KEY, ["buyer-investor"]] } : undefined} /></>} /> : (
-        <PanelHead close={close} kind={panelView} title={setupText(title)} meta={[p.ref_no, p.country ? tr(p.country) : null].filter(Boolean).join(" · ")}
-          thumb={<div className={cn("grid h-14 w-14 shrink-0 place-items-center rounded-[10px]", tone.bg, tone.fg)}><TypeIcon type={org.type} className="h-6 w-6" /></div>}
+        <PanelHead close={close} kind={panelView} title={setupText(title)} meta={[tr(org.type ?? "Investor"), p.country ? tr(p.country) : null].filter(Boolean).join(" · ")} reference={p.ref_no}
+          thumb={<div className={cn("grid h-[76px] w-[76px] shrink-0 place-items-center rounded-[10px]", tone.bg, tone.fg)}><TypeIcon type={org.type} className="h-6 w-6" /></div>}
           editLabel="Edit information" onEdit={() => openProfileEdit({ section: panelView === "public" ? "description" : "firm", from: panelView })} pill={pill}
           deleteDraft={iv ? { kind: "investor", id: iv.id, invalidate: [KEY, ["buyer-investor"]] } : undefined} />) }
         {exclusiveContent ?? <>
