@@ -1,0 +1,41 @@
+.statement-table {
+  --statement-year-line: #aeb6c6;
+  --statement-pair-line: #e8ebf0;
+  --statement-year-band: #f5f7fb;
+}
+
+.dark .statement-table {
+  --statement-year-line: rgba(255, 255, 255, 0.38);
+  --statement-pair-line: var(--border);
+  --statement-year-band: rgba(255, 255, 255, 0.04);
+}
+
+.statement-table thead .statement-year,
+.statement-table thead .statement-amount {
+  border-left: 1px solid rgba(255, 255, 255, 0.38);
+}
+
+.statement-table thead .statement-change {
+  border-left: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.statement-table tbody .statement-amount {
+  border-left: 1px solid var(--statement-year-line);
+}
+
+.statement-table tbody .statement-change {
+  border-left: 1px solid var(--statement-pair-line);
+}
+
+.statement-table .statement-amount {
+  padding-right: 12px;
+}
+
+.statement-table .statement-change {
+  width: 104px;
+  padding-left: 10px;
+}
+
+.statement-table tbody .statement-band {
+  background-color: var(--statement-year-band);
+}

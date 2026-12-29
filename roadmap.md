@@ -1,3 +1,7 @@
+# Statement table year lines (Dec 29)
+- [x] Apply shared year/pair borders, alternating displayed-year bands, paired spacing and dark-theme colors without changing figures or other report controls.
+- [x] 21 existing report regressions pass; automatic TypeScript/build, focused ESLint, formatting and diff checks pass. Shared Income/Position/Cash Flow tables cover reports, Expand, Admin and standalone Financials; PDF controls print the same HTML, not a separate table. No sign-in, app browser checks or screenshots.
+
 # Control standard two-column layout
 - [x] Share stable Seller/Buyer/Advisor headers and two-column presentation, preserving owners and actions.
 - [x] 404 regressions pass (129 Control, 112 My Company, 141 card click, 22 privacy), one opt-in skipped. Build/TypeScript and focused code checks pass. Nine real 1280px layouts plus Buyer Grid popup verified; Seller name widths 272/432/528px at 1280/1440/1669px, grouped 246px, aligned tops, synchronized tabs and independent scrolling.

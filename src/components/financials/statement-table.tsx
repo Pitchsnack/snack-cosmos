@@ -2,6 +2,7 @@ import { Fragment } from "react";
 import { cn } from "@/lib/utils";
 import { EMPTY, fmtAmount, fmtNumber, type StatementRowDef } from "@/lib/financials";
 import type { StatementItem } from "@/lib/financials.functions";
+import "@/styles/statement-table.css";
 
 const HEAD = "bg-[hsl(222_47%_23%)] text-white";
 
@@ -25,12 +26,15 @@ export function StatementTable({
 
   return (
     <div className="overflow-x-auto rounded-lg border border-border/60">
-      <table className="w-max min-w-full border-collapse text-[13px]">
+      <table className="statement-table w-max min-w-full border-collapse text-[13px]">
         <thead>
           <tr>
             <th
               rowSpan={2}
-              className={cn("sticky left-0 z-10 min-w-[240px] p-[10px] text-left font-semibold", HEAD)}
+              className={cn(
+                "sticky left-0 z-10 min-w-[240px] p-[10px] text-left font-semibold",
+                HEAD,
+              )}
             >
               Unit : Baht
             </th>
@@ -38,7 +42,7 @@ export function StatementTable({
               <th
                 key={y}
                 colSpan={2}
-                className={cn("border-l border-white/15 p-[10px] text-center text-[13px] font-bold", HEAD)}
+                className={cn("statement-year p-[10px] text-center text-[13px] font-bold", HEAD)}
               >
                 {y}
               </th>
@@ -47,10 +51,20 @@ export function StatementTable({
           <tr>
             {years.map((y) => (
               <Fragment key={y}>
-                <th className={cn("whitespace-nowrap border-l border-white/15 p-[10px] text-right text-[12px] font-medium", HEAD)}>
+                <th
+                  className={cn(
+                    "statement-amount whitespace-nowrap p-[10px] text-right text-[12px] font-medium",
+                    HEAD,
+                  )}
+                >
                   Amount
                 </th>
-                <th className={cn("whitespace-nowrap border-l border-white/15 p-[10px] text-right text-[12px] font-medium", HEAD)}>
+                <th
+                  className={cn(
+                    "statement-change whitespace-nowrap p-[10px] text-right text-[12px] font-medium",
+                    HEAD,
+                  )}
+                >
                   %Change
                 </th>
               </Fragment>
@@ -64,7 +78,10 @@ export function StatementTable({
                 <tr>
                   <td
                     colSpan={colCount}
-                    className={cn("px-4 py-2 text-center text-xs font-semibold uppercase tracking-wide", HEAD)}
+                    className={cn(
+                      "px-4 py-2 text-center text-xs font-semibold uppercase tracking-wide",
+                      HEAD,
+                    )}
                   >
                     {group.title}
                   </td>
@@ -82,19 +99,25 @@ export function StatementTable({
                   >
                     {row.label}
                   </th>
-                  {years.map((y) => {
+                  {years.map((y, yearIndex) => {
                     const it = byKey.get(`${row.code}:${y}`);
                     return (
                       <Fragment key={y}>
                         <td
                           className={cn(
-                            "h-10 whitespace-nowrap p-[10px] text-right text-[13px] tabular-nums",
+                            "statement-amount h-10 whitespace-nowrap p-[10px] text-right text-[13px] tabular-nums",
+                            yearIndex % 2 === 1 && "statement-band",
                             row.isTotal && "font-bold",
                           )}
                         >
                           {it ? fmtAmount(it.amount) : EMPTY}
                         </td>
-                        <td className="whitespace-nowrap border-l border-border/40 p-[10px] text-right text-[12px] tabular-nums text-muted-foreground">
+                        <td
+                          className={cn(
+                            "statement-change whitespace-nowrap p-[10px] text-right text-[12px] tabular-nums text-muted-foreground",
+                            yearIndex % 2 === 1 && "statement-band",
+                          )}
+                        >
                           {it && it.percent_change !== null ? fmtNumber(it.percent_change) : EMPTY}
                         </td>
                       </Fragment>
