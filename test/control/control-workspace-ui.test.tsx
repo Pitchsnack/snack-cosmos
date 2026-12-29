@@ -189,6 +189,7 @@ vi.mock("@/i18n/language", () => ({
 }));
 import { ClientControls, ControlTabCount } from "@/components/control/client-controls";
 import { ClientMoveDialog, ClientLeadDialog } from "@/components/control/client-dialogs";
+import { ClientContact } from "@/components/control/client-contact";
 import { ControlCompany } from "@/components/control/control-company";
 import { WithdrawDialog } from "@/components/approval/withdraw-dialog";
 import { FacilitatedName } from "@/components/common/facilitated-name";
@@ -481,12 +482,120 @@ describe("Control-only workspace UI", () => {
       if (kind !== "advisor")
         expect(h.querySelector("[data-test-panel]")?.getAttribute("data-view")).toBe("private");
       else
-        expect(
-          h.querySelector('[aria-label="Profile visibility"] [aria-selected="true"]')?.textContent,
-        ).toBe("Exclusive view");
+        expect(h.querySelector(".control-split-preview-label")?.textContent).toBe(
+          "EXCLUSIVE VIEW · AFTER NDA",
+        );
       expect(h.textContent).toContain("Assign to client");
     },
   );
+  it.each(["seller", "buyer", "advisor"] as const)(
+    "Split %s has one full-width open group and selects its first card",
+    async (kind) => {
+      const profiles = [
+        p(10, kind, 10, kind),
+        p(11, kind, 10, kind),
+        p(20, kind, 20, kind),
+        p(21, kind, 20, kind),
+        p(30, kind),
+      ];
+      state.dto = {
+        profiles,
+        groups: buildClientGroups(profiles, []),
+        members: [],
+        choice: { ...EMPTY_CHOICE },
+        admin: true,
+      } satisfies ClientWorkspace;
+      const h = await render(<ControlCompany kind={kind} />);
+      await act(async () =>
+        h.querySelector<HTMLButtonElement>('[aria-label="Split view"]')!.click(),
+      );
+      const bars = [...h.querySelectorAll<HTMLButtonElement>(".control-group-toggle")];
+      const open = async (name: string) => {
+        await act(async () => bars.find((b) => b.textContent?.includes(name))!.click());
+      };
+      await open("Company 20");
+      expect(h.querySelectorAll('.control-group-toggle[aria-expanded="true"]')).toHaveLength(1);
+      expect(h.querySelectorAll(".control-split-body")).toHaveLength(1);
+      expect(
+        h.querySelector('[data-company-selected="true"]')?.getAttribute("data-client-profile"),
+      ).toBe(id(20));
+      expect(h.querySelector("[data-test-panel]")?.getAttribute("data-test-panel")).toBe(id(20));
+      expect(h.querySelector('.control-split-panel [role="tablist"]')).toBeNull();
+      expect(h.querySelector("[data-control-preview] .control-client-contact")).toBeNull();
+      expect(
+        h.querySelector(".control-split-panel > .control-client-contact")?.textContent,
+      ).toContain("Company 20");
+      const first = h.querySelector(`[data-client-profile="${id(20)}"]`)!;
+      await act(async () =>
+        [...first.querySelectorAll("button")]
+          .find((b) => b.textContent === "Exclusive view")!
+          .click(),
+      );
+      expect(h.querySelector(".control-split-preview-label")?.textContent).toBe(
+        "EXCLUSIVE VIEW · AFTER NDA",
+      );
+      await open("Company 10");
+      expect(h.querySelectorAll('.control-group-toggle[aria-expanded="true"]')).toHaveLength(1);
+      expect(
+        h.querySelector('[data-company-selected="true"]')?.getAttribute("data-client-profile"),
+      ).toBe(id(10));
+      await open("Company 10");
+      expect(h.querySelectorAll(".control-split-body")).toHaveLength(0);
+      await open("Company 20");
+      const warning = [...h.querySelectorAll("button")].find((b) =>
+        b.textContent?.includes("without a client"),
+      )!;
+      await act(async () => warning.click());
+      expect(h.querySelectorAll('.control-group-toggle[aria-expanded="true"]')).toHaveLength(1);
+      expect(
+        h.querySelector('[data-company-selected="true"]')?.getAttribute("data-client-profile"),
+      ).toBe(id(30));
+      await open("No client yet");
+      await open("No client yet");
+      expect(h.querySelector(".control-client-contact")?.textContent).toContain(
+        "This profile has no client yet, so there's no contact to show.",
+      );
+    },
+  );
+  it.each(["STARTUP_USER", "INVESTOR_USER", "ADVISOR_USER"])(
+    "never mounts private Control contacts for normal %s",
+    async (role) => {
+      state.roles = [role];
+      const h = await render(<ControlCompany kind="seller" />);
+      expect(h.querySelector(".control-client-contact")).toBeNull();
+      expect(state.calls).not.toHaveBeenCalled();
+    },
+  );
+  it("shows stored client contacts and lead, omits unavailable fields, and translates Thai", async () => {
+    state.language = "th";
+    const profile = {
+      ...p(1, "buyer", 1, "buyer"),
+      contact: "Stored person",
+      contactRole: "Partner",
+      phone: "02-123",
+      email: "person@example.test",
+    };
+    const group = { ...buildClientGroups([profile], [])[0]!, leadId: id(9) };
+    const h = await render(
+      <ClientContact
+        profile={profile}
+        group={group}
+        members={[
+          { id: id(9), name: "Stored lead", role: "lead", email: "lead@example.test", count: 1 },
+        ]}
+        onAssign={vi.fn()}
+      />,
+    );
+    expect(h.textContent).toContain("ข้อมูลติดต่อลูกค้า");
+    expect(h.textContent).toContain("เฉพาะทีมของคุณที่เห็นข้อมูลนี้");
+    expect(h.textContent).toContain("Stored lead");
+    expect(h.textContent).toContain("Stored person");
+    expect(h.textContent).toContain("Partner");
+    expect(h.textContent).toContain("02-123");
+    expect(h.textContent).toContain("person@example.test");
+    expect(h.textContent).not.toContain("มือถือ");
+    expect(h.textContent).not.toContain("ติดต่อล่าสุด");
+  });
   it("keeps a cross-role client's name and empty-tab guidance", async () => {
     const dto = state.dto as ClientWorkspace;
     dto.choice = { ...EMPTY_CHOICE, clientMode: "client", clientKind: "buyer", clientId: id(1) };

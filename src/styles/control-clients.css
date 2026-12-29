@@ -642,3 +642,101 @@
 .control-portfolio .control-portfolio-list {
   height: 357px;
 }
+
+/* Control grouped Split: bars own both columns, never the normal company layout. */
+.control-company[data-company-mode="split"] .control-split-group {
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--card);
+}
+.control-split-group > .control-group-heading {
+  margin: 0;
+  border: 0;
+}
+.control-split-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  padding: 12px;
+  border-top: 1px solid var(--border);
+}
+.control-split-list,
+.control-split-panel {
+  min-width: 0;
+}
+.control-company .control-split-list .control-client-items {
+  padding-top: 0;
+}
+.control-split-panel > * + * {
+  margin-top: 12px;
+}
+.control-split-preview-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--buyer-action-ink);
+  margin-bottom: 8px;
+}
+.control-client-contact {
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--control-toolbar-navy) 5%, var(--card));
+}
+.control-contact-heading {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.control-contact-heading small {
+  color: var(--buyer-action-ink);
+}
+.control-contact-identity {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.control-contact-identity small,
+.control-client-contact dd small {
+  display: block;
+  color: var(--muted-foreground);
+}
+.control-client-contact dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.control-client-contact dl > div {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--card);
+  padding: 8px 10px;
+}
+.control-client-contact dt {
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+.control-client-contact dd {
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.control-client-contact p {
+  margin-bottom: 12px;
+}
+@media (min-width: 1024px) {
+  .control-split-body {
+    grid-template-columns: minmax(320px, 26rem) minmax(0, 1fr);
+  }
+  .control-split-list,
+  .control-split-panel {
+    height: clamp(560px, 65vh, 900px);
+    overflow-y: scroll;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+    scrollbar-width: auto;
+    scrollbar-color: var(--muted-foreground) var(--muted);
+    padding-right: 8px;
+  }
+}

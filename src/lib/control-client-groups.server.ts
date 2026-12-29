@@ -48,7 +48,7 @@ export async function loadClientWorkspace(
     all(
       sb,
       "startups",
-      "id,startup_name,registered_name,registered_number,created_at,updated_at,run_by,client_profile_kind,client_profile_id,client_started_at,tenant_id,email,sector,city,company_type,logo_url,buyer_company_reg,buyer_company_ref",
+      "id,startup_name,registered_name,registered_number,created_at,updated_at,run_by,client_profile_kind,client_profile_id,client_started_at,tenant_id,email,contact_number,sector,city,company_type,logo_url,buyer_company_reg,buyer_company_ref",
       (q) =>
         q.eq("run_by", "pitchsnack").is("buyer_company_reg", null).is("buyer_company_ref", null),
     ),
@@ -61,7 +61,7 @@ export async function loadClientWorkspace(
     all(
       sb,
       "advisor_firms",
-      "id,name,legal_name,registration_no,ref_no,status,created_at,updated_at,client_profile_kind,client_profile_id,client_started_at,email,contact_name,city,firm_type,logo_path",
+      "id,name,legal_name,registration_no,ref_no,status,created_at,updated_at,client_profile_kind,client_profile_id,client_started_at,email,contact_name,contact_position,phone,city,firm_type,logo_path",
       (q) => q.eq("run_by", "pitchsnack"),
     ),
     all(sb, "team_members", "id,name,role,work_email", (q) =>
@@ -79,7 +79,7 @@ export async function loadClientWorkspace(
         )
       : [],
     i.length
-      ? all(sb, "buyer_profiles", "id,investor_id,ref_no,status", (q) =>
+      ? all(sb, "buyer_profiles", "id,investor_id,ref_no,status,contact_number,people", (q) =>
           q.in(
             "investor_id",
             i.map((r) => r.id),
@@ -98,6 +98,22 @@ export async function loadClientWorkspace(
     w.data?.active_tenant_id && w.data.active_tenant_id !== "9df87a29-e8ef-4dbc-9c63-28410d45b985"
       ? w.data.active_tenant_id
       : null;
+  const founders = s.length
+    ? await all(sb, "startup_founders", "id,startup_id,full_name,position,created_at", (q) =>
+        q.in(
+          "startup_id",
+          s.map((r) => r.id),
+        ),
+      )
+    : [];
+  const contactFor = (r: any, kind: ClientKind) =>
+    kind === "seller"
+      ? [...founders]
+          .filter((x) => x.startup_id === r.id)
+          .sort((a, b) => (a.created_at ?? "").localeCompare(b.created_at ?? ""))[0]
+      : kind === "buyer"
+        ? b.find((x) => x.investor_id === r.id)?.people?.[0]
+        : null;
   const project = (r: any, kind: ClientKind): ClientProfile => ({
     id: r.id,
     kind,
@@ -136,7 +152,13 @@ export async function loadClientWorkspace(
     workspaceId: r.tenant_id ?? null,
     registration: r.registered_number ?? r.registration_no ?? null,
     email: r.email ?? null,
-    contact: r.contact_name ?? null,
+    contact: r.contact_name ?? contactFor(r, kind)?.full_name ?? contactFor(r, kind)?.name ?? null,
+    phone:
+      kind === "buyer"
+        ? (b.find((x: any) => x.investor_id === r.id)?.contact_number ?? null)
+        : (r.contact_number ?? r.phone ?? null),
+    contactRole:
+      r.contact_position ?? contactFor(r, kind)?.position ?? contactFor(r, kind)?.role ?? null,
     sector: r.sector ?? null,
     hq: r.city ?? r.country ?? null,
     type: r.company_type ?? r.investor_type ?? r.firm_type ?? null,

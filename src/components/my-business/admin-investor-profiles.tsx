@@ -132,13 +132,13 @@ export function directoryCardData(d: Data, id: string): { p: BuyerProfile; org: 
 }
 
 /** Admin's extra investor profiles on Buyer › My Company, each opening its own panel, wizard and Edit profile. */
-export function AdminInvestorProfiles({ ids, openId, part, mode = "grid", view, onView, onSelect, close, folderCards = false }: { folderCards?: boolean; close?: React.ReactNode; ids: string[]; openId?: string; part?: "list" | "panel" | "directory"; mode?: "grid" | "list"; view?: "public" | "private"; onView?: (view: "public" | "private") => void; onSelect?: (id: string) => void }) {
+export function AdminInvestorProfiles({ ids, openId, part, mode = "grid", view, onView, onSelect, close, folderCards = false, hideViewTabs = false }: { hideViewTabs?: boolean; folderCards?: boolean; close?: React.ReactNode; ids: string[]; openId?: string; part?: "list" | "panel" | "directory"; mode?: "grid" | "list"; view?: "public" | "private"; onView?: (view: "public" | "private") => void; onSelect?: (id: string) => void }) {
   if (!ids.length) return null;
-  const profiles = ids.filter(id => part !== "panel" || id === openId).map((id) => <ExtraProfile folderCards={folderCards} close={close} key={id} id={id} open={openId === id} part={part} mode={mode} view={view} onView={onView} onSelect={onSelect} />);
+  const profiles = ids.filter(id => part !== "panel" || id === openId).map((id) => <ExtraProfile hideViewTabs={hideViewTabs} folderCards={folderCards} close={close} key={id} id={id} open={openId === id} part={part} mode={mode} view={view} onView={onView} onSelect={onSelect} />);
   return part === "directory" ? <>{profiles}</> : <div className="space-y-5">{profiles}</div>;
 }
 
-function ExtraProfile({ id, open, part, mode = "grid", view: controlledView, onView, onSelect, close, folderCards = false }: { folderCards?: boolean; close?: React.ReactNode; id: string; open: boolean; part?: "list" | "panel" | "directory"; mode?: "grid" | "list"; view?: "public" | "private"; onView?: (view: "public" | "private") => void; onSelect?: (id: string) => void }) {
+function ExtraProfile({ id, open, part, mode = "grid", view: controlledView, onView, onSelect, close, folderCards = false, hideViewTabs = false }: { hideViewTabs?: boolean; folderCards?: boolean; close?: React.ReactNode; id: string; open: boolean; part?: "list" | "panel" | "directory"; mode?: "grid" | "list"; view?: "public" | "private"; onView?: (view: "public" | "private") => void; onSelect?: (id: string) => void }) {
   const fetchById = useServerFn(getBuyerInvestorById);
   const navigate = useNavigate();
   const ref = useRef<HTMLDivElement | null>(null);
@@ -185,7 +185,7 @@ function ExtraProfile({ id, open, part, mode = "grid", view: controlledView, onV
         <div className="min-w-0 rounded-[14px] border border-border bg-card p-5 shadow-sm">
           {view === "public"
             ? <PublicPanel close={close} p={p} org={org} d={d} investorId={id} pill={pill} onEdit={(section) => setEditing({ section })} onOpenEdit={setEditing} />
-            : <BuyerPrivatePanel close={close} d={d} view={view} onView={setView} investorId={id} onOpenEdit={setEditing} pill={pill} />}
+            : <BuyerPrivatePanel close={close} d={d} view={view} onView={hideViewTabs ? undefined : setView} investorId={id} onOpenEdit={setEditing} pill={pill} />}
         </div>
       ))}
       {editing && <EditInfoPopup open subtitle={nm} companyName={nm} onClosed={() => setEditing(null)} phoneTabs><BuyerInvestorEdit id={id} section={editing.section} add={editing.add} initialView={editing.from} /></EditInfoPopup>}

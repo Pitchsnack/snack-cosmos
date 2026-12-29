@@ -14,6 +14,8 @@ export type ClientProfile = {
   registrationChecked?: boolean;
   email: string | null;
   contact: string | null;
+  phone?: string | null;
+  contactRole?: string | null;
   type?: string | null;
   logoUrl?: string | null;
   sector: string | null;

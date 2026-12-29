@@ -575,3 +575,8 @@
 # Card popup header close buttons (Dec 18)
 - [x] Align Advisor Browse marketplace, Buyer/Advisor My Company, Admin Advisors Directory and Browse advisors popups using the existing header close.
 - [x] Run dismissal/card-click, Browse/My Company tests, TypeScript and code checks; no sign-in or screen check.
+
+# Control Split full-width groups (Dec 29)
+- [x] Full-width single-open group bars, aligned independent scrolling and card-only visibility tabs.
+- [x] Private existing-data Client contact box, No client assignment and bilingual copy.
+- [x] Regression checks, fresh real screenshots and report missing fields.

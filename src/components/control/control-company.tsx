@@ -44,6 +44,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { ClientContact } from "./client-contact";
 import { ControlAddProfile } from "./control-add-profile";
 import { ClientLeadDialog, ClientMoveDialog } from "./client-dialogs";
 export function ControlCompany({ kind }: { kind: ClientKind }) {
@@ -153,8 +154,13 @@ export function ControlCompany({ kind }: { kind: ClientKind }) {
       kind === "advisor" && p.name === p.ref ? c("New firm profile", "โปรไฟล์บริษัทใหม่") : p.name;
     return { ...p, name: firm?.name || name, ref: p.ref || c("No ID yet", "ยังไม่มีรหัส") };
   });
-  const toggle = (key: string) =>
-    setOpenGroups((v) => (v.includes(key) ? v.filter((x) => x !== key) : [...v, key]));
+  const groupedSplit = mode === "split" && sort === "group" && d.choice.clientMode === "all";
+  const toggle = (key: string, ps: ClientProfile[]) => {
+    if (groupedSplit) {
+      setOpenGroups(openGroups.includes(key) ? [] : [key]);
+      if (!openGroups.includes(key)) setSelected(ps[0]?.id ?? null);
+    } else setOpenGroups((v) => (v.includes(key) ? v.filter((x) => x !== key) : [...v, key]));
+  };
   const sts = startup.data?.items ?? [];
   const edit = (p: ClientProfile) => {
     setPersona(p.kind);
@@ -302,13 +308,17 @@ export function ControlCompany({ kind }: { kind: ClientKind }) {
     </div>
   );
   const group = (key: string, name: string, ps: ClientProfile[], g?: ClientGroup) => (
-    <section key={key} id={`client-group-${key.replaceAll(":", "-")}`}>
+    <section
+      className={groupedSplit ? "control-split-group" : undefined}
+      key={key}
+      id={`client-group-${key.replaceAll(":", "-")}`}
+    >
       <div className={`control-group-heading ${key === "none" ? "needs-client" : ""}`}>
         <Button
           variant="unstyled"
           className="control-group-toggle"
           aria-expanded={openGroups.includes(key)}
-          onClick={() => toggle(key)}
+          onClick={() => toggle(key, ps)}
         >
           <span className="control-group-chevron" aria-hidden>
             ⌄
@@ -363,9 +373,140 @@ export function ControlCompany({ kind }: { kind: ClientKind }) {
           )}
         </div>
       </div>
-      {openGroups.includes(key) && items(ps)}
+      {openGroups.includes(key) &&
+        (groupedSplit
+          ? (() => {
+              const current = ps.find((p) => p.id === activeId) ?? ps[0];
+              return current ? (
+                <div className="control-split-body">
+                  <div
+                    role="region"
+                    tabIndex={0}
+                    aria-label={c("Profiles", "โปรไฟล์")}
+                    className="control-split-list"
+                  >
+                    {items(ps)}
+                  </div>
+                  <section
+                    tabIndex={0}
+                    aria-label={c("Profile details", "รายละเอียดโปรไฟล์")}
+                    className="control-split-panel"
+                    key={`${current.id}:${viewFor(current.id)}`}
+                  >
+                    <div data-control-preview>{panel(current.id, true)}</div>
+                    <ClientContact
+                      profile={current}
+                      group={d.groups.find((g) => g.key === rootKey(current))}
+                      members={d.members}
+                      onAssign={() => setMove(current)}
+                    />
+                  </section>
+                </div>
+              ) : null;
+            })()
+          : items(ps))}
     </section>
   );
+  const panel = (id: string | null, split = false) => {
+    if (!id)
+      return <p className="p-6 text-muted-foreground">{c("Choose a profile", "เลือกโปรไฟล์")}</p>;
+    const st = sts.find((s) => s.id === id),
+      f = firms.data?.find((f) => f.id === id);
+    const content =
+      kind === "seller" && st ? (
+        <SellerCompanyPanel
+          hideViewTabs={split}
+          key={id}
+          s={st}
+          view={viewFor(id)}
+          onView={(v) => setCardView(id, v)}
+        />
+      ) : kind === "buyer" ? (
+        <div>
+          {!split && viewFor(id) === "public" && (
+            <div
+              role="tablist"
+              aria-label={c("Profile visibility", "การแสดงโปรไฟล์")}
+              className="mb-3 flex gap-2"
+            >
+              <Button
+                role="tab"
+                aria-selected
+                variant="secondary"
+                onClick={() => setCardView(id, "public")}
+              >
+                {c("Listing view", "มุมมองประกาศ")}
+              </Button>
+              <Button
+                role="tab"
+                aria-selected={false}
+                variant="ghost"
+                onClick={() => setCardView(id, "private")}
+              >
+                {c("Exclusive view", "มุมมองพิเศษ")}
+              </Button>
+            </div>
+          )}
+          <AdminInvestorProfiles
+            ids={[id]}
+            openId={id}
+            part="panel"
+            hideViewTabs={split}
+            view={viewFor(id)}
+            onView={(v) => setCardView(id, v)}
+          />
+        </div>
+      ) : f ? (
+        <div>
+          {!split && (
+            <div
+              role="tablist"
+              aria-label={c("Profile visibility", "การแสดงโปรไฟล์")}
+              className="mb-3 flex gap-2"
+            >
+              {(["public", "private"] as const).map((view) => (
+                <Button
+                  key={view}
+                  role="tab"
+                  aria-selected={viewFor(id) === view}
+                  variant={viewFor(id) === view ? "secondary" : "ghost"}
+                  onClick={() => setCardView(id, view)}
+                >
+                  {view === "public"
+                    ? c("Listing view", "มุมมองประกาศ")
+                    : c("Exclusive view", "มุมมองพิเศษ")}
+                </Button>
+              ))}
+            </div>
+          )}
+          {!split && mode !== "list" && (
+            <span className="control-profile-view-label">
+              {viewFor(id) === "public"
+                ? c(
+                    "Listing view · Seller and buyer preview",
+                    "มุมมองประกาศ · ตัวอย่างสำหรับผู้ขายและผู้ซื้อ",
+                  )
+                : c("Exclusive view · Shared after NDA", "มุมมองพิเศษ · แชร์หลังลงนาม NDA")}
+            </span>
+          )}
+          <FirmPanel f={f} />
+        </div>
+      ) : null;
+    return split ? (
+      <>
+        <div className="control-split-preview-label">
+          {viewFor(id) === "private"
+            ? c("EXCLUSIVE VIEW · AFTER NDA", "มุมมองพิเศษ · หลังลงนาม NDA")
+            : kind === "seller"
+              ? c("LISTING VIEW · BUYER PREVIEW", "มุมมองประกาศ · ตัวอย่างสำหรับผู้ซื้อ")
+              : c("LISTING VIEW · SELLER PREVIEW", "มุมมองประกาศ · ตัวอย่างสำหรับผู้ขาย")}
+        </div>
+        {content}
+      </>
+    ) : (
+      content
+    );
+  };
   const list =
     d.choice.clientMode !== "all" || sort !== "group" ? (
       items(filtered)
@@ -377,82 +518,6 @@ export function ControlCompany({ kind }: { kind: ClientKind }) {
         {sections.other.length > 0 && group("other", c("Other", "อื่น ๆ"), sections.other)}
       </div>
     );
-  const panel = (id: string | null) => {
-    if (!id)
-      return <p className="p-6 text-muted-foreground">{c("Choose a profile", "เลือกโปรไฟล์")}</p>;
-    const st = sts.find((s) => s.id === id),
-      f = firms.data?.find((f) => f.id === id);
-    return kind === "seller" && st ? (
-      <SellerCompanyPanel key={id} s={st} view={viewFor(id)} onView={(v) => setCardView(id, v)} />
-    ) : kind === "buyer" ? (
-      <div>
-        {viewFor(id) === "public" && (
-          <div
-            role="tablist"
-            aria-label={c("Profile visibility", "การแสดงโปรไฟล์")}
-            className="mb-3 flex gap-2"
-          >
-            <Button
-              role="tab"
-              aria-selected
-              variant="secondary"
-              onClick={() => setCardView(id, "public")}
-            >
-              {c("Listing view", "มุมมองประกาศ")}
-            </Button>
-            <Button
-              role="tab"
-              aria-selected={false}
-              variant="ghost"
-              onClick={() => setCardView(id, "private")}
-            >
-              {c("Exclusive view", "มุมมองพิเศษ")}
-            </Button>
-          </div>
-        )}
-        <AdminInvestorProfiles
-          ids={[id]}
-          openId={id}
-          part="panel"
-          view={viewFor(id)}
-          onView={(v) => setCardView(id, v)}
-        />
-      </div>
-    ) : f ? (
-      <div>
-        <div
-          role="tablist"
-          aria-label={c("Profile visibility", "การแสดงโปรไฟล์")}
-          className="mb-3 flex gap-2"
-        >
-          {(["public", "private"] as const).map((view) => (
-            <Button
-              key={view}
-              role="tab"
-              aria-selected={viewFor(id) === view}
-              variant={viewFor(id) === view ? "secondary" : "ghost"}
-              onClick={() => setCardView(id, view)}
-            >
-              {view === "public"
-                ? c("Listing view", "มุมมองประกาศ")
-                : c("Exclusive view", "มุมมองพิเศษ")}
-            </Button>
-          ))}
-        </div>
-        {mode !== "list" && (
-          <span className="control-profile-view-label">
-            {viewFor(id) === "public"
-              ? c(
-                  "Listing view · Seller and buyer preview",
-                  "มุมมองประกาศ · ตัวอย่างสำหรับผู้ขายและผู้ซื้อ",
-                )
-              : c("Exclusive view · Shared after NDA", "มุมมองพิเศษ · แชร์หลังลงนาม NDA")}
-          </span>
-        )}
-        <FirmPanel f={f} />
-      </div>
-    ) : null;
-  };
   const plural =
     kind === "seller"
       ? c("businesses", "ธุรกิจ")
@@ -505,7 +570,20 @@ export function ControlCompany({ kind }: { kind: ClientKind }) {
       <ViewToggle
         className="control-company-views"
         value={mode === "profiles" ? ("" as never) : mode}
-        onChange={setMode}
+        onChange={(next) => {
+          if (next === "split" && sort === "group") {
+            const key = openGroups[0];
+            setOpenGroups(key ? [key] : []);
+            const ps =
+              key === "none"
+                ? sections.missing
+                : key === "other"
+                  ? sections.other
+                  : sections.many.find((g) => g.key === key)?.profiles;
+            setSelected(ps?.[0]?.id ?? null);
+          }
+          setMode(next);
+        }}
       />
       <ProfileSwitcher
         items={pickerProfiles}
@@ -683,7 +761,23 @@ export function ControlCompany({ kind }: { kind: ClientKind }) {
             </SelectContent>
           </Select>
         ))}
-        <Select value={sort} onValueChange={setSort}>
+        <Select
+          value={sort}
+          onValueChange={(next) => {
+            if (next === "group" && mode === "split") {
+              const key = openGroups[0];
+              setOpenGroups(key ? [key] : []);
+              const ps =
+                key === "none"
+                  ? sections.missing
+                  : key === "other"
+                    ? sections.other
+                    : sections.many.find((g) => g.key === key)?.profiles;
+              setSelected(ps?.[0]?.id ?? null);
+            }
+            setSort(next);
+          }}
+        >
           <SelectTrigger className="w-auto">
             <SelectValue />
           </SelectTrigger>
@@ -717,7 +811,8 @@ export function ControlCompany({ kind }: { kind: ClientKind }) {
                 <button
                   className="control-amber-chip control-client-warning"
                   onClick={() => {
-                    setOpenGroups((v) => [...new Set([...v, "none"])]);
+                    setOpenGroups((v) => (groupedSplit ? ["none"] : [...new Set([...v, "none"])]));
+                    if (groupedSplit) setSelected(sections.missing[0]?.id ?? null);
                     document
                       .getElementById("client-group-none")
                       ?.scrollIntoView({ block: "start" });
@@ -736,6 +831,8 @@ export function ControlCompany({ kind }: { kind: ClientKind }) {
             ? `${chosen.root.name} ${c("has no", "ไม่มี")} ${plural}. ${c("Pick another tab, or add one here.", "เลือกแท็บอื่นหรือเพิ่มโปรไฟล์ที่นี่")}`
             : c("No profiles in this selection.", "ไม่มีโปรไฟล์ที่ตรงกับการเลือก")}
         </p>
+      ) : groupedSplit ? (
+        list
       ) : mode === "profiles" || mode === "split" ? (
         <CompanyScrollLayout
           mode={mode}

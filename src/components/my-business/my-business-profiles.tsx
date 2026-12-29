@@ -563,8 +563,8 @@ function PublicMediaAlert({ id, onAdd }: { id: string; onAdd: () => void }) {
 }
 
 /** Control grouping reuses the existing right panel without duplicating its left-hand cards. */
-export function SellerCompanyPanel({ s, view: controlledView, onView }: {
-  s: StartupListItem; view?: View; onView?: (view: View) => void;
+export function SellerCompanyPanel({ s, view: controlledView, onView, hideViewTabs = false }: {
+  s: StartupListItem; view?: View; onView?: (view: View) => void; hideViewTabs?: boolean;
 }) {
   const [localView, setLocalView] = useState<View>("public");
   const view = controlledView ?? localView;
@@ -583,10 +583,10 @@ export function SellerCompanyPanel({ s, view: controlledView, onView }: {
     onFinish={() => void navigate({ to: "/my-startups/setup/$id", params: { id: s.id } })}
     deleteDraft={{ kind: "startup", id: s.id, invalidate: [["startups"]] }} />;
   return <div className="rounded-xl border border-border bg-card p-5">
-    <div className="mb-3 flex gap-2">
+    {!hideViewTabs && <div className="mb-3 flex gap-2">
       <Button variant={view === "public" ? "secondary" : "ghost"} onClick={() => setView("public")}>{setupText("Listing view")}</Button>
       <Button variant={view === "private" ? "secondary" : "ghost"} onClick={() => setView("private")}>{setupText("Exclusive view")}</Button>
-    </div>
+    </div>}
     {view === "public" ? <PublicPanel s={s} pill={pill} /> : <>
       <PrivateKindPill id={s.id} />
       <StartupDetailPanel id={s.id} workspace="my-startups" showPublication headerPill={pill}

@@ -17,7 +17,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({
     },
     from: (table: string) => {
       let offset = 0;
-      const q: any = {
+      const q: Record<string, unknown> = {
         select: () => q,
         eq: () => q,
         is: () => q,
@@ -29,7 +29,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({
         },
         single: () => Promise.resolve({ data: state.tables[table]?.[0] ?? null }),
         maybeSingle: () => Promise.resolve({ data: state.tables[table]?.[0] ?? null }),
-        then: (resolve: any) =>
+        then: (resolve: (value: { data: unknown[] }) => unknown) =>
           resolve({ data: (state.tables[table] ?? []).slice(offset, offset + state.cap) }),
       };
       return q;
@@ -59,6 +59,66 @@ beforeEach(() => {
     ],
     users: [{ email: "control@example.test", account_role: "admin" }],
   };
+});
+describe("Stored private client contacts", () => {
+  it("reads each root's stored contacts without substituting the team lead", async () => {
+    state.tables["startups"] = [
+      {
+        id: "seller",
+        registered_name: "Seller",
+        contact_number: "02-111",
+        email: "seller@example.test",
+        updated_at: "2026-12-26",
+      },
+    ];
+    state.tables["startup_founders"] = [
+      {
+        id: "founder",
+        startup_id: "seller",
+        full_name: "Seller person",
+        position: "Founder",
+        created_at: "2026-12-01",
+      },
+    ];
+    state.tables["investors"] = [{ id: "buyer", legal_name: "Buyer", updated_at: "2026-12-26" }];
+    state.tables["buyer_profiles"] = [
+      {
+        id: "bp",
+        investor_id: "buyer",
+        contact_number: "02-222",
+        people: [{ name: "Buyer person", role: "Partner" }],
+      },
+    ];
+    state.tables["advisor_firms"] = [
+      {
+        id: "advisor",
+        name: "Advisor",
+        contact_name: "Advisor person",
+        contact_position: "Director",
+        phone: "02-333",
+        updated_at: "2026-12-26",
+      },
+    ];
+    const result = await loadClientWorkspace(
+      { userId: "user", supabase: { rpc: async () => ({ data: true }) } },
+      false,
+    );
+    expect(result.profiles.find((p) => p.id === "seller")).toMatchObject({
+      contact: "Seller person",
+      contactRole: "Founder",
+      phone: "02-111",
+    });
+    expect(result.profiles.find((p) => p.id === "buyer")).toMatchObject({
+      contact: "Buyer person",
+      contactRole: "Partner",
+      phone: "02-222",
+    });
+    expect(result.profiles.find((p) => p.id === "advisor")).toMatchObject({
+      contact: "Advisor person",
+      contactRole: "Director",
+      phone: "02-333",
+    });
+  });
 });
 describe("Control filtering with the existing service readers", () => {
   it("does not call a session-only count RPC from service-backed filtering", async () => {
