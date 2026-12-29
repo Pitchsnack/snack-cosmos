@@ -3,10 +3,10 @@ import { CARD_COLUMN_GRID } from "@/components/my-business/card-column";
 import { cn } from "@/lib/utils";
 
 /** Shared presentation boundary; profile hosts retain all selection and access decisions. */
-export function CompanyScrollLayout({ list, panel, listLabel, panelLabel, selectedKey, resetKey = "", mode = "profiles", className, listClassName }: {
+export function CompanyScrollLayout({ list, panel, listLabel, panelLabel, selectedKey, resetKey = "", mode = "profiles", className, listClassName, panelClassName }: {
   list: ReactNode; panel: ReactNode; listLabel: string; panelLabel: string;
   selectedKey?: string | null; resetKey?: string; mode?: string;
-  className?: string; listClassName?: string;
+  className?: string; listClassName?: string; panelClassName?: string;
 }) {
   const root = useRef<HTMLDivElement>(null);
   const left = useRef<HTMLDivElement>(null);
@@ -76,6 +76,6 @@ export function CompanyScrollLayout({ list, panel, listLabel, panelLabel, select
         }
       });
     }}>{list}</div>
-    <section ref={right} tabIndex={0} aria-label={panelLabel} className="company-scroll-panel min-w-0 self-start">{panel}</section>
+    <section ref={right} tabIndex={0} aria-label={panelLabel} className={cn("company-scroll-panel min-w-0 self-start", panelClassName)}>{panel}</section>
   </div>;
 }

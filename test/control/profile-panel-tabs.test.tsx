@@ -34,13 +34,14 @@ describe("Control shared profile panel tabs", () => {
     expect(readFileSync("src/styles/control-clients.css", "utf8")).not.toContain(
       "control-profile-view-label",
     );
-    expect(control).toContain("panel(activeId)");
+    expect(control).toMatch(/twoColumns\(\s*list,\s*filtered\.find/);
     expect(control).toContain("panel(opener.popupId)");
     expect(panel).toContain("sharedPanel");
     expect(panel).not.toContain("hideViewTabs");
     expect(panel).not.toContain("split ? null");
     expect(panel).toContain("viewTabs={<ProfileViewTabs");
-    expect(control).toContain("panel(current.id)");
+    expect(control).toContain("twoColumns(items(ps), current, true)");
+    expect(control).toContain("panel(current?.id ?? null)");
     expect(control).not.toContain("control-split-preview-label");
   });
   it("Buyer has one stable header above either body and keeps normal users opt-out", () => {

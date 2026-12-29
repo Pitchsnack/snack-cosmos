@@ -1,4 +1,7 @@
 import { ProfileViewTabs } from "@/components/my-business/profile-view-tabs";
+import { ProfilePanelHead } from "@/components/my-business/profile-panel-head";
+import { ShareStartupDialog } from "@/components/startups/share-startup-dialog";
+import { FavoriteToggle } from "@/components/startups/favorite-toggle";
 import { setupText } from "@/i18n/language";
 import { tr } from "@/i18n/language";
 import { OwnerHandoverBox } from "@/components/handover/owner-check";
@@ -6,7 +9,7 @@ import { useStartup } from "@/hooks/use-startup";
 import { LogoPhotoAlert } from "@/components/my-business/missing-info";
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { ArrowLeft, Check, ChevronDown, Eye, EyeOff, Lock, MoreVertical, Pencil } from "lucide-react";
+import { ArrowLeft, Check, ChevronDown, Eye, EyeOff, Lock, MoreVertical, Pencil, Share2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
@@ -299,7 +302,7 @@ function KindLabel({ kind }: { kind: View }) {
   );
 }
 
-function PublicPanel({ s, pill, onDeleted }: { s: StartupListItem; pill: React.ReactNode; onDeleted?: () => void }) {
+function PublicPanel({ s, pill, onDeleted, hideHeader = false }: { s: StartupListItem; pill: React.ReactNode; onDeleted?: () => void; hideHeader?: boolean }) {
   const { row } = useHiddenProfile(s.id);
   const { data: facts } = useEntryFacts(s.id);
   const { missingRequired } = useCompleteness(s);
@@ -319,7 +322,7 @@ function PublicPanel({ s, pill, onDeleted }: { s: StartupListItem; pill: React.R
 
   return (
     <div>
-      <div data-company-panel-header="padded" className="mb-4 flex items-center gap-3.5 border-b border-border pb-4">
+      {!hideHeader && <div data-company-panel-header="padded" className="mb-4 flex items-center gap-3.5 border-b border-border pb-4">
         <div className="grid h-14 w-14 shrink-0 place-items-center rounded-[10px] bg-gradient-to-br from-accent to-accent-dark text-accent-foreground"><EyeOff className="h-5 w-5" /></div>
         <div className="min-w-0 flex-1">
           <KindPill kind="public" row={row} />
@@ -368,7 +371,7 @@ function PublicPanel({ s, pill, onDeleted }: { s: StartupListItem; pill: React.R
             </CompanyMenu>
           )}
         </div>
-      </div>
+      </div>}
       {!adminReview && <SellerPostBox id={s.id} className="mb-4" />}
       {!adminReview && <OwnerHandoverBox kind="startup" id={s.id} onEdit={(p) => openEdit(s.id, p.edit.view ?? "public", p.edit.tab ?? "identity", p.edit.section)} />}
       {!adminReview && <PublicMediaAlert id={s.id} onAdd={() => openEdit(s.id, "private", "images", "media")} />}
@@ -564,10 +567,12 @@ function PublicMediaAlert({ id, onAdd }: { id: string; onAdd: () => void }) {
 }
 
 /** Control grouping reuses the existing right panel without duplicating its left-hand cards. */
-export function SellerCompanyPanel({ s, view: controlledView, onView, hideViewTabs = false }: {
-  s: StartupListItem; view?: View; onView?: (view: View) => void; hideViewTabs?: boolean;
+export function SellerCompanyPanel({ s, view: controlledView, onView }: {
+  s: StartupListItem; view?: View; onView?: (view: View) => void;
 }) {
   const [localView, setLocalView] = useState<View>("public");
+  const [shareOpen, setShareOpen] = useState(false);
+  const { row } = useHiddenProfile(s.id);
   const view = controlledView ?? localView;
   const setView = onView ?? setLocalView;
   const setup = useSellerSetup(s.id);
@@ -583,11 +588,23 @@ export function SellerCompanyPanel({ s, view: controlledView, onView, hideViewTa
     onEdit={() => edit(s.id, "private", "images")}
     onFinish={() => void navigate({ to: "/my-startups/setup/$id", params: { id: s.id } })}
     deleteDraft={{ kind: "startup", id: s.id, invalidate: [["startups"]] }} />;
-  return <div className="rounded-xl border border-border bg-card p-5">
-    {!hideViewTabs && <ProfileViewTabs view={view} onView={setView} />}
-    {view === "public" ? <PublicPanel s={s} pill={pill} /> : <>
-      <PrivateKindPill id={s.id} />
-      <StartupDetailPanel id={s.id} workspace="my-startups" showPublication headerPill={pill}
+  const title = view === "public" ? row?.code_name || row?.ref_no || tr("Listing view") : s.startup_name || tr("New business");
+  return <div data-company-panel-shell className="rounded-xl border border-border bg-card p-5">
+    <div className="control-panel-tab-row">
+      <ProfileViewTabs view={view} onView={setView} />
+      <div className="control-panel-tab-actions">
+        <Button size="sm" variant="ghost" onClick={() => setShareOpen(true)}><Share2 className="h-4 w-4" />{setupText("Share Info")}</Button>
+        <Button size="sm" variant="ghost" onClick={() => { setView("private"); requestAnimationFrame(() => document.getElementById(`reports-${s.id}`)?.scrollIntoView({ block: "center", behavior: "smooth" })); }}>{setupText("Add financials")}</Button>
+        <FavoriteToggle id={s.id} size="md" />
+      </div>
+    </div>
+    <ProfilePanelHead view={view} audience={setupText("Buyer preview")} title={title}
+      meta={[row?.ref_no, s.sector, provinceOnly(s.city, s.headquarters)].filter(Boolean).join(" · ")}
+      status={<ApprovedChip row={row} />}
+      thumb={s.logo_signed_url ? <img src={s.logo_signed_url} alt="" width={56} height={56} className="h-full w-full object-contain" /> : <EyeOff className="h-5 w-5" />}
+      tools={<>{pill}<CompanyMenu name={title} onEdit={() => edit(s.id, view, view === "public" ? "identity" : "images")} deleteDraft={{ kind: "startup", id: s.id, invalidate: [["startups"]] }} /></>} />
+    {view === "public" ? <PublicPanel s={s} pill={pill} hideHeader /> : <>
+      <StartupDetailPanel id={s.id} workspace="my-startups" showPublication hideHeader headerPill={pill}
         companyMenuEdit={() => edit(s.id, "private", "images")}
         companyMenuDeleteDraft={{ kind: "startup", id: s.id, invalidate: [["startups"]] }}
         ownerMedia={() => edit(s.id, "private", "images", "media")}
@@ -595,5 +612,6 @@ export function SellerCompanyPanel({ s, view: controlledView, onView, hideViewTa
         sectionEdit={k => <SectionEditLink tone="seller" label={k === "founders-add" ? "Add founder" : "Edit"}
           onClick={() => { const [v, t] = sectionTab(k); edit(s.id, v, t, k === "photos" ? "media" : k); }} />} />
     </>}
+    <ShareStartupDialog open={shareOpen} onOpenChange={setShareOpen} startup={{ name: s.startup_name, tagline: s.short_description, location: s.headquarters, website: s.website_url, logoUrl: s.logo_signed_url }} />
   </div>;
 }

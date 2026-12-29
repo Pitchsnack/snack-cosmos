@@ -1,3 +1,4 @@
+import { ProfilePanelHead } from "@/components/my-business/profile-panel-head";
 import { POPUP_HEAD, POPUP_LEFT, POPUP_ACTS, PopupClose } from "@/components/marketplace/popup-close";
 import { CompanyScrollLayout } from "./company-scroll-layout";
 import { DraftFooterText, PendingFooterText, POST_TEXT, PostOnlineBox, PostOnlineButton } from "@/components/my-business/post-online-banner";
@@ -593,10 +594,13 @@ export function PublicPanel({ p, org, d, investorId, pill, onEdit, onOpenEdit, c
     <div data-company-panel-shell className="overflow-hidden rounded-[14px] border border-border">
       <div className="px-5 pt-5">
         {viewTabs}
+        {viewTabs ? <ProfilePanelHead view={panelView} audience={setupText("Seller preview")} title={panelView === "private" ? org.name || setupText(title) : setupText(title)} meta={[p.ref_no, tr(org.type ?? "Investor"), p.country ? tr(p.country) : null].filter(Boolean).join(" · ")}
+          thumb={<TypeIcon type={org.type} className="h-6 w-6" />}
+          tools={<>{pill}<CompanyMenu name={setupText(title)} onEdit={() => openProfileEdit({ section: panelView === "public" ? "description" : "firm", from: panelView })} deleteDraft={iv ? { kind: "investor", id: iv.id, invalidate: [KEY, ["buyer-investor"]] } : undefined} /></>} /> : (
         <PanelHead close={close} kind={panelView} title={setupText(title)} meta={[p.ref_no, p.country ? tr(p.country) : null].filter(Boolean).join(" · ")}
           thumb={<div className={cn("grid h-14 w-14 shrink-0 place-items-center rounded-[10px]", tone.bg, tone.fg)}><TypeIcon type={org.type} className="h-6 w-6" /></div>}
           editLabel="Edit information" onEdit={() => openProfileEdit({ section: panelView === "public" ? "description" : "firm", from: panelView })} pill={pill}
-          deleteDraft={iv ? { kind: "investor", id: iv.id, invalidate: [KEY, ["buyer-investor"]] } : undefined} />
+          deleteDraft={iv ? { kind: "investor", id: iv.id, invalidate: [KEY, ["buyer-investor"]] } : undefined} />) }
         {exclusiveContent ?? <>
         {iv && <div className="mt-4"><OwnerHandoverBox kind="investor" id={iv.id} onEdit={(x) => openProfileEdit({ section: x.edit.section as never, from: (x.edit.view ?? "public") as never })} /></div>}
         {postBox}

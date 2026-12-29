@@ -372,8 +372,11 @@ export function StartupDetailPanel({
   companyMenuEdit,
   companyMenuDeleteDraft,
   ownerMedia,
+  hideHeader = false,
 }: {
   id: string;
+  /** Control supplies its stable shared identity row; owner pages keep this header. */
+  hideHeader?: boolean;
   /** Seller › My Company only: missing logo/photo alert, empty tiles; opens Images & Logo. */
   ownerMedia?: () => void;
   /** My Company only: completeness pill, placed before the ⋮ menu. */
@@ -482,7 +485,7 @@ export function StartupDetailPanel({
   return (
     <div className="space-y-[14px] text-foreground">
       {/* Header — follows the panel width (container query): under 600px the actions take their own row. */}
-      <div data-company-panel-header="padded" className="@container">
+      {!hideHeader && <div data-company-panel-header="padded" className="@container">
         <header
           className={cn(
             "flex flex-col gap-3 @[600px]:flex-row @[600px]:items-start @[600px]:justify-between @[600px]:gap-4",
@@ -717,7 +720,7 @@ export function StartupDetailPanel({
             </div>
           </div>
         </header>
-      </div>
+      </div>}
 
       {ownerMedia && (
         <LogoPhotoAlert

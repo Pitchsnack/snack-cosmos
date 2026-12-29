@@ -1,3 +1,4 @@
+import { ProfilePanelHead } from "@/components/my-business/profile-panel-head";
 import { POPUP_HEAD, POPUP_LEFT, POPUP_ACTS, PopupClose } from "@/components/marketplace/popup-close";
 import { CompanyScrollLayout } from "@/components/my-business/company-scroll-layout";
 import { DraftFooterText, PendingFooterText, POST_TEXT, PostOnlineBox, PostOnlineButton } from "@/components/my-business/post-online-banner";
@@ -356,7 +357,7 @@ function RowTile({ icon, title, sub, right }: { icon: React.ReactNode; title: st
 /** A seller's or buyer's view of the panel (Browse advisors): no owner parts. */
 export type ClientView = { headerRight: React.ReactNode; top?: React.ReactNode; tileAction: (service: string) => React.ReactNode };
 
-export function FirmPanel({ f, client, views, onDeletedDraft, close, viewTabs }: { f: AdvisorFirm; client?: ClientView; views?: number; onDeletedDraft?: () => void; close?: React.ReactNode; viewTabs?: React.ReactNode }) {
+export function FirmPanel({ f, client, views, onDeletedDraft, close, viewTabs, panelView = "public" }: { f: AdvisorFirm; client?: ClientView; views?: number; onDeletedDraft?: () => void; close?: React.ReactNode; viewTabs?: React.ReactNode; panelView?: "public" | "private" }) {
   const { language } = useTranslation();
   const qc = useQueryClient();
   const openEdit = useOpenEdit();
@@ -426,8 +427,13 @@ export function FirmPanel({ f, client, views, onDeletedDraft, close, viewTabs }:
   return (
     <div data-company-panel-shell className="overflow-hidden rounded-[14px] border border-border bg-card shadow-card">
       {viewTabs && <div className="px-5 pt-5">{viewTabs}</div>}
-      {!client && <div className="px-5 pt-5 empty:hidden"><OwnerHandoverBox kind="firm" id={f.id} onEdit={(x) => edit((x.edit.section ?? "firm") as EditSection)} /></div>}
+      {!client && !viewTabs && <div className="px-5 pt-5 empty:hidden"><OwnerHandoverBox kind="firm" id={f.id} onEdit={(x) => edit((x.edit.section ?? "firm") as EditSection)} /></div>}
       {/* Header */}
+      {viewTabs ? <div className="px-5"><ProfilePanelHead view={panelView} audience={setupText("Open to sellers and buyers")} title={f.name || setupText("New firm profile")}
+        meta={[f.refNo, f.firmType, f.city].filter(Boolean).join(" · ")}
+        status={<HeaderStatusPill status={f.status} label={setupText(statusLine)} />}
+        thumb={<FirmLogo f={f} size={56} radius={10} ring={false} />}
+        tools={<>{!inSetup && <ChecklistPill f={f} onItem={edit} />}<CompanyMenu name={f.name || setupText("New firm profile")} onEdit={() => edit("firm")} deleteDraft={{ kind: "advisor_firm", id: f.id, invalidate: [ADVISOR_FIRMS_KEY], onDeleted: onDeletedDraft }} /></>} /></div> : (
       <div data-company-panel-header="flush" className={close ? POPUP_HEAD : cn("flex flex-wrap items-start gap-4 border-b border-border p-5", client && "advisor-client-header")}>
         <div className={close ? cn("flex items-start gap-4", POPUP_LEFT) : "contents"}>
         <FirmLogo f={f} size={client ? 48 : 52} radius={client ? 11 : 13} ring={false} />
@@ -454,7 +460,7 @@ export function FirmPanel({ f, client, views, onDeletedDraft, close, viewTabs }:
           </CompanyMenu>
         </div>}
         {close}
-      </div>
+      </div>) }
 
       {inSetup && !client ? (
         <div className="p-5">

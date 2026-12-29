@@ -1,3 +1,8 @@
+# Control standard two-column layout
+- [x] Share stable Seller/Buyer/Advisor headers and two-column presentation, preserving owners and actions.
+- [x] 404 regressions pass (129 Control, 112 My Company, 141 card click, 22 privacy), one opt-in skipped. Build/TypeScript and focused code checks pass. Nine real 1280px layouts plus Buyer Grid popup verified; Seller name widths 272/432/528px at 1280/1440/1669px, grouped 246px, aligned tops, synchronized tabs and independent scrolling.
+- [x] Deliver 16 real-data screenshots in a self-contained Files gallery; no profile/database/package changes.
+
 # Standard Control panel tabs in every sort
 - [x] Show inside-box Listing/Exclusive tabs in grouped Profiles and Split on Seller/Buyer/Advisor; synchronize with card tabs, preserve full-width bars, scrolling and private contacts.
 - [x] 397 tests pass, one opt-in skipped; TypeScript/build, focused ESLint/Prettier and diff checks pass. All six real grouped pages checked for inside-box tabs, two-way card synchronization, aligned columns and private contacts; no records or packages changed.

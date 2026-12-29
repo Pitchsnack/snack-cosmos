@@ -379,32 +379,7 @@ export function ControlCompany({ kind }: { kind: ClientKind }) {
         (groupedSplit
           ? (() => {
               const current = ps.find((p) => p.id === activeId) ?? ps[0];
-              return current ? (
-                <div className="control-split-body">
-                  <div
-                    role="region"
-                    tabIndex={0}
-                    aria-label={c("Profiles", "โปรไฟล์")}
-                    className="control-split-list"
-                  >
-                    {items(ps)}
-                  </div>
-                  <section
-                    tabIndex={0}
-                    aria-label={c("Profile details", "รายละเอียดโปรไฟล์")}
-                    className="control-split-panel"
-                    key={`${current.id}:${viewFor(current.id)}`}
-                  >
-                    <div data-control-preview>{panel(current.id)}</div>
-                    <ClientContact
-                      profile={current}
-                      group={d.groups.find((g) => g.key === rootKey(current))}
-                      members={d.members}
-                      onAssign={() => setMove(current)}
-                    />
-                  </section>
-                </div>
-              ) : null;
+              return current ? twoColumns(items(ps), current, true) : null;
             })()
           : items(ps))}
     </section>
@@ -429,11 +404,42 @@ export function ControlCompany({ kind }: { kind: ClientKind }) {
       ) : f ? (
         <FirmPanel
           f={f}
+          panelView={viewFor(id)}
           viewTabs={<ProfileViewTabs view={viewFor(id)} onView={(v) => setCardView(id, v)} />}
         />
       ) : null;
     return content;
   };
+  const twoColumns = (
+    left: React.ReactNode,
+    current: ClientProfile | undefined,
+    grouped = false,
+  ) => (
+    <CompanyScrollLayout
+      mode={mode}
+      className={grouped ? "control-split-body" : "control-two-columns"}
+      listClassName="control-split-list"
+      panelClassName="control-split-panel"
+      resetKey={`${kind}:${d.choice.clientMode}:${d.choice.clientId}:${search}:${status}`}
+      selectedKey={current?.id}
+      listLabel={c("Profiles", "โปรไฟล์")}
+      panelLabel={c("Profile details", "รายละเอียดโปรไฟล์")}
+      list={left}
+      panel={
+        <>
+          <div data-control-preview>{panel(current?.id ?? null)}</div>
+          {current && (
+            <ClientContact
+              profile={current}
+              group={d.groups.find((g) => g.key === rootKey(current))}
+              members={d.members}
+              onAssign={() => setMove(current)}
+            />
+          )}
+        </>
+      }
+    />
+  );
   const list =
     d.choice.clientMode !== "all" || sort !== "group" ? (
       items(filtered)
@@ -762,15 +768,10 @@ export function ControlCompany({ kind }: { kind: ClientKind }) {
       ) : groupedSplit ? (
         list
       ) : mode === "profiles" || mode === "split" ? (
-        <CompanyScrollLayout
-          mode={mode}
-          resetKey={`${kind}:${d.choice.clientMode}:${d.choice.clientId}:${search}:${status}`}
-          selectedKey={activeId ?? undefined}
-          listLabel={c("Profiles", "โปรไฟล์")}
-          panelLabel={c("Profile details", "รายละเอียดโปรไฟล์")}
-          list={list}
-          panel={panel(activeId)}
-        />
+        twoColumns(
+          list,
+          filtered.find((p) => p.id === activeId),
+        )
       ) : (
         list
       )}

@@ -728,3 +728,103 @@
     padding-right: 8px;
   }
 }
+
+/* One Control two-column standard, independent of sort and persona. */
+.control-panel-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.control-panel-thumb {
+  width: 56px;
+  height: 56px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 10px;
+  background: var(--secondary);
+  color: var(--secondary-foreground);
+}
+.control-panel-kind {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 24px;
+  flex-wrap: nowrap;
+}
+.control-panel-tools {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+}
+.control-panel-tab-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.control-panel-tab-actions {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 12px;
+}
+.control-company [data-company-panel-shell] {
+  background: var(--card);
+}
+@media (min-width: 1024px) {
+  .control-company-filters {
+    flex-wrap: nowrap;
+  }
+  .control-company-search-box {
+    flex: 1 1 100px;
+    min-width: 80px;
+  }
+  .control-company-filters > [role="combobox"] {
+    padding-inline: 10px;
+  }
+  .control-company .company-scroll-list {
+    padding-top: 0;
+    padding-left: 0;
+  }
+  .control-two-columns {
+    min-height: 0;
+  }
+  .control-company .company-scroll-panel [data-control-panel-header] {
+    position: static;
+    margin-inline: 0;
+    padding: 0 0 16px;
+  }
+}
+@media (min-width: 1024px) {
+  .control-company .company-scroll-layout {
+    grid-template-columns: minmax(320px, 360px) minmax(0, 1fr);
+  }
+  .control-company .control-split-list .control-client-items {
+    padding-top: 0;
+  }
+  .control-company .control-panel-kind > span:first-child {
+    white-space: nowrap;
+  }
+}
+.control-company .control-panel-kind > span:first-child {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (min-width: 1024px) {
+  .control-company .control-panel-tab-row {
+    flex-wrap: nowrap;
+  }
+  .control-company .control-panel-tab-actions {
+    flex-shrink: 0;
+    gap: 2px;
+  }
+  .control-company .control-panel-tab-actions button {
+    padding-inline: 4px;
+  }
+}

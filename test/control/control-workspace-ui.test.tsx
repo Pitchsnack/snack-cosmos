@@ -193,10 +193,22 @@ function StandardExtras() {
   );
 }
 vi.mock("@/components/my-business/company-scroll-layout", () => ({
-  CompanyScrollLayout: ({ list, panel }: { list: React.ReactNode; panel: React.ReactNode }) => (
-    <div>
-      {list}
-      {panel}
+  CompanyScrollLayout: ({
+    list,
+    panel,
+    className,
+    listClassName,
+    panelClassName,
+  }: {
+    list: React.ReactNode;
+    panel: React.ReactNode;
+    className?: string;
+    listClassName?: string;
+    panelClassName?: string;
+  }) => (
+    <div className={className}>
+      <div className={listClassName}>{list}</div>
+      <section className={panelClassName}>{panel}</section>
     </div>
   ),
 }));
@@ -640,6 +652,47 @@ describe("Control-only workspace UI", () => {
       expect(h.querySelector(".control-client-contact")?.textContent).toContain(
         "This profile has no client yet, so there's no contact to show.",
       );
+    },
+  );
+  it.each(["seller", "buyer", "advisor"] as const)(
+    "keeps tabs synchronized and contacts below the ungrouped %s panel in both views",
+    async (kind) => {
+      const profiles = [p(20, kind, 20, kind), p(21, kind, 20, kind)];
+      state.dto = {
+        profiles,
+        groups: buildClientGroups(profiles, []),
+        members: [],
+        choice: { ...EMPTY_CHOICE, clientMode: "client", clientKind: kind, clientId: id(20) },
+        admin: true,
+      } satisfies ClientWorkspace;
+      const h = await render(<ControlCompany kind={kind} />);
+      for (const mode of ["profiles", "split"]) {
+        if (mode === "split")
+          await act(async () =>
+            h.querySelector<HTMLButtonElement>('[aria-label="Split view"]')!.click(),
+          );
+        expect(h.querySelector(".control-two-columns")).toBeTruthy();
+        expect(h.querySelectorAll('.control-split-panel [role="tablist"]')).toHaveLength(1);
+        expect(h.querySelector(".control-split-panel > .control-client-contact")).toBeTruthy();
+        const card = h.querySelector(`[data-client-profile="${id(20)}"]`)!;
+        await act(async () =>
+          [...card.querySelectorAll<HTMLButtonElement>("button")]
+            .find((b) => b.textContent === "Exclusive view")!
+            .click(),
+        );
+        expect(h.querySelector('.control-split-panel [aria-selected="true"]')?.textContent).toBe(
+          "Exclusive view",
+        );
+        await act(async () =>
+          [...h.querySelectorAll<HTMLButtonElement>('.control-split-panel [role="tab"]')]
+            .find((b) => b.textContent === "Listing view")!
+            .click(),
+        );
+        if (kind === "advisor")
+          expect(card.querySelector('[aria-selected="true"]')?.textContent).toBe("Listing view");
+        else
+          expect(card.querySelector("[data-test-card]")?.getAttribute("data-view")).toBe("public");
+      }
     },
   );
   it("shows stored client contacts and lead, omits unavailable fields, and translates Thai", async () => {
