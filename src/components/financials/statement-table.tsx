@@ -25,7 +25,7 @@ export function StatementTable({
   const colCount = years.length * 2 + 1;
 
   return (
-    <div className="overflow-x-auto rounded-lg border border-border/60">
+    <div className="statement-scroll overflow-x-auto rounded-lg border border-border/60">
       <table className="statement-table w-max min-w-full border-collapse text-[13px]">
         <thead>
           <tr>
@@ -36,7 +36,7 @@ export function StatementTable({
                 HEAD,
               )}
             >
-              Unit : Baht
+              <span className="statement-label">Unit : Baht</span>
             </th>
             {years.map((y) => (
               <th
@@ -97,7 +97,7 @@ export function StatementTable({
                       row.isTotal && "font-semibold",
                     )}
                   >
-                    {row.label}
+                    <span className="statement-label">{row.label}</span>
                   </th>
                   {years.map((y, yearIndex) => {
                     const it = byKey.get(`${row.code}:${y}`);

@@ -71,6 +71,7 @@ import { ProfileBox } from "@/components/pipeline/profile-box";
 import { HubReport } from "./hub-report";
 import { resolveFinancialReportLink } from "@/lib/financial-report-view";
 import { HubExpandBox } from "./hub-expand";
+import { TouchReportContext, useTouchTablet } from "./touch-report";
 import { HubShareAccessDialog } from "./hub-share-dialog";
 import { useHubCopy } from "./hub-copy";
 const ICONS = {
@@ -120,9 +121,7 @@ export function ReportsHub({
   const legacyTab = initialReportTab ?? (location.search as { tab?: string }).tab;
   const source = (location.search as { from?: string }).from;
   const returnTo =
-    source === "watchlist"
-      ? "/marketplace/pipeline/watchlist"
-      : "/marketplace/pipeline/all-deals";
+    source === "watchlist" ? "/marketplace/pipeline/watchlist" : "/marketplace/pipeline/all-deals";
   const { c, name, date, year } = useHubCopy(mode === "admin");
   const fn = useServerFn(getReportsHub);
   const qc = useQueryClient();
@@ -134,6 +133,7 @@ export function ReportsHub({
   const [busy, setBusy] = useState(false);
   const [investorOpen, setInvestorOpen] = useState(false);
   const [expanded, setExpanded] = useState(false);
+  const touchTablet = useTouchTablet();
   const [folded, setFolded] = useState(false);
   const [reportTab, setReportTab] = useState("overview");
   const expandBtn = useRef<HTMLButtonElement>(null);
@@ -447,6 +447,14 @@ export function ReportsHub({
     (mode === "buyer" && canView) ||
     (mode === "seller" && !perBuyer && row.status === "ready") ||
     (perBuyer && pipelinePage && row.status === "ready");
+  const touchReports = touchTablet && mode !== "admin";
+  const touchContext = {
+    enabled: touchReports && !!canExpand,
+    expanded: false,
+    tab: reportTab,
+    onExpand: () => setExpanded(true),
+    onTab: setReportTab,
+  };
   const reportTag = (
     <span
       className="hub-pill"
@@ -557,7 +565,12 @@ export function ReportsHub({
       await finalise({ data: { orderId: row.orderId } });
     }, `Authorised. ${hub.company} can now see the ${row.name} report and share it with buyers.`);
   return (
-    <div className="reports-hub" data-mode={mode} ref={rootRef}>
+    <div
+      className="reports-hub"
+      data-mode={mode}
+      data-touch-reports={touchReports || undefined}
+      ref={rootRef}
+    >
       {perBuyer && fullPage && (
         <Button variant="ghost" className="mb-3" asChild>
           <Link to={returnTo}>
@@ -578,14 +591,20 @@ export function ReportsHub({
         </span>
         <div className="hub-heading">
           <div className="hub-chips">
-            {bs && <span className="hub-pill hub-subject-pill">{c("Buyer report", "รายงานผู้ซื้อ")}</span>}
+            {bs && (
+              <span className="hub-pill hub-subject-pill">
+                {c("Buyer report", "รายงานผู้ซื้อ")}
+              </span>
+            )}
             {hub.ndaAt && (
               <>
                 <span className="hub-pill">
-                  {hub.discussionStage ? c("Negotiate & Commercial Discussion", "เจรจาและการหารือเชิงพาณิชย์") : c(
-                    `Step ${hub.step + 1} of 6 · ${hub.stepName}`,
-                    `ขั้นตอน ${hub.step + 1} จาก 6 · ${hub.stepName}`,
-                  )}
+                  {hub.discussionStage
+                    ? c("Negotiate & Commercial Discussion", "เจรจาและการหารือเชิงพาณิชย์")
+                    : c(
+                        `Step ${hub.step + 1} of 6 · ${hub.stepName}`,
+                        `ขั้นตอน ${hub.step + 1} จาก 6 · ${hub.stepName}`,
+                      )}
                 </span>
                 <span className="hub-pill" data-tone="success">
                   {c("✓ NDA approved", "✓ อนุมัติ NDA")} · {date(hub.ndaAt)}
@@ -732,7 +751,7 @@ export function ReportsHub({
                   setSelected(r.key);
                   setReportTab(r.key === "pnl" ? "overview" : "income");
                   setPreview(false);
-                  if (window.matchMedia("(max-width:999px)").matches)
+                  if (touchReports || window.matchMedia("(max-width:999px)").matches)
                     rootRef.current
                       ?.querySelector(".hub-right")
                       ?.scrollIntoView({ block: "start" });
@@ -1006,204 +1025,252 @@ export function ReportsHub({
               </div>
             </section>
           )}
-          <section
-            className="hub-report"
-            role="tabpanel"
-            aria-label={name(row.key)}
-            data-expandable={canExpand}
-          >
-            {canExpand && (
-              <button
-                ref={expandBtn}
-                type="button"
-                className="hub-expand-btn"
-                aria-label={c("Expand the report", "ขยายรายงาน")}
-                onClick={() => {
-                  setReportTab(row.key === "pnl" ? "overview" : "income");
-                  setExpanded(true);
-                }}
-              >
-                <Maximize2 size={15} />
-                {c("Expand", "ขยาย")}
-              </button>
-            )}
-            {mode === "seller" && !perBuyer && row.key === "verification" ? (
-              <CompanyVerificationPage company={hub.companyId} embedded />
-            ) : mode === "seller" &&
-              !perBuyer &&
-              ["statements", "valuation", "risk"].includes(row.key) ? (
-              <LockedReportPage
-                key={`${hub.companyId}:${row.key}`}
-                kind={row.key === "statements" ? "financials" : (row.key as "valuation" | "risk")}
-                companyId={hub.companyId}
-                embedded
-                onGoFinancials={() => setSelected("statements")}
-              />
-            ) : canView ? (
-              <>
-                <span
-                  className="hub-pill hub-report-tag"
-                  data-tone={
-                    mode === "buyer" && row.buyerState === "shared" ? undefined : "success"
-                  }
+          <TouchReportContext.Provider value={touchContext}>
+            <section
+              className="hub-report"
+              role="tabpanel"
+              aria-label={name(row.key)}
+              data-expandable={canExpand}
+            >
+              {canExpand && (
+                <button
+                  ref={expandBtn}
+                  type="button"
+                  className="hub-expand-btn"
+                  aria-label={c("Expand the report", "ขยายรายงาน")}
+                  onClick={() => {
+                    if (!touchReports) setReportTab(row.key === "pnl" ? "overview" : "income");
+                    setExpanded(true);
+                  }}
                 >
-                  {mode === "buyer"
-                    ? row.buyerState === "shared"
-                      ? c("✓ Shared by the seller", "✓ ผู้ขายแชร์ให้")
-                      : c(
-                          `✓ Unlocked · opened ${date(row.openedAt)}`,
-                          `✓ ปลดล็อกแล้ว · เปิด ${date(row.openedAt)}`,
-                        )
-                    : mode === "admin"
-                      ? row.status === "ready"
-                        ? "✓ Authorised · the seller sees it"
-                        : "Generated · Admin preview"
-                      : c("✓ Ready", "✓ พร้อมแล้ว")}
-                </span>
-                <HubReport
-                  key={`${row.key}-${mode}`}
-                  hub={hub}
-                  row={row}
-                  tab={reportTab}
-                  onTab={setReportTab}
+                  <Maximize2 size={15} />
+                  {c("Expand", "ขยาย")}
+                </button>
+              )}
+              {mode === "seller" && !perBuyer && row.key === "verification" ? (
+                <CompanyVerificationPage company={hub.companyId} embedded />
+              ) : mode === "seller" &&
+                !perBuyer &&
+                ["statements", "valuation", "risk"].includes(row.key) ? (
+                <LockedReportPage
+                  key={`${hub.companyId}:${row.key}`}
+                  kind={row.key === "statements" ? "financials" : (row.key as "valuation" | "risk")}
+                  companyId={hub.companyId}
+                  embedded
+                  onGoFinancials={() => setSelected("statements")}
                 />
-              </>
-            ) : (
-              <div className="hub-lock">
-                <span className="hub-tile">
-                  {mode === "buyer" ? <Lock size={23} /> : <Icon size={23} />}
-                </span>
-                <h2>{name(row.key)}</h2>
-                <p>
-                  {mode === "buyer"
-                    ? row.buyerState === "asked"
-                      ? c(
-                          `You asked ${hub.company} to share it on ${date(row.askedAt)}.`,
-                          `ท่านขอให้ ${hub.company} แชร์เมื่อ ${date(row.askedAt)}`,
-                        )
-                      : `${c(...covered[row.key])} ${row.status !== "ready" ? (row.key === "credit" ? c("Not made yet. It's made from the company register data.", "ยังไม่ได้จัดทำ จัดทำจากข้อมูลทะเบียนบริษัท") : c("Not prepared yet. An analyst prepares it within 1 business day.", "ยังไม่จัดทำ นักวิเคราะห์จะจัดทำภายใน 1 วันทำการ")) : row.key === "credit" ? c("Ready.", "พร้อมแล้ว") : ""} ${planCardText(row, c)}`
-                    : row.key === "credit"
-                      ? row.status === "ready"
-                        ? c("Ready.", "พร้อมแล้ว")
+              ) : canView ? (
+                <>
+                  <span
+                    className="hub-pill hub-report-tag"
+                    data-tone={
+                      mode === "buyer" && row.buyerState === "shared" ? undefined : "success"
+                    }
+                  >
+                    {mode === "buyer"
+                      ? row.buyerState === "shared"
+                        ? c("✓ Shared by the seller", "✓ ผู้ขายแชร์ให้")
                         : c(
-                            "Not made yet. It's made from the company register data.",
-                            "ยังไม่ได้จัดทำ จัดทำจากข้อมูลทะเบียนบริษัท",
+                            `✓ Unlocked · opened ${date(row.openedAt)}`,
+                            `✓ ปลดล็อกแล้ว · เปิด ${date(row.openedAt)}`,
                           )
                       : mode === "admin"
-                        ? row.status === "in_progress" && !row.generatedAt && !row.orderId
-                          ? "A PitchSnack analyst is preparing this report."
-                          : row.generatedAt
-                            ? `Generated from DBD on ${date(row.generatedAt)}. ${row.orderId ? `The seller paid ${price(row.paidAmount)} on ${date(row.paidAt)} and can't see it until you authorise them.` : "Not ordered yet."}`
-                            : row.orderId
-                              ? `The seller paid ${price(row.paidAmount)} on ${date(row.paidAt)}.`
-                              : "Nobody has ordered it yet. You can generate it before the seller asks; the seller sees it only once they've paid and you authorise them."
-                        : perBuyer
-                          ? person?.state === "asked"
-                            ? c(
-                                `${buyer?.name} asked you to share it on ${date(person.at)}. Sharing is free for them and doesn't use their plan.`,
-                                `${buyer?.name} ขอให้แชร์เมื่อ ${date(person.at)} การแชร์ฟรีและไม่ใช้สิทธิ์ในแพ็กเกจ`,
-                              )
-                            : person?.state === "shared"
+                        ? row.status === "ready"
+                          ? "✓ Authorised · the seller sees it"
+                          : "Generated · Admin preview"
+                        : c("✓ Ready", "✓ พร้อมแล้ว")}
+                  </span>
+                  <HubReport
+                    key={`${row.key}-${mode}`}
+                    hub={hub}
+                    row={row}
+                    tab={reportTab}
+                    onTab={setReportTab}
+                  />
+                </>
+              ) : (
+                <div className="hub-lock">
+                  <span className="hub-tile">
+                    {mode === "buyer" ? <Lock size={23} /> : <Icon size={23} />}
+                  </span>
+                  <h2>{name(row.key)}</h2>
+                  <p>
+                    {mode === "buyer"
+                      ? row.buyerState === "asked"
+                        ? c(
+                            `You asked ${hub.company} to share it on ${date(row.askedAt)}.`,
+                            `ท่านขอให้ ${hub.company} แชร์เมื่อ ${date(row.askedAt)}`,
+                          )
+                        : `${c(...covered[row.key])} ${row.status !== "ready" ? (row.key === "credit" ? c("Not made yet. It's made from the company register data.", "ยังไม่ได้จัดทำ จัดทำจากข้อมูลทะเบียนบริษัท") : c("Not prepared yet. An analyst prepares it within 1 business day.", "ยังไม่จัดทำ นักวิเคราะห์จะจัดทำภายใน 1 วันทำการ")) : row.key === "credit" ? c("Ready.", "พร้อมแล้ว") : ""} ${planCardText(row, c)}`
+                      : row.key === "credit"
+                        ? row.status === "ready"
+                          ? c("Ready.", "พร้อมแล้ว")
+                          : c(
+                              "Not made yet. It's made from the company register data.",
+                              "ยังไม่ได้จัดทำ จัดทำจากข้อมูลทะเบียนบริษัท",
+                            )
+                        : mode === "admin"
+                          ? row.status === "in_progress" && !row.generatedAt && !row.orderId
+                            ? "A PitchSnack analyst is preparing this report."
+                            : row.generatedAt
+                              ? `Generated from DBD on ${date(row.generatedAt)}. ${row.orderId ? `The seller paid ${price(row.paidAmount)} on ${date(row.paidAt)} and can't see it until you authorise them.` : "Not ordered yet."}`
+                              : row.orderId
+                                ? `The seller paid ${price(row.paidAmount)} on ${date(row.paidAt)}.`
+                                : "Nobody has ordered it yet. You can generate it before the seller asks; the seller sees it only once they've paid and you authorise them."
+                          : perBuyer
+                            ? person?.state === "asked"
                               ? c(
-                                  `You shared it on ${date(person.at)}. ${buyer?.name} ${person.openedAt ? `opened it on ${date(person.openedAt)}.` : "has not opened it yet."}`,
-                                  `ท่านแชร์เมื่อ ${date(person.at)} ${buyer?.name} ${person.openedAt ? `เปิดดูเมื่อ ${date(person.openedAt)}` : "ยังไม่เปิดดู"}`,
+                                  `${buyer?.name} asked you to share it on ${date(person.at)}. Sharing is free for them and doesn't use their plan.`,
+                                  `${buyer?.name} ขอให้แชร์เมื่อ ${date(person.at)} การแชร์ฟรีและไม่ใช้สิทธิ์ในแพ็กเกจ`,
                                 )
-                              : person?.state === "yours"
+                              : person?.state === "shared"
                                 ? c(
-                                    `${buyer?.name} bought it with their plan on ${date(person.at)}. You didn't need to share it.`,
-                                    `${buyer?.name} ซื้อด้วยแพ็กเกจเมื่อ ${date(person.at)} ท่านไม่ต้องแชร์`,
+                                    `You shared it on ${date(person.at)}. ${buyer?.name} ${person.openedAt ? `opened it on ${date(person.openedAt)}.` : "has not opened it yet."}`,
+                                    `ท่านแชร์เมื่อ ${date(person.at)} ${buyer?.name} ${person.openedAt ? `เปิดดูเมื่อ ${date(person.openedAt)}` : "ยังไม่เปิดดู"}`,
                                   )
+                                : person?.state === "yours"
+                                  ? c(
+                                      `${buyer?.name} bought it with their plan on ${date(person.at)}. You didn't need to share it.`,
+                                      `${buyer?.name} ซื้อด้วยแพ็กเกจเมื่อ ${date(person.at)} ท่านไม่ต้องแชร์`,
+                                    )
+                                  : row.status === "ready"
+                                    ? c("Ready, not shared.", "พร้อมแล้ว ยังไม่แชร์")
+                                    : row.status === "in_progress"
+                                      ? c(
+                                          `PitchSnack is preparing it. Ready on ${date(row.readyBy)}; you can share it then.`,
+                                          `PitchSnack กำลังจัดทำ พร้อม ${date(row.readyBy)} แล้วท่านจะแชร์ได้`,
+                                        )
+                                      : c(
+                                          "You haven't ordered this report. The buyer can buy it themselves, or you can order it and share it.",
+                                          "ท่านยังไม่ได้สั่ง ผู้ซื้อซื้อเองได้ หรือท่านสั่งแล้วแชร์ให้",
+                                        )
+                            : row.status === "in_progress"
+                              ? c(
+                                  `A PitchSnack analyst is preparing it from your filed accounts. Ready on ${date(row.readyBy)}.`,
+                                  `นักวิเคราะห์ PitchSnack กำลังจัดทำจากงบที่ยื่น พร้อม ${date(row.readyBy)}`,
+                                )
+                              : c(...covered[row.key])}
+                  </p>
+                  <div className="hub-actions">
+                    {mode === "buyer" ? (
+                      <>
+                        <Button
+                          className="hub-button hub-buyer-button"
+                          disabled={
+                            busy ||
+                            (!row.inPlan && row.price === null) ||
+                            (["shared", "yours"].includes(row.buyerState) && row.status !== "ready")
+                          }
+                          onClick={() => (row.inPlan ? buyerAction() : setCheckout(true))}
+                        >
+                          {busy
+                            ? c("Opening…", "กำลังเปิด…")
+                            : row.inPlan
+                              ? row.group === "control"
+                                ? row.status === "ready"
+                                  ? c("Open for free", "เปิดฟรี")
+                                  : c("Order for free", "สั่งฟรี")
                                 : row.status === "ready"
-                                  ? c("Ready, not shared.", "พร้อมแล้ว ยังไม่แชร์")
-                                  : row.status === "in_progress"
-                                    ? c(
-                                        `PitchSnack is preparing it. Ready on ${date(row.readyBy)}; you can share it then.`,
-                                        `PitchSnack กำลังจัดทำ พร้อม ${date(row.readyBy)} แล้วท่านจะแชร์ได้`,
-                                      )
-                                    : c(
-                                        "You haven't ordered this report. The buyer can buy it themselves, or you can order it and share it.",
-                                        "ท่านยังไม่ได้สั่ง ผู้ซื้อซื้อเองได้ หรือท่านสั่งแล้วแชร์ให้",
-                                      )
-                          : row.status === "in_progress"
-                            ? c(
-                                `A PitchSnack analyst is preparing it from your filed accounts. Ready on ${date(row.readyBy)}.`,
-                                `นักวิเคราะห์ PitchSnack กำลังจัดทำจากงบที่ยื่น พร้อม ${date(row.readyBy)}`,
-                              )
-                            : c(...covered[row.key])}
-                </p>
-                <div className="hub-actions">
-                  {mode === "buyer" ? (
-                    <>
-                      <Button
-                        className="hub-button hub-buyer-button"
-                        disabled={
-                          busy ||
-                          (!row.inPlan && row.price === null) ||
-                          (["shared", "yours"].includes(row.buyerState) && row.status !== "ready")
-                        }
-                        onClick={() => (row.inPlan ? buyerAction() : setCheckout(true))}
-                      >
-                        {busy
-                          ? c("Opening…", "กำลังเปิด…")
-                          : row.inPlan
-                            ? row.group === "control"
-                              ? row.status === "ready"
-                                ? c("Open for free", "เปิดฟรี")
-                                : c("Order for free", "สั่งฟรี")
-                              : row.status === "ready"
-                                ? c("Open with your plan", "เปิดด้วยแพ็กเกจ")
-                                : c("Order with your plan", "สั่งด้วยแพ็กเกจ")
-                            : c(`Buy for ${price(row.price)}`, `ซื้อ ${price(row.price)}`)}
-                      </Button>
-                      {!bs &&
-                        row.buyerState !== "asked" &&
-                        !["shared", "yours"].includes(row.buyerState) && (
+                                  ? c("Open with your plan", "เปิดด้วยแพ็กเกจ")
+                                  : c("Order with your plan", "สั่งด้วยแพ็กเกจ")
+                              : c(`Buy for ${price(row.price)}`, `ซื้อ ${price(row.price)}`)}
+                        </Button>
+                        {!bs &&
+                          row.buyerState !== "asked" &&
+                          !["shared", "yours"].includes(row.buyerState) && (
+                            <Button
+                              variant="outline"
+                              className="hub-button"
+                              disabled={busy}
+                              onClick={request}
+                            >
+                              {c("Ask the seller to share", "ขอให้ผู้ขายแชร์")}
+                            </Button>
+                          )}
+                      </>
+                    ) : mode === "admin" ? (
+                      row.generatedAt ? (
+                        <>
+                          {row.orderId && (
+                            <Button
+                              className="hub-button hub-admin-button"
+                              disabled={busy}
+                              onClick={authoriseRow}
+                            >
+                              {busy ? "Authorising…" : "Authorise seller"}
+                            </Button>
+                          )}
                           <Button
                             variant="outline"
                             className="hub-button"
-                            disabled={busy}
-                            onClick={request}
+                            onClick={() => setPreview(true)}
                           >
-                            {c("Ask the seller to share", "ขอให้ผู้ขายแชร์")}
+                            View report
                           </Button>
-                        )}
-                    </>
-                  ) : mode === "admin" ? (
-                    row.generatedAt ? (
+                        </>
+                      ) : (
+                        <Button
+                          variant={row.orderId ? "default" : "outline"}
+                          className={`hub-button ${row.orderId ? "hub-admin-button" : ""}`}
+                          disabled={busy || (row.status === "in_progress" && !row.orderId)}
+                          onClick={doGenerate}
+                        >
+                          {busy
+                            ? "Generating…"
+                            : row.status === "in_progress" && !row.orderId
+                              ? "In progress"
+                              : "Generate report"}
+                        </Button>
+                      )
+                    ) : perBuyer && pipelinePage ? (
+                      row.status === "not_ordered" ? (
+                        <Button
+                          disabled={row.price === null}
+                          className="hub-button hub-seller-button"
+                          onClick={() => setCheckout(true)}
+                        >
+                          {c(`Order for ${price(row.price)}`, `สั่งซื้อ ${price(row.price)}`)}
+                        </Button>
+                      ) : null
+                    ) : perBuyer && person?.state === "shared" ? (
                       <>
-                        {row.orderId && (
-                          <Button
-                            className="hub-button hub-admin-button"
-                            disabled={busy}
-                            onClick={authoriseRow}
-                          >
-                            {busy ? "Authorising…" : "Authorise seller"}
-                          </Button>
-                        )}
                         <Button
                           variant="outline"
                           className="hub-button"
                           onClick={() => setPreview(true)}
                         >
-                          View report
+                          {c("Preview as the buyer sees it", "ดูตัวอย่างแบบที่ผู้ซื้อเห็น")}
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          className="hub-button text-destructive"
+                          onClick={() => shareBuyer(person, true)}
+                        >
+                          {c("Stop sharing", "หยุดแชร์")}
                         </Button>
                       </>
-                    ) : (
-                      <Button
-                        variant={row.orderId ? "default" : "outline"}
-                        className={`hub-button ${row.orderId ? "hub-admin-button" : ""}`}
-                        disabled={busy || (row.status === "in_progress" && !row.orderId)}
-                        onClick={doGenerate}
-                      >
-                        {busy
-                          ? "Generating…"
-                          : row.status === "in_progress" && !row.orderId
-                            ? "In progress"
-                            : "Generate report"}
-                      </Button>
-                    )
-                  ) : perBuyer && pipelinePage ? (
-                    row.status === "not_ordered" ? (
+                    ) : perBuyer && person?.state === "yours" ? null : perBuyer &&
+                      row.status === "ready" &&
+                      buyerForShare ? (
+                      <>
+                        <Button
+                          className="hub-button hub-seller-button"
+                          onClick={() => shareBuyer(person ?? buyerForShare)}
+                        >
+                          {c(`Share with ${buyer?.name}`, `แชร์กับ ${buyer?.name}`)}
+                        </Button>
+                        {person?.state === "asked" && (
+                          <Button
+                            variant="outline"
+                            className="hub-button"
+                            disabled={busy}
+                            onClick={() => declineRequest(person)}
+                          >
+                            {c("Decline", "ปฏิเสธ")}
+                          </Button>
+                        )}
+                      </>
+                    ) : row.status === "not_ordered" ? (
                       <Button
                         disabled={row.price === null}
                         className="hub-button hub-seller-button"
@@ -1211,73 +1278,29 @@ export function ReportsHub({
                       >
                         {c(`Order for ${price(row.price)}`, `สั่งซื้อ ${price(row.price)}`)}
                       </Button>
-                    ) : null
-                  ) : perBuyer && person?.state === "shared" ? (
-                    <>
-                      <Button
-                        variant="outline"
-                        className="hub-button"
-                        onClick={() => setPreview(true)}
-                      >
-                        {c("Preview as the buyer sees it", "ดูตัวอย่างแบบที่ผู้ซื้อเห็น")}
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        className="hub-button text-destructive"
-                        onClick={() => shareBuyer(person, true)}
-                      >
-                        {c("Stop sharing", "หยุดแชร์")}
-                      </Button>
-                    </>
-                  ) : perBuyer && person?.state === "yours" ? null : perBuyer &&
-                    row.status === "ready" &&
-                    buyerForShare ? (
-                    <>
-                      <Button
-                        className="hub-button hub-seller-button"
-                        onClick={() => shareBuyer(person ?? buyerForShare)}
-                      >
-                        {c(`Share with ${buyer?.name}`, `แชร์กับ ${buyer?.name}`)}
-                      </Button>
-                      {person?.state === "asked" && (
-                        <Button
-                          variant="outline"
-                          className="hub-button"
-                          disabled={busy}
-                          onClick={() => declineRequest(person)}
-                        >
-                          {c("Decline", "ปฏิเสธ")}
-                        </Button>
+                    ) : null}
+                  </div>
+                  {bs ? (
+                    <small>
+                      {c(
+                        "The report stays in your account for this deal.",
+                        "รายงานจะเก็บไว้ในบัญชีของท่านสำหรับดีลนี้",
                       )}
-                    </>
-                  ) : row.status === "not_ordered" ? (
-                    <Button
-                      disabled={row.price === null}
-                      className="hub-button hub-seller-button"
-                      onClick={() => setCheckout(true)}
-                    >
-                      {c(`Order for ${price(row.price)}`, `สั่งซื้อ ${price(row.price)}`)}
-                    </Button>
-                  ) : null}
+                    </small>
+                  ) : (
+                    mode === "buyer" && (
+                      <small>
+                        {c(
+                          "The report stays in your account for this deal. The seller sees that you opened it.",
+                          "รายงานจะเก็บไว้ในบัญชีของท่านสำหรับดีลนี้ ผู้ขายจะเห็นว่าท่านเปิดดู",
+                        )}
+                      </small>
+                    )
+                  )}
                 </div>
-                {bs ? (
-                  <small>
-                    {c(
-                      "The report stays in your account for this deal.",
-                      "รายงานจะเก็บไว้ในบัญชีของท่านสำหรับดีลนี้",
-                    )}
-                  </small>
-                ) : mode === "buyer" && (
-                  <small>
-                    {c(
-                      "The report stays in your account for this deal. The seller sees that you opened it.",
-                      "รายงานจะเก็บไว้ในบัญชีของท่านสำหรับดีลนี้ ผู้ขายจะเห็นว่าท่านเปิดดู",
-                    )}
-                  </small>
-                )}
-              </div>
-            )}
-          </section>
+              )}
+            </section>
+          </TouchReportContext.Provider>
         </div>
       </div>
       <p className="hub-footer">
@@ -1287,20 +1310,21 @@ export function ReportsHub({
               "ท่านเปิดดูรายงานของผู้ซื้อรายนี้ได้ตลอดช่วงที่ NDA กับผู้ซื้อยังมีผล รายงานที่ท่านเปิดแล้วจะเป็นของท่านต่อไป",
             )
           : mode === "buyer"
-          ? c(
-              "The seller sees which reports you open. Reports are prepared by PitchSnack from public company filings; the seller's own documents stay in the data room.",
-              "ผู้ขายเห็นว่าท่านเปิดรายงานใด รายงานจัดทำโดย PitchSnack จากข้อมูลที่บริษัทยื่นต่อหน่วยงานรัฐ เอกสารของผู้ขายเองยังอยู่ในห้องข้อมูล",
-            )
-          : mode === "admin"
-            ? "Only Admin sees this. Admin generates and authorises reports; only the seller shares them with buyers."
-            : c(
-                "Sharing is free for the buyer and doesn't use their plan. You can stop sharing at any time; reports the buyer bought stay theirs.",
-                "การแชร์ไม่มีค่าใช้จ่ายสำหรับผู้ซื้อ และไม่ใช้สิทธิ์ในแพ็กเกจ ท่านหยุดแชร์ได้ทุกเมื่อ รายงานที่ผู้ซื้อซื้อเองยังเป็นของผู้ซื้อ",
-              )}
+            ? c(
+                "The seller sees which reports you open. Reports are prepared by PitchSnack from public company filings; the seller's own documents stay in the data room.",
+                "ผู้ขายเห็นว่าท่านเปิดรายงานใด รายงานจัดทำโดย PitchSnack จากข้อมูลที่บริษัทยื่นต่อหน่วยงานรัฐ เอกสารของผู้ขายเองยังอยู่ในห้องข้อมูล",
+              )
+            : mode === "admin"
+              ? "Only Admin sees this. Admin generates and authorises reports; only the seller shares them with buyers."
+              : c(
+                  "Sharing is free for the buyer and doesn't use their plan. You can stop sharing at any time; reports the buyer bought stay theirs.",
+                  "การแชร์ไม่มีค่าใช้จ่ายสำหรับผู้ซื้อ และไม่ใช้สิทธิ์ในแพ็กเกจ ท่านหยุดแชร์ได้ทุกเมื่อ รายงานที่ผู้ซื้อซื้อเองยังเป็นของผู้ซื้อ",
+                )}
         {footerExtra}
       </p>
       {expanded && (
         <HubExpandBox
+          touch={touchReports}
           anchor={rootRef.current}
           title={
             <DropdownMenu>
@@ -1339,28 +1363,30 @@ export function ReportsHub({
           closeTip={c("Close", "ปิด")}
           onClose={closeExpand}
         >
-          {canView ? (
-            <HubReport
-              key={`x-${row.key}-${mode}`}
-              hub={hub}
-              row={row}
-              tab={reportTab}
-              onTab={setReportTab}
-            />
-          ) : (
-            <div className="hub-lock">
-              <span className="hub-tile">
-                <Lock size={23} />
-              </span>
-              <p>
-                {c(...covered[row.key])}{" "}
-                {c(
-                  "Close the larger view to order or ask for this report.",
-                  "ปิดมุมมองขนาดใหญ่เพื่อสั่งหรือขอรายงานนี้",
-                )}
-              </p>
-            </div>
-          )}
+          <TouchReportContext.Provider value={{ ...touchContext, expanded: true }}>
+            {canView ? (
+              <HubReport
+                key={`x-${row.key}-${mode}`}
+                hub={hub}
+                row={row}
+                tab={reportTab}
+                onTab={setReportTab}
+              />
+            ) : (
+              <div className="hub-lock">
+                <span className="hub-tile">
+                  <Lock size={23} />
+                </span>
+                <p>
+                  {c(...covered[row.key])}{" "}
+                  {c(
+                    "Close the larger view to order or ask for this report.",
+                    "ปิดมุมมองขนาดใหญ่เพื่อสั่งหรือขอรายงานนี้",
+                  )}
+                </p>
+              </div>
+            )}
+          </TouchReportContext.Provider>
         </HubExpandBox>
       )}
       {checkout && (
@@ -1682,7 +1708,9 @@ export function PipelineReportsButton({
   const [open, setOpen] = useState<false | "seller" | "buyer">(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const buyerTrigger = useRef<HTMLButtonElement>(null);
-  useEffect(() => { if (requestedOpen) setOpen(requestedOpen); }, [requestedOpen]);
+  useEffect(() => {
+    if (requestedOpen) setOpen(requestedOpen);
+  }, [requestedOpen]);
   const q = useQuery({
     queryKey: ["reports-hub", seller ? "seller" : "buyer", undefined, pipelineId],
     queryFn: () => fn({ data: { mode: seller ? "seller" : "buyer", pipelineId } }),
@@ -1747,7 +1775,10 @@ export function PipelineReportsButton({
           {...(open === "buyer" ? { subject: "buyer" as const } : {})}
           pipelineId={pipelineId}
           returnFocus={open === "buyer" ? buyerTrigger.current : trigger.current}
-          onClose={() => { setOpen(false); onRequestClose?.(); }}
+          onClose={() => {
+            setOpen(false);
+            onRequestClose?.();
+          }}
         />
       )}
     </span>

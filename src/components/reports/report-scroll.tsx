@@ -3,6 +3,7 @@ import type { MouseEvent, PointerEvent, ReactNode } from "react";
 import { MoveHorizontal } from "lucide-react";
 import { useTranslation } from "@/i18n/language";
 import { clickOpensLarger, fitScale } from "@/lib/report-fit";
+import { isReportControl, ReportScaleContext, useTouchReport } from "./touch-report";
 
 /** The width every report lays out at with no overlaps (its full size, as after Expand). */
 export const REPORT_MIN_WIDTH = 1040;
@@ -29,6 +30,7 @@ export function ReportScroll({
 }) {
   const { language } = useTranslation();
   const th = language === "th";
+  const touch = useTouchReport();
   const wrap = useRef<HTMLDivElement>(null),
     ref = useRef<HTMLDivElement>(null),
     body = useRef<HTMLDivElement>(null);
@@ -44,6 +46,22 @@ export function ReportScroll({
     const el = ref.current,
       b = body.current;
     if (!el || !b) return;
+    const wholeStatement = touch.enabled && touch.expanded && !!b.querySelector(".statement-table");
+    if (wholeStatement) {
+      // Fit the compact statement's natural width; short statements stay at full size.
+      b.style.width = "";
+      const full = Math.max(el.clientWidth, b.scrollWidth);
+      b.style.width = `${full}px`;
+      const scale = fitScale(el.clientWidth, full),
+        h = b.offsetHeight;
+      setFit((f) =>
+        f.on && f.scale === scale && f.w === full && f.h === h
+          ? f
+          : { on: true, scale, w: full, h },
+      );
+      setSt((s) => (s.more ? { more: false, left: false, right: false } : s));
+      return;
+    }
     if (expandFor(wrap.current)) {
       const box = el.clientWidth;
       if (box >= REPORT_MIN_WIDTH) {
@@ -72,7 +90,7 @@ export function ReportScroll({
       left: more && el.scrollLeft > 2,
       right: more && el.scrollLeft < el.scrollWidth - el.clientWidth - 2,
     });
-  }, []);
+  }, [touch.enabled, touch.expanded]);
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
@@ -91,6 +109,7 @@ export function ReportScroll({
   };
   const onClickCapture = (e: MouseEvent) => {
     if (!fit.on) return;
+    if (touch.enabled && isReportControl(e.target)) return;
     const btn = expandFor(wrap.current);
     if (!btn) return;
     const d = down.current;
@@ -110,12 +129,21 @@ export function ReportScroll({
       ? "Scroll sideways to see the whole report, or click Expand."
       : "Scroll sideways to see the whole report.";
   return (
-    <div className="rs-wrap" ref={wrap} data-fit={fit.on || undefined}>
-      {scaled && (
+    <div
+      className="rs-wrap"
+      ref={wrap}
+      data-fit={fit.on || undefined}
+      data-touch-reports={touch.enabled || undefined}
+    >
+      {scaled && !touch.expanded && (
         <p className="rs-fit-note">
-          {th
-            ? "ย่อขนาดให้พอดีกรอบ · กดขยายเพื่อดูขนาดเต็ม"
-            : "Shown smaller to fit · Press Expand for full size"}
+          {touch.enabled
+            ? th
+              ? "ย่อให้พอดีจอ · แตะตารางหรือกดขยายเพื่อดูขนาดเต็ม"
+              : "Shown smaller to fit · Tap the table or Expand for full size"
+            : th
+              ? "ย่อขนาดให้พอดีกรอบ · กดขยายเพื่อดูขนาดเต็ม"
+              : "Shown smaller to fit · Press Expand for full size"}
         </p>
       )}
       {!fit.on && st.more && (
@@ -148,7 +176,9 @@ export function ReportScroll({
                 scaled ? { transform: `scale(${fit.scale})`, transformOrigin: "0 0" } : undefined
               }
             >
-              {children}
+              <ReportScaleContext.Provider value={fit.scale}>
+                {children}
+              </ReportScaleContext.Provider>
             </div>
           </div>
         </div>

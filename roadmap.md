@@ -1,3 +1,7 @@
+# Touch tablet reports (Dec 29)
+- [x] Touch-only list, compact statements, control taps, synchronized second Expand and fullscreen statements; preserved desktop/phone/Admin/PDF.
+- [x] 61 report tests pass (17 tablet, 21 existing financial rules, 23 seller deal report tests). Automatic TypeScript/build, formatting and diff checks pass; lint has no errors and one existing effect-dependency warning. Only the attached reference was opened; no sign-in, app browser checks or screenshots.
+
 # Statement table year lines (Dec 29)
 - [x] Apply shared year/pair borders, alternating displayed-year bands, paired spacing and dark-theme colors without changing figures or other report controls.
 - [x] 21 existing report regressions pass; automatic TypeScript/build, focused ESLint, formatting and diff checks pass. Shared Income/Position/Cash Flow tables cover reports, Expand, Admin and standalone Financials; PDF controls print the same HTML, not a separate table. No sign-in, app browser checks or screenshots.
