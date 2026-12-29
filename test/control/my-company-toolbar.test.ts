@@ -35,4 +35,21 @@ describe("Control toolbar integration boundaries", () => {
     );
     expect(source).toContain("await prepare({ data: { newClient, kind } })");
   });
+  it("locks the two-column card width to the one shared rule", () => {
+    const shared = readFileSync("src/components/my-business/card-column.ts", "utf8");
+    expect(shared).toContain(
+      'CARD_COLUMN_GRID = "gap-4 lg:grid-cols-[minmax(320px,26rem)_minmax(0,1fr)]"',
+    );
+    const layout = readFileSync("src/components/my-business/company-scroll-layout.tsx", "utf8");
+    expect(layout).toContain('cn("company-scroll-layout grid", CARD_COLUMN_GRID, className)');
+    const css = readFileSync("src/styles/control-clients.css", "utf8");
+    const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(
+      ([, selector, body]) =>
+        /company-scroll-layout|control-split-body|control-two-columns/.test(selector ?? "") &&
+        /grid-template-columns|grid-template\s*:|(^|[\s;])(min-|max-)?width\s*:/.test(body ?? ""),
+    );
+    expect(rules.map(([, selector]) => selector?.trim())).toEqual([]);
+    const host = readFileSync("src/components/control/control-company.tsx", "utf8");
+    expect(host).not.toMatch(/grid-cols-\[minmax\(/);
+  });
 });

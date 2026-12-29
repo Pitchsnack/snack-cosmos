@@ -648,8 +648,8 @@
   border: 0;
 }
 .control-split-body {
+  /* Column widths come only from CARD_COLUMN_GRID (card-column.ts); never set them here. */
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
   padding: 12px;
   border-top: 1px solid var(--border);
@@ -714,9 +714,6 @@
   margin-bottom: 12px;
 }
 @media (min-width: 1024px) {
-  .control-split-body {
-    grid-template-columns: minmax(320px, 26rem) minmax(0, 1fr);
-  }
   .control-split-list,
   .control-split-panel {
     height: clamp(560px, 65vh, 900px);
@@ -800,9 +797,6 @@
   }
 }
 @media (min-width: 1024px) {
-  .control-company .company-scroll-layout {
-    grid-template-columns: minmax(320px, 360px) minmax(0, 1fr);
-  }
   .control-company .control-split-list .control-client-items {
     padding-top: 0;
   }
