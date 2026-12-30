@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { useHubCopy } from "./hub-copy";
 import { ReportScroll } from "./report-scroll";
 import { CreditRiskReport } from "./credit-risk-report";
-import { isAdminReportScreen } from "./touch-report";
+import { isAdminReportScreen, useReportHeaderExpand } from "./touch-report";
 
 export type HubReportProps = {
   hub: HubData;
@@ -34,6 +34,7 @@ export function HubReport(props: HubReportProps) {
 }
 
 function HubReportContent({ hub, row, tab: tabProp, onTab }: HubReportProps) {
+  const expand = useReportHeaderExpand();
   const qc = useQueryClient();
   const { c, date, year, th } = useHubCopy(hub.mode === "admin");
   const fetch = useServerFn(getHubReport);
@@ -82,13 +83,18 @@ function HubReportContent({ hub, row, tab: tabProp, onTab }: HubReportProps) {
     const amount = (x: number | null) => (x == null ? "—" : x.toLocaleString("en-US"));
     return (
       <article className="hub-shareholders">
-        <h2>{c("Shareholders", "ผู้ถือหุ้น")}</h2>
-        <p className="hub-muted">
-          {c(
-            `From the shareholder list (บอจ.5) filed with the company register on ${date(s.filedOn)} · checked by PitchSnack analysts ${date(s.checkedOn)}`,
-            `จากบัญชีรายชื่อผู้ถือหุ้น (บอจ.5) ที่ยื่นต่อระบบทะเบียนนิติบุคคล ${date(s.filedOn)} · ตรวจสอบโดยนักวิเคราะห์ PitchSnack ${date(s.checkedOn)}`,
-          )}
-        </p>
+        <header className="report-title-row">
+          <div>
+            <h2>{c("Shareholders", "ผู้ถือหุ้น")}</h2>
+            <p className="hub-muted">
+              {c(
+                `From the shareholder list (บอจ.5) filed with the company register on ${date(s.filedOn)} · checked by PitchSnack analysts ${date(s.checkedOn)}`,
+                `จากบัญชีรายชื่อผู้ถือหุ้น (บอจ.5) ที่ยื่นต่อระบบทะเบียนนิติบุคคล ${date(s.filedOn)} · ตรวจสอบโดยนักวิเคราะห์ PitchSnack ${date(s.checkedOn)}`,
+              )}
+            </p>
+          </div>
+          {expand}
+        </header>
         <dl className="hub-facts">
           {[
             [
@@ -189,30 +195,62 @@ function HubReportContent({ hub, row, tab: tabProp, onTab }: HubReportProps) {
       </article>
     );
   }
-  if (d.credit) return <CreditRiskReport report={d.credit} th={th} />;
+  if (d.credit)
+    return expand ? (
+      <div className="hub-credit-with-title">
+        <header className="report-title-row">
+          <div>
+            <h2>{c("Credit risk", "ความเสี่ยงเครดิต")}</h2>
+            <p className="hub-muted">{d.credit.texts[th ? "th" : "en"].heading}</p>
+          </div>
+          {expand}
+        </header>
+        <CreditRiskReport report={d.credit} th={th} />
+      </div>
+    ) : (
+      <CreditRiskReport report={d.credit} th={th} />
+    );
   const f = d.financials;
   if (!f) return null;
   if (row.key === "valuation")
     return (
-      <ValuationTab
-        startupId={hub.companyId}
-        startupName={hub.company}
-        workspace="my-startups"
-        year={f.years.at(-1)}
-        ratios={f.ratios}
-        income={f.income}
-        position={f.position}
-        cashFlow={f.cashFlow}
-        readOnly
-        reportData={d.valuation}
-      />
+      <div>
+        {expand && (
+          <header className="report-title-row">
+            <div>
+              <h2>{c("Company valuation", "มูลค่าบริษัท")}</h2>
+              <p className="hub-muted">
+                {c("Juristic Name", "ชื่อนิติบุคคล")} : {hub.company}
+              </p>
+            </div>
+            {expand}
+          </header>
+        )}
+        <ValuationTab
+          startupId={hub.companyId}
+          startupName={hub.company}
+          workspace="my-startups"
+          year={f.years.at(-1)}
+          ratios={f.ratios}
+          income={f.income}
+          position={f.position}
+          cashFlow={f.cashFlow}
+          readOnly
+          reportData={d.valuation}
+        />
+      </div>
     );
   if (row.key === "risk") {
     const r = buildRiskReport(f);
     return (
       <article className="hub-risk">
-        <h2>{c("Company risk", "ความเสี่ยงบริษัท")}</h2>
-        <p className="hub-muted">{r.year ? year(r.year) : "—"}</p>
+        <header className="report-title-row">
+          <div>
+            <h2>{c("Company risk", "ความเสี่ยงบริษัท")}</h2>
+            <p className="hub-muted">{r.year ? year(r.year) : "—"}</p>
+          </div>
+          {expand}
+        </header>
         <div className="hub-risk-grade">
           <b>{r.level ?? c("Not enough data", "ข้อมูลไม่เพียงพอ")}</b>
           <span>{r.score == null ? "—" : `${Math.round(r.score)}/100`}</span>

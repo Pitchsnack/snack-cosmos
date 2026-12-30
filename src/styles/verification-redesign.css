@@ -1,0 +1,168 @@
+/* Shared report content, including Admin and the explicitly labelled sample. */
+.cv-report {
+  container-type: inline-size;
+  container-name: verification;
+}
+.cv-company-top {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.cv-company-top .cv-company-name {
+  flex: 1 1 230px;
+  min-width: 0;
+  border: 0;
+  padding: 0;
+}
+.cv-company-name > div {
+  min-width: 0;
+}
+.cv-company-top .cv-logo {
+  width: 42px;
+  height: 42px;
+  border-radius: 10px;
+}
+.cv-company-top strong {
+  font-size: 17px;
+  font-weight: 700;
+}
+.cv-company-name > div > span {
+  display: block;
+  font-size: 14px;
+  color: var(--cv-muted);
+}
+.cv-company-top .cv-company-check {
+  margin-left: auto;
+  padding: 0;
+  text-align: right;
+}
+.cv-company-top .cv-company-check > div {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin: 0 0 4px;
+}
+.cv-company-top .cv-company-check b,
+.cv-company-top .cv-company-check small {
+  font-size: 14px;
+}
+.cv-company-details {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 24px;
+  border-top: 1px solid var(--cv-soft-line);
+  padding-top: 16px;
+  margin-top: 16px;
+}
+.cv-company-details > div {
+  display: flex;
+  gap: 11px;
+  align-items: flex-start;
+  min-width: 0;
+}
+.cv-company-details > div > div {
+  min-width: 0;
+}
+.cv-company-details dt {
+  font-size: 14px;
+  color: var(--cv-muted);
+}
+.cv-company-details dd {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 15.5px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.cv-detail-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--cv-detail-bg);
+  color: var(--cv-detail-ink);
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+.cv-registration-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.cv-registration-heading .cv-seal {
+  width: 22px;
+  height: 26px;
+  filter: none;
+  flex: none;
+}
+.cv-report .cv-check-grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+.cv-report .cv-check-matched {
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+}
+.cv-report .cv-check-matched b {
+  font-size: 15.5px;
+}
+.cv-report .cv-check-matched p {
+  font-size: 14.5px;
+  color: var(--cv-check-detail);
+  margin-top: 4px;
+}
+.cv-report .cv-check-matched p > span {
+  display: block;
+}
+.cv-matched-icon {
+  position: relative;
+  width: 40px;
+  height: 40px;
+  border-radius: 11px;
+  background: var(--cv-check-icon-bg);
+  color: var(--cv-check-icon-ink);
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+.cv-matched-icon i {
+  position: absolute;
+  bottom: -5px;
+  right: -5px;
+  width: 19px;
+  height: 19px;
+  border-radius: 50%;
+  background: var(--cv-check-tick);
+  color: var(--cv-paper);
+  border: 2px solid var(--cv-page);
+  display: grid;
+  place-items: center;
+}
+@container verification (min-width: 640px) {
+  .cv-company-details {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@container verification (min-width: 520px) {
+  .cv-report .cv-check-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+:root {
+  --cv-detail-bg: #eef2f8;
+  --cv-detail-ink: #3b4a6b;
+  --cv-check-detail: #4b5263;
+  --cv-check-icon-bg: #e3f3ea;
+  --cv-check-icon-ink: #2e7d4f;
+  --cv-check-tick: #2e9e5b;
+}
+.dark {
+  --cv-detail-bg: var(--muted);
+  --cv-detail-ink: var(--foreground);
+  --cv-check-detail: var(--muted-foreground);
+  --cv-check-icon-bg: var(--cv-green-soft);
+  --cv-check-icon-ink: var(--cv-green);
+}

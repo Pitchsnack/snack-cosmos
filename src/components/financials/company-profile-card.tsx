@@ -35,7 +35,7 @@ export function CompanyProfileCard({
   ];
 
   return (
-    <div className="rounded-[13px] border border-[#E5E7EB] bg-white px-5 py-4">
+    <div className="company-profile-card rounded-[13px] border border-[#E5E7EB] bg-white px-5 py-4">
       <div className="flex items-start gap-4">
         <div className="flex h-[42px] w-[42px] shrink-0 items-center justify-center overflow-hidden rounded-[11px] bg-[#EAF1FD]" style={{ color: NAVY }}>
           {data.logoUrl ? (

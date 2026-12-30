@@ -1,3 +1,4 @@
+import "@/styles/verification-redesign.css";
 import { useId, useRef, useState } from "react";
 import {
   BadgeCheck,
@@ -9,12 +10,18 @@ import {
   Pencil,
   ArrowRight,
   Lock,
+  Activity,
+  Calendar,
+  Banknote,
+  Hash,
+  ChartNoAxesColumnIncreasing,
+  IdCard,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Link } from "@tanstack/react-router";
 import type { VerificationState, VerificationRecord } from "@/lib/company-verification";
 import { CHECK_WORDS, useVerificationCopy, useVerificationDate } from "./copy";
-import { VerificationSeal, VerificationPicture } from "./art";
+import { VerificationSeal } from "./art";
+import { useReportHeaderExpand } from "@/components/reports/touch-report";
 import { VerificationBadge } from "./verification-badge";
 
 const initials = (s: string) =>
@@ -88,6 +95,7 @@ export function VerificationReport({
     id = useId();
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
   const [tab, setTab] = useState(initialTab);
+  const expand = useReportHeaderExpand();
   const r = state.record;
   if (!r) return <p>{c("The report is being prepared.", "กำลังจัดเตรียมรายงาน")}</p>;
   const fix = state.status === "needs_fix",
@@ -134,35 +142,8 @@ export function VerificationReport({
             {dateText(state.checkedAt)}
           </p>
         </div>
+        {expand}
       </div>
-      <section className="cv-company-card">
-        <div className="cv-company-name">
-          <span className="cv-logo">
-            {state.logo ? <img src={state.logo} alt="" /> : initials(r.nameEn ?? state.company)}
-          </span>
-          <strong>{r.nameTh ?? r.nameEn ?? state.company}</strong>
-          {r.nameTh && <span>{r.nameEn}</span>}
-        </div>
-        <div className="cv-company-fields">
-          {rows([
-            [c("Registered Type"), r.type],
-            [c("Status"), r.status],
-            [c("Registered Date"), r.registeredDate],
-          ])}
-          {rows([
-            [c("Registered Capital"), r.capital],
-            [c("Last Registered ID"), r.registration],
-            [c("Business Size"), r.size],
-          ])}
-          <div className="cv-company-check">
-            <b>{c("Verification")}</b>
-            <div>{badge}</div>
-            <small>
-              {c("Checked on")} {dateText(state.checkedAt)} {c("by PitchSnack")}
-            </small>
-          </div>
-        </div>
-      </section>
       <div
         className="cv-tabbar"
         role="tablist"
@@ -212,6 +193,53 @@ export function VerificationReport({
           );
         })}
       </div>
+      <section className="cv-company-card">
+        <div className="cv-company-top">
+          <div className="cv-company-name">
+            <span className="cv-logo">
+              {state.logo ? <img src={state.logo} alt="" /> : initials(r.nameEn ?? state.company)}
+            </span>
+            <div>
+              <strong>{r.nameTh ?? r.nameEn ?? state.company}</strong>
+              {r.nameTh && r.nameEn && <span>{r.nameEn}</span>}
+            </div>
+          </div>
+          <div className="cv-company-check">
+            <div>
+              <b>{c("Verification")}</b>
+              {badge}
+            </div>
+            <small>
+              {c("Checked on")} {dateText(state.checkedAt)} {c("by PitchSnack")}
+            </small>
+          </div>
+        </div>
+        <dl className="cv-company-details">
+          {[
+            [c("Registered Type"), r.type, Building2],
+            [c("Status"), r.status, Activity],
+            [c("Registered Date"), r.registeredDate, Calendar],
+            [c("Registered Capital"), r.capital, Banknote],
+            [c("Last Registered ID"), r.registration, Hash],
+            [c("Business Size"), r.size, ChartNoAxesColumnIncreasing],
+          ].map(([label, value, Icon]) => {
+            const I = Icon as typeof Building2;
+            return (
+              <div key={String(label)}>
+                <span className="cv-detail-icon">
+                  <I size={18} />
+                </span>
+                <div>
+                  <dt>{String(label)}</dt>
+                  <dd title={value == null ? undefined : String(value)}>
+                    {value == null ? c("Not on file", "ไม่มีข้อมูลในทะเบียน") : String(value)}
+                  </dd>
+                </div>
+              </div>
+            );
+          })}
+        </dl>
+      </section>
       <div
         id={`${id}-panel`}
         role="tabpanel"
@@ -220,38 +248,32 @@ export function VerificationReport({
       >
         {tab === "summary" && (
           <>
-            <section className={`cv-slim${fix ? " cv-slim-fix" : ""}`}>
-              <span className="cv-slim-seal">
-                <VerificationSeal fix={fix} />
-              </span>
-              <span className="cv-slim-text">
-                <b>{fix ? c("Needs a fix") : c("Certified")}</b>
-                {fix
-                  ? c(
-                      "Some checks do not match the company register or your business profile.",
-                      "บางรายการไม่ตรงกับระบบทะเบียนนิติบุคคลหรือข้อมูลธุรกิจของท่าน",
-                    )
-                  : buyer
-                    ? c(
-                        "Everything PitchSnack checked matches the official records. The listing and its card show the badge ✓ Certified.",
-                      )
-                    : c(
-                        "Everything we checked matches the official records. Your listing and its card now show the badge ✓ Certified.",
-                      )}
-              </span>
-              <span className="cv-slim-meta">
-                <b>
-                  {n} {c("of")} 6 {c("match")}
-                </b>{" "}
-                · {c("Checked on")} {dateText(state.checkedAt)} {c("by PitchSnack")}
-              </span>
-              {nameFix && !buyer && (
-                <Button size="sm" onClick={edit}>
-                  <Pencil size={14} />
-                  {c("Update the name")}
-                </Button>
-              )}
-            </section>
+            {fix && (
+              <section className="cv-slim cv-slim-fix">
+                <span className="cv-slim-seal">
+                  <VerificationSeal fix={fix} />
+                </span>
+                <span className="cv-slim-text">
+                  <b>{c("Needs a fix")}</b>
+                  {c(
+                    "Some checks do not match the company register or your business profile.",
+                    "บางรายการไม่ตรงกับระบบทะเบียนนิติบุคคลหรือข้อมูลธุรกิจของท่าน",
+                  )}
+                </span>
+                <span className="cv-slim-meta">
+                  <b>
+                    {n} {c("of")} 6 {c("match")}
+                  </b>{" "}
+                  · {c("Checked on")} {dateText(state.checkedAt)} {c("by PitchSnack")}
+                </span>
+                {nameFix && !buyer && (
+                  <Button size="sm" onClick={edit}>
+                    <Pencil size={14} />
+                    {c("Update the name")}
+                  </Button>
+                )}
+              </section>
+            )}
             <div className="cv-section-heading">
               <h3>{c("What we checked")}</h3>
               <span>
@@ -264,7 +286,10 @@ export function VerificationReport({
                   <Building2 />
                 </span>
                 <div>
-                  <h4>{c("Company registration")}</h4>
+                  <h4 className="cv-registration-heading">
+                    {c("Company registration")}
+                    {state.status === "certified" && <VerificationSeal />}
+                  </h4>
                   <small>
                     {state.checks.filter((x) => x.key <= 4 && x.result === "match").length}{" "}
                     {c("of")} 4 {c("checks match")}
@@ -278,34 +303,81 @@ export function VerificationReport({
               <div className="cv-check-grid">
                 {state.checks
                   .filter((x) => x.key <= 4)
-                  .map((s) => (
-                    <div
-                      key={s.key}
-                      className={`cv-check cv-follow ${s.result === "mismatch" ? "cv-check-fix" : ""}`}
-                    >
-                      <span className="cv-check-icon">
-                        {s.result === "match" ? <Check size={14} /> : <AlertCircle size={14} />}
-                      </span>
-                      <div>
-                        <b>
-                          {s.key === 2 && buyer
-                            ? c("The name matches the seller's profile")
-                            : c(CHECK_WORDS[s.key - 1]?.[0] ?? "", CHECK_WORDS[s.key - 1]?.[1])}
-                        </b>
-                        <p>{s.detail ?? fallback[s.key - 1]}</p>
-                        <small className="cv-source-pill">
-                          <FileText size={11} />
-                          {c(s.source ?? "Company record")}
-                        </small>
-                        {s.key === 2 && s.result === "mismatch" && !buyer && (
-                          <Button variant="outline" onClick={edit}>
-                            <Pencil size={12} />
-                            {c("Update the name")}
-                          </Button>
-                        )}
+                  .map((s) => {
+                    if (s.result === "match") {
+                      const matched = [
+                        {
+                          label: c("Company name", "ชื่อบริษัท"),
+                          values: [r.nameTh, r.nameEn],
+                          Icon: IdCard,
+                        },
+                        {
+                          label: c("Registration number matched", "เลขทะเบียนนิติบุคคลตรงกัน"),
+                          values: [r.registration],
+                          Icon: Hash,
+                        },
+                        {
+                          label: c("Company status is active", "สถานะบริษัทยังดำเนินกิจการอยู่"),
+                          values: [r.status],
+                          Icon: Activity,
+                        },
+                        {
+                          label: c("Registered capital", "ทุนจดทะเบียน"),
+                          values: [r.capital],
+                          Icon: Banknote,
+                        },
+                      ][s.key - 1];
+                      if (matched)
+                        return (
+                          <div key={s.key} className="cv-check cv-follow cv-check-matched">
+                            <span className="cv-matched-icon">
+                              <matched.Icon size={20} />
+                              <i>
+                                <Check size={12} />
+                              </i>
+                            </span>
+                            <div>
+                              <b>{matched.label}</b>
+                              <p>
+                                {matched.values.filter(Boolean).length
+                                  ? matched.values
+                                      .filter(Boolean)
+                                      .map((value, i) => <span key={i}>{value}</span>)
+                                  : c("Not on file", "ไม่มีข้อมูลในทะเบียน")}
+                              </p>
+                            </div>
+                          </div>
+                        );
+                    }
+                    return (
+                      <div
+                        key={s.key}
+                        className={`cv-check cv-follow ${s.result === "mismatch" ? "cv-check-fix" : ""}`}
+                      >
+                        <span className="cv-check-icon">
+                          {s.result === "match" ? <Check size={14} /> : <AlertCircle size={14} />}
+                        </span>
+                        <div>
+                          <b>
+                            {s.key === 2 && buyer
+                              ? c("The name matches the seller's profile")
+                              : c(CHECK_WORDS[s.key - 1]?.[0] ?? "", CHECK_WORDS[s.key - 1]?.[1])}
+                          </b>
+                          <p>{s.detail ?? fallback[s.key - 1]}</p>
+                          <small className="cv-source-pill">
+                            <FileText size={11} />
+                            {c(s.source ?? "Company record")}
+                          </small>
+                          {s.key === 2 && s.result === "mismatch" && !buyer && (
+                            <Button variant="outline" onClick={edit}>
+                              <Pencil size={12} />
+                              {c("Update the name")}
+                            </Button>
+                          )}
+                        </div>
                       </div>
-                    </div>
-                  ))}
+                    );
+                  })}
               </div>
             </section>
             <section className="cv-check-group">
@@ -336,60 +408,6 @@ export function VerificationReport({
                   </p>
                 ))}
             </section>
-            {!buyer && (
-              <div className="cv-two">
-                <section className="cv-explainer cv-follow">
-                  <VerificationPicture fix={fix} />
-                  <div>
-                    <h4>{c("On your listing")}</h4>
-                    <p>
-                      {fix
-                        ? c(
-                            "There's no badge on your listing yet. It goes on once all six checks match.",
-                          )
-                        : c(
-                            "Buyers see ✓ Certified on your listing and its card. The badge says the company was checked. It doesn't show the company's name, so your listing stays anonymous.",
-                          )}
-                    </p>
-                    {!fix && badge}
-                  </div>
-                </section>
-                <section className="cv-explainer cv-follow">
-                  <VerificationPicture report />
-                  <div>
-                    <h4>{c("This report")}</h4>
-                    <p>
-                      {c(
-                        "It shows your company's name and directors, so it stays private. Only you and PitchSnack see it, and buyers whose NDA you approved can open it from your listing.",
-                      )}
-                    </p>
-                  </div>
-                </section>
-              </div>
-            )}
-            <h4 className="cv-eyebrow cv-sources-title">{c("SOURCES")}</h4>
-            <div className="cv-two">
-              {[
-                [c("Company record"), c("Name, number, status and capital")],
-                [
-                  c("Company affidavit"),
-                  `${c("หนังสือรับรองบริษัท")} · ${c("issued")} ${dateText(state.affidavitOn)}`,
-                ],
-              ].map(([title, detail]) => (
-                <div className="cv-source-card cv-follow" key={title}>
-                  <FileText />
-                  <div>
-                    <b>{title}</b>
-                    <small>{detail}</small>
-                  </div>
-                </div>
-              ))}
-            </div>
-            <p className="cv-closing">
-              <Check size={13} />
-              {c("Checked by PitchSnack on", "ตรวจสอบโดย PitchSnack เมื่อ")}{" "}
-              {dateText(state.checkedAt)}
-            </p>
           </>
         )}
         {tab === "registration" && (

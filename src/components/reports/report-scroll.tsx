@@ -1,3 +1,4 @@
+import "@/styles/reports-desktop.css";
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import type { MouseEvent, PointerEvent, ReactNode } from "react";
 import { MoveHorizontal } from "lucide-react";
@@ -6,7 +7,7 @@ import { clickOpensLarger, fitScale } from "@/lib/report-fit";
 import { isReportControl, ReportScaleContext, useTouchReport } from "./touch-report";
 import { DESKTOP_REPORT_QUERY } from "@/components/financials/statement-fit";
 
-/** The width every report lays out at with no overlaps (its full size, as after Expand). */
+/** Legacy fitted width for touch tablets and narrow report hosts. */
 export const REPORT_MIN_WIDTH = 1040;
 
 /** The Expand button that belongs to this report, if its place has one. The larger box itself never has one. */
@@ -16,9 +17,8 @@ function expandFor(el: HTMLElement | null) {
 }
 
 /**
- * Shared wrapper for every report body. Where the report's place has Expand, the body is laid out at
- * full width and shown smaller (transform: scale) so its whole width fits the box, and a click on it
- * opens the larger box. Elsewhere, and inside the larger box, it scrolls sideways as before.
+ * Marketplace desktop reports flow at available width without scaling. Touch/narrow hosts with
+ * Expand retain legacy fitting and click-to-expand; standalone/Admin hosts keep their own scrolling.
  */
 export function ReportScroll({
   children,
@@ -45,12 +45,22 @@ export function ReportScroll({
     const el = ref.current,
       b = body.current;
     if (!el || !b) return;
-    if (touch.expanded && !touch.enabled && window.matchMedia(DESKTOP_REPORT_QUERY).matches) {
+    const desktopFlow =
+      !touch.enabled &&
+      !window.matchMedia("(hover: none) and (pointer: coarse)").matches &&
+      window.matchMedia("(min-width: 1000px)").matches &&
+      !!wrap.current?.closest('.reports-hub:not([data-mode="admin"]) .hub-report');
+    if (
+      desktopFlow ||
+      (touch.expanded && !touch.enabled && window.matchMedia(DESKTOP_REPORT_QUERY).matches)
+    ) {
       b.style.width = "";
+      if (wrap.current) wrap.current.dataset["desktopFlow"] = desktopFlow ? "true" : "false";
       setFit((f) => (f.on ? { on: false, scale: 1, w: 0, h: 0 } : f));
       setSt((s) => (s.more ? { more: false, left: false, right: false } : s));
       return;
     }
+    if (wrap.current) delete wrap.current.dataset["desktopFlow"];
     const wholeStatement = touch.enabled && touch.expanded && !!b.querySelector(".statement-table");
     if (wholeStatement) {
       // Fit the compact statement's natural width; short statements stay at full size.

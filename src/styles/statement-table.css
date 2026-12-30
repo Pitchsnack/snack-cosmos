@@ -95,3 +95,39 @@
     width: max-content !important;
   }
 }
+
+.statement-frame {
+  position: relative;
+  min-width: 0;
+  max-width: 100%;
+}
+.statement-fade-right,
+.statement-label-shadow {
+  position: absolute;
+  top: 1px;
+  bottom: 1px;
+  width: 28px;
+  pointer-events: none;
+  z-index: 11;
+  opacity: 0;
+}
+.statement-fade-right {
+  right: 1px;
+  background: linear-gradient(to left, var(--card), transparent);
+}
+.statement-label-shadow {
+  background: linear-gradient(
+    to right,
+    color-mix(in srgb, var(--foreground) 18%, transparent),
+    transparent
+  );
+}
+.statement-frame [data-on="true"] {
+  opacity: 1;
+}
+@media print {
+  .statement-fade-right,
+  .statement-label-shadow {
+    display: none;
+  }
+}

@@ -1,3 +1,8 @@
+# Desktop reports redesign (Dec 30)
+- [x] Full-size desktop reports, compact sticky seller list and inline request actions; preserve tablet/narrow/Admin layout.
+- [x] Shared verification redesign and latest-year table scrolling with cues.
+- [x] 107 report regressions pass (15 new); automatic TypeScript/build, focused ESLint (one inherited warning), formatting and whitespace checks pass. No sign-in/browser checks/screenshots or database/package changes. Read-only stored-fact audit: 5 of 13 company-info rows lack English names; none lack Thai name, number, status or capital. Inherited formatting in company-profile-card remains untouched; its only edit is a scope marker.
+
 # My Company panel headers (Dec 29)
 - [x] Update role headers, preserve lower content/status pills and remove seller Directory box without data changes. Advisor right panel has no card/cover; no new card or Live pill inserted.
 - [x] 11 new header/status/publication tests plus existing suites: 123 My Company/deal-client and 134 Control pass, one existing opt-in skipped. Automatic TypeScript/build, new-file lint, focused formatting and diff checks pass. Nine pre-existing buyer lint errors and seven existing warnings remain unchanged; no sign-in, browser checks, screenshots, data or package changes.

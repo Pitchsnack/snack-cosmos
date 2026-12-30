@@ -133,10 +133,45 @@ export function ReportsHub({
   const [investorOpen, setInvestorOpen] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const touchTablet = useTouchTablet();
+  const [desktop, setDesktop] = useState(false);
+  useEffect(() => {
+    const media = window.matchMedia("(min-width: 1000px)");
+    const update = () => setDesktop(media.matches);
+    update();
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
   const [folded, setFolded] = useState(false);
   const [reportTab, setReportTab] = useState("overview");
   const expandBtn = useRef<HTMLButtonElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root || mode !== "seller") return;
+    const list = root.querySelector<HTMLElement>(".hub-list");
+    const main = root.closest("main");
+    const header = main?.querySelector<HTMLElement>("header[data-keep-sidebar]");
+    const crumb = header?.nextElementSibling as HTMLElement | null;
+    if (!list) return;
+    const update = () => {
+      const top = (header?.offsetHeight ?? 0) + (crumb?.offsetHeight ?? 0) + 14;
+      root.style.setProperty("--report-list-top", `${top}px`);
+      list.dataset["stickyFits"] = String(
+        list.offsetHeight <= (main?.clientHeight ?? window.innerHeight) - top,
+      );
+    };
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(list);
+    if (header) observer.observe(header);
+    if (crumb) observer.observe(crumb);
+    if (main) observer.observe(main);
+    window.addEventListener("resize", update);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", update);
+    };
+  });
   const query = useQuery({
     queryKey: ["reports-hub", bs ? "buyer-company" : mode, companyId, pipelineId],
     queryFn: () =>
@@ -566,7 +601,10 @@ export function ReportsHub({
     mode !== "admin" &&
     (row.key === "statements" ||
       row.key === "pnl" ||
-      (mode === "seller" && !perBuyer && row.key === "valuation"));
+      (mode === "seller" && !perBuyer && row.key === "valuation") ||
+      (desktop &&
+        !touchTablet &&
+        ["verification", "shareholders", "risk", "credit", "valuation"].includes(row.key)));
   const expandControl = canExpand ? (
     <button
       ref={expandBtn}
@@ -958,16 +996,18 @@ export function ReportsHub({
                 {row.audience.map((a, i) =>
                   a.state === "asked" ? (
                     <div key={`${a.pipelineId}-${i}`} className="hub-request">
-                      <p>
-                        <b>{a.name}</b>{" "}
-                        {c(`asked for it on ${date(a.at)}.`, `ขอรายงานนี้เมื่อ ${date(a.at)}`)}
-                      </p>
-                      <small>
-                        {c(
-                          "Only buyers whose NDA you approved can be shared with.",
-                          "แชร์ได้เฉพาะผู้ซื้อที่ท่านอนุมัติ NDA แล้ว",
-                        )}
-                      </small>
+                      <div className="hub-request-text">
+                        <p>
+                          <b>{a.name}</b>{" "}
+                          {c(`asked for it on ${date(a.at)}.`, `ขอรายงานนี้เมื่อ ${date(a.at)}`)}
+                        </p>
+                        <small>
+                          {c(
+                            "Only buyers whose NDA you approved can be shared with.",
+                            "แชร์ได้เฉพาะผู้ซื้อที่ท่านอนุมัติ NDA แล้ว",
+                          )}
+                        </small>
+                      </div>
                       {mode === "seller" && (
                         <div className="hub-actions">
                           <Button

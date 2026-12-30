@@ -32,6 +32,43 @@ export function StatementTable({
   const touch = useTouchReport();
   const wrap = useRef<HTMLDivElement>(null);
   const tableRef = useRef<HTMLTableElement>(null);
+  const [scroll, setScroll] = useState({ on: false, left: false, right: false, label: 0 });
+  const yearsKey = years.join(",");
+  const updateScroll = () => {
+    const box = wrap.current;
+    if (!box) return;
+    const on =
+      !touch.expanded &&
+      window.matchMedia("(min-width: 1000px)").matches &&
+      !window.matchMedia("(hover: none) and (pointer: coarse)").matches;
+    const more = on && box.scrollWidth > box.clientWidth + 1;
+    setScroll({
+      on,
+      left: more && box.scrollLeft > 2,
+      right: more && box.scrollLeft < box.scrollWidth - box.clientWidth - 2,
+      label: tableRef.current?.querySelector<HTMLElement>("th[rowspan]")?.offsetWidth ?? 0,
+    });
+  };
+  useLayoutEffect(() => {
+    const box = wrap.current;
+    if (!box) return;
+    const on =
+      !touch.expanded &&
+      window.matchMedia("(min-width: 1000px)").matches &&
+      !window.matchMedia("(hover: none) and (pointer: coarse)").matches;
+    if (on) box.scrollLeft = Math.max(0, box.scrollWidth - box.clientWidth);
+    updateScroll();
+    const observer = new ResizeObserver(() => updateScroll());
+    observer.observe(box);
+    if (tableRef.current) observer.observe(tableRef.current);
+    window.addEventListener("resize", updateScroll);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", updateScroll);
+    };
+    // Scroll only when opening a different year set or leaving Expand, never on a parent refresh.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [yearsKey, touch.expanded]);
   const [fit, setFit] = useState<{ scale: number; width: number; height: number } | null>(null);
   useLayoutEffect(() => {
     if (!touch.expanded || touch.enabled || !window.matchMedia(DESKTOP_REPORT_QUERY).matches) {
@@ -86,123 +123,139 @@ export function StatementTable({
   const colCount = years.length * 2 + 1;
 
   return (
-    <div
-      ref={wrap}
-      data-desktop-fit={fit ? true : undefined}
-      className="statement-scroll overflow-x-auto rounded-lg border border-border/60"
-      style={fit && fit.scale < 1 ? { height: fit.height * fit.scale } : undefined}
-    >
-      <table
-        ref={tableRef}
-        style={
-          fit && fit.scale < 1
-            ? { width: fit.width, transform: `scale(${fit.scale})`, transformOrigin: "0 0" }
-            : undefined
-        }
-        className="statement-table w-max min-w-full border-collapse text-[13px]"
+    <div className="statement-frame">
+      <div
+        ref={wrap}
+        onScroll={updateScroll}
+        data-desktop-fit={fit ? true : undefined}
+        className="statement-scroll overflow-x-auto rounded-lg border border-border/60"
+        style={fit && fit.scale < 1 ? { height: fit.height * fit.scale } : undefined}
       >
-        <thead>
-          <tr>
-            <th
-              rowSpan={2}
-              className={cn(
-                "sticky left-0 z-10 min-w-[240px] p-[10px] text-left font-semibold",
-                HEAD,
-              )}
-            >
-              <span className="statement-label">Unit : Baht</span>
-            </th>
-            {years.map((y) => (
+        <table
+          ref={tableRef}
+          style={
+            fit && fit.scale < 1
+              ? { width: fit.width, transform: `scale(${fit.scale})`, transformOrigin: "0 0" }
+              : undefined
+          }
+          className="statement-table w-max min-w-full border-collapse text-[13px]"
+        >
+          <thead>
+            <tr>
               <th
-                key={y}
-                colSpan={2}
-                className={cn("statement-year p-[10px] text-center text-[13px] font-bold", HEAD)}
+                rowSpan={2}
+                className={cn(
+                  "sticky left-0 z-10 min-w-[240px] p-[10px] text-left font-semibold",
+                  HEAD,
+                )}
               >
-                {y}
+                <span className="statement-label">Unit : Baht</span>
               </th>
-            ))}
-          </tr>
-          <tr>
-            {years.map((y) => (
-              <Fragment key={y}>
+              {years.map((y) => (
                 <th
-                  className={cn(
-                    "statement-amount whitespace-nowrap p-[10px] text-right text-[12px] font-medium",
-                    HEAD,
-                  )}
+                  key={y}
+                  colSpan={2}
+                  className={cn("statement-year p-[10px] text-center text-[13px] font-bold", HEAD)}
                 >
-                  Amount
+                  {y}
                 </th>
-                <th
-                  className={cn(
-                    "statement-change whitespace-nowrap p-[10px] text-right text-[12px] font-medium",
-                    HEAD,
-                  )}
-                >
-                  %Change
-                </th>
+              ))}
+            </tr>
+            <tr>
+              {years.map((y) => (
+                <Fragment key={y}>
+                  <th
+                    className={cn(
+                      "statement-amount whitespace-nowrap p-[10px] text-right text-[12px] font-medium",
+                      HEAD,
+                    )}
+                  >
+                    Amount
+                  </th>
+                  <th
+                    className={cn(
+                      "statement-change whitespace-nowrap p-[10px] text-right text-[12px] font-medium",
+                      HEAD,
+                    )}
+                  >
+                    %Change
+                  </th>
+                </Fragment>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {groups.map((group) => (
+              <Fragment key={group.title || "all"}>
+                {group.title && (
+                  <tr>
+                    <td
+                      colSpan={colCount}
+                      className={cn(
+                        "px-4 py-2 text-center text-xs font-semibold uppercase tracking-wide",
+                        HEAD,
+                      )}
+                    >
+                      {group.title}
+                    </td>
+                  </tr>
+                )}
+                {group.rows.map((row) => (
+                  <tr key={row.code} className="border-t border-border/50">
+                    <th
+                      scope="row"
+                      className={cn(
+                        "sticky left-0 z-10 p-[10px] text-left font-normal",
+                        HEAD,
+                        row.isTotal && "font-semibold",
+                      )}
+                    >
+                      <span className="statement-label">{row.label}</span>
+                    </th>
+                    {years.map((y, yearIndex) => {
+                      const it = byKey.get(`${row.code}:${y}`);
+                      return (
+                        <Fragment key={y}>
+                          <td
+                            className={cn(
+                              "statement-amount h-10 whitespace-nowrap p-[10px] text-right text-[13px] tabular-nums",
+                              yearIndex % 2 === 1 && "statement-band",
+                              row.isTotal && "font-bold",
+                            )}
+                          >
+                            {it ? fmtAmount(it.amount) : EMPTY}
+                          </td>
+                          <td
+                            className={cn(
+                              "statement-change whitespace-nowrap p-[10px] text-right text-[12px] tabular-nums text-muted-foreground",
+                              yearIndex % 2 === 1 && "statement-band",
+                            )}
+                          >
+                            {it && it.percent_change !== null
+                              ? fmtNumber(it.percent_change)
+                              : EMPTY}
+                          </td>
+                        </Fragment>
+                      );
+                    })}
+                  </tr>
+                ))}
               </Fragment>
             ))}
-          </tr>
-        </thead>
-        <tbody>
-          {groups.map((group) => (
-            <Fragment key={group.title || "all"}>
-              {group.title && (
-                <tr>
-                  <td
-                    colSpan={colCount}
-                    className={cn(
-                      "px-4 py-2 text-center text-xs font-semibold uppercase tracking-wide",
-                      HEAD,
-                    )}
-                  >
-                    {group.title}
-                  </td>
-                </tr>
-              )}
-              {group.rows.map((row) => (
-                <tr key={row.code} className="border-t border-border/50">
-                  <th
-                    scope="row"
-                    className={cn(
-                      "sticky left-0 z-10 p-[10px] text-left font-normal",
-                      HEAD,
-                      row.isTotal && "font-semibold",
-                    )}
-                  >
-                    <span className="statement-label">{row.label}</span>
-                  </th>
-                  {years.map((y, yearIndex) => {
-                    const it = byKey.get(`${row.code}:${y}`);
-                    return (
-                      <Fragment key={y}>
-                        <td
-                          className={cn(
-                            "statement-amount h-10 whitespace-nowrap p-[10px] text-right text-[13px] tabular-nums",
-                            yearIndex % 2 === 1 && "statement-band",
-                            row.isTotal && "font-bold",
-                          )}
-                        >
-                          {it ? fmtAmount(it.amount) : EMPTY}
-                        </td>
-                        <td
-                          className={cn(
-                            "statement-change whitespace-nowrap p-[10px] text-right text-[12px] tabular-nums text-muted-foreground",
-                            yearIndex % 2 === 1 && "statement-band",
-                          )}
-                        >
-                          {it && it.percent_change !== null ? fmtNumber(it.percent_change) : EMPTY}
-                        </td>
-                      </Fragment>
-                    );
-                  })}
-                </tr>
-              ))}
-            </Fragment>
-          ))}
-        </tbody>
-      </table>
+          </tbody>
+        </table>
+      </div>
+      {scroll.on && (
+        <>
+          <span className="statement-fade-right" data-on={scroll.right} aria-hidden="true" />
+          <span
+            className="statement-label-shadow"
+            data-on={scroll.left}
+            style={{ left: scroll.label }}
+            aria-hidden="true"
+          />
+        </>
+      )}
     </div>
   );
 }
