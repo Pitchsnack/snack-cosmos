@@ -77,6 +77,9 @@ vi.mock("@/components/control/control-profile-details", () => ({
 vi.mock("@/hooks/use-hidden-profiles", () => ({
   useHiddenProfiles: () => ({ byStartup: new Map() }),
 }));
+vi.mock("@/components/my-business/seller-edit-popup", () => ({
+  SellerEditPopup: () => null,
+}));
 vi.mock("@/components/advisor/advisor-my-company", () => ({
   useMyAdvisorFirms: () => ({
     data: (state.dto as ClientWorkspace)?.profiles?.filter((p) => p.kind === "advisor") ?? [],

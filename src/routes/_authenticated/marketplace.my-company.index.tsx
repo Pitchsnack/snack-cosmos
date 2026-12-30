@@ -7,12 +7,13 @@ import { usePersona } from "@/hooks/use-marketplace";
 import { ProfileEditPopup } from "@/components/my-business/profile-edit-popup";
 
 export const Route = createFileRoute("/_authenticated/marketplace/my-company/")({
-  validateSearch: (s: Record<string, unknown>): { open?: string; edit?: "profile"; section?: string; tab?:string; firm?: string; from?: "public" | "private"; add?: "1"; new?: "1"; tour?: "want" } => ({
+  validateSearch: (s: Record<string, unknown>): { open?: string; edit?: "profile"; section?: string; tab?:string; firm?: string; investor?: string; from?: "public" | "private"; add?: "1"; new?: "1"; tour?: "want" } => ({
     ...(typeof s.tab === "string" ? {tab:s.tab} : {}),
     ...(typeof s.open === "string" ? { open: s.open } : {}),
     ...(s.edit === "profile" ? { edit: "profile" as const } : {}),
     ...(typeof s.section === "string" && /^[a-z-]{2,30}$/.test(s.section) ? { section: s.section } : {}),
     ...(typeof s.firm === "string" ? { firm: s.firm } : {}),
+    ...(typeof s.investor === "string" ? { investor: s.investor } : {}),
     ...(s.from === "public" || s.from === "private" ? { from: s.from } : {}),
     ...(s.add ? { add: "1" as const } : {}),
     ...(s.new ? { new: "1" as const } : {}),

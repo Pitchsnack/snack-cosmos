@@ -91,6 +91,9 @@ vi.mock("@/components/my-business/my-business-profiles", () => ({
   FolderTab: () => null,
   SellerCompanyPanel: ({ s }: { s: { id: string } }) => <div data-test-panel={s.id} />,
 }));
+vi.mock("@/components/my-business/seller-edit-popup", () => ({
+  SellerEditPopup: () => null,
+}));
 vi.mock("@/components/my-business/company-scroll-layout", () => ({
   CompanyScrollLayout: ({ list, panel }: { list: React.ReactNode; panel: React.ReactNode }) => (
     <div>

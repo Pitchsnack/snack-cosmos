@@ -5,6 +5,8 @@ import { Search, RefreshCw, Eye, Lock } from "lucide-react";
 import { ProfileFavoriteSwitch, ProfileSwitcher } from "@/components/my-business/profile-toolbar";
 import { useState, useEffect, useRef } from "react";
 import { StandardCardOwnerExtras } from "@/components/marketplace/standard-card-owner-extras";
+import { markEditPushed } from "@/components/common/edit-info-popup";
+import { SellerEditPopup } from "@/components/my-business/seller-edit-popup";
 import { useNavigate } from "@tanstack/react-router";
 import { useControlClients, useRefreshControlClients } from "@/hooks/use-control-clients";
 import { useHiddenProfiles } from "@/hooks/use-hidden-profiles";
@@ -189,11 +191,16 @@ export function ControlCompany({ kind }: { kind: ClientKind }) {
   );
   const edit = (p: ClientProfile) => {
     setPersona(p.kind);
+    markEditPushed();
     return p.kind === "seller"
       ? navigate({ to: "/my-startups", search: { edit: "startup", panel: p.id } as never })
       : navigate({
           to: "/marketplace/my-company",
-          search: { edit: "profile", firm: p.id, from: "private" } as never,
+          search: {
+            edit: "profile",
+            ...(p.kind === "buyer" ? { investor: p.id } : { firm: p.id }),
+            from: "private",
+          } as never,
         });
   };
   const actions = (p: ClientProfile) => (
@@ -849,6 +856,9 @@ export function ControlCompany({ kind }: { kind: ClientKind }) {
           />
         )}{" "}
         {lead && <ClientLeadDialog group={lead} workspace={d} onClose={() => setLead(null)} />}
+        {kind === "seller" && (
+          <SellerEditPopup fallbackView={activeId ? viewFor(activeId) : "public"} />
+        )}
       </div>
     </BuyerDetailLoader.Provider>
   );
