@@ -4,6 +4,8 @@ export default {
   test: {
     include: [
       "test/reports/credit-plan-order.handlers.ts",
+      "test/reports/my-report-companies.handlers.ts",
+      "test/reports/report-read-pool.test.ts",
       "test/reports/automatic-verification-producer.handlers.ts",
       "test/reports/paid-verification-readiness.handlers.ts",
       "test/financials/dbd-extract-incomplete.handlers.ts",

@@ -56,7 +56,7 @@ export function ControlCompany({ kind }: { kind: ClientKind }) {
   const namedOpened = useRef(false);
   const favoriteStartups = useFavoriteStartups();
   const refresh = useRefreshControlClients();
-  const q = useControlClients(),
+  const q = useControlClients(true),
     { language } = useTranslation(),
     { setPersona } = usePersona();
   const navigate = useNavigate();
@@ -144,10 +144,15 @@ export function ControlCompany({ kind }: { kind: ClientKind }) {
   const loaded = useControlProfileDetails({
     kind,
     ids: profiles.map((p) => p.id),
-    shownIds: [...shown.map((p) => p.id), ...(opener.popupId ? [opener.popupId] : [])],
+    shownIds: [
+      ...shown.map((p) => p.id),
+      ...(opener.popupId ? [opener.popupId] : []),
+      ...(selected ? [selected] : []),
+    ],
+    priorityId: selected ?? filtered[0]?.id,
   });
   if (!q.enabled) return null;
-  if (q.error)
+  if (q.error && !q.data)
     return (
       <div role="alert">
         {c("Could not load clients.", "ไม่สามารถโหลดลูกค้าได้")}{" "}
@@ -621,11 +626,11 @@ export function ControlCompany({ kind }: { kind: ClientKind }) {
                 </button>
               ))}
               <div>
-                <b>{chosen.deals}</b>
+                <b>{q.extrasPending ? "…" : chosen.deals}</b>
                 {c("Open deals", "ดีลที่เปิดอยู่")}
               </div>
               <div>
-                <b>{chosen.unread}</b>
+                <b>{q.extrasPending ? "…" : chosen.unread}</b>
                 {c("Unread messages", "ข้อความที่ยังไม่ได้อ่าน")}
               </div>
             </div>
@@ -800,6 +805,14 @@ export function ControlCompany({ kind }: { kind: ClientKind }) {
             </>
           )}
         </p>
+        {q.extrasError && (
+          <div role="alert" className="flex items-center gap-3">
+            <span>{c("Could not load clients.", "ไม่สามารถโหลดลูกค้าได้")}</span>
+            <Button size="sm" variant="outline" onClick={() => void q.retryExtras()}>
+              {c("Retry", "ลองอีกครั้ง")}
+            </Button>
+          </div>
+        )}
         {loaded.failed && (
           <div
             role="alert"

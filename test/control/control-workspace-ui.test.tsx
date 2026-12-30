@@ -42,6 +42,11 @@ vi.mock("@/lib/control-client-groups.functions", () => ({
     if (state.dto instanceof Error) throw state.dto;
     return state.dto;
   },
+  getControlMyCompanyClients: async () => {
+    state.calls();
+    if (state.dto instanceof Error) throw state.dto;
+    return state.dto;
+  },
   saveControlClientChoice: state.save,
   assignControlClient: state.assign,
   setControlClientLead: state.lead,

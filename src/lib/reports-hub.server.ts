@@ -1,3 +1,4 @@
+import { runReportReads } from "./report-read-pool.server";
 import { accessibleCount,buyerReportState,hubNdaActive,HUB_NAMES,REPORT_KEYS,sellerHubRoleAllowed,type HubData,type HubKey,type HubMode,type HubRow,type Audience,type HubContent,type ShareholderContent } from './reports-hub';
 import {typeName} from './investor-bands';import {isCreditReport} from './credit-risk';
 import { currentStep,isCommercialDiscussion,STEPS } from './pipeline-state';
@@ -58,21 +59,104 @@ export async function hubData(ctx:any,mode:HubMode,companyId?:string,pipelineId?
     if(!b.companyId)return noRecordHub(ctx,b.sb,b.p,b.noRecord??'firm');
     ({sb,companyId:cid,p}={sb:b.sb,companyId:b.companyId,p:b.p});
   } else ({sb,companyId:cid,p}=await hubScope(ctx,mode,companyId,pipelineId));
-  const [sts,hps,cis,records,orders,vs,vos,fs,ps,shares,access,requests,va] = await Promise.all([
-    getRows(sb.from('startups').select('id,startup_name,registered_name,registered_number,sector,address_province_state,status,run_by,buyer_company_ref').eq('id',cid)),
-    getRows(sb.from('hidden_profiles').select('code_name,ref_no,approval_status').eq('startup_id',cid)),
-    getRows(sb.from('company_info_th').select('legal_name_en,legal_name_th,registration_number,legal_entity_status_th').eq('startup_id',cid)),
-    getRows(sb.from('company_report_records').select('report_key,status,generated_at,authorised_at,ready_by,content').eq('company_id',cid)),
-    getRows(sb.from('report_orders').select('id,kind,status,ordered_by,paid_at,amount,generated_at,delivered_at,due_at').eq('startup_id',cid).not('status','in','(cancelled,refunded)')),
-    getRows(sb.from('company_verifications').select('status,checked_at,ready_by,included,started_at').eq('company_id',cid)),
-    getRows(sb.from('verification_orders').select('status,paid_at,total,ordered_by').eq('company_id',cid)),
-    getRows(sb.from('financial_statements').select('fiscal_year,created_at,retrieved_at').eq('startup_id',cid)),
-    getRows(sb.from('deal_pipelines').select('*').eq('startup_id',cid)),
-    getRows(sb.from('report_shares').select('pipeline_id,report_keys,financials,valuation,shared_at,report_opened_at').eq('business_id',cid).is('revoked_at',null)),
-    getRows(sb.from('buyer_report_access').select('*').eq('company_id',cid)),
-    getRows(sb.from('report_share_requests').select('*').eq('company_id',cid).order('requested_at',{ascending:false})),
-    getRows(sb.from('verification_access').select('buyer_account_id,via,opened_at,open_until').eq('company_id',cid)),
-  ]);
+  const quote = async (key: HubKey) => {
+    const { data, error } = await sb.rpc("report_quote", {
+      _uid: ctx.userId,
+      _key: key,
+      ...(mode === "admin" ? {} : { _side: subject === "buyer" ? "seller" : mode }),
+    });
+    if (error) throw new Error("Report prices unavailable");
+    return [key, data] as const;
+  };
+  const reads = [
+    () =>
+      getRows(
+        sb
+          .from("startups")
+          .select(
+            "id,startup_name,registered_name,registered_number,sector,address_province_state,status,run_by,buyer_company_ref",
+          )
+          .eq("id", cid),
+      ),
+    () =>
+      getRows(
+        sb.from("hidden_profiles").select("code_name,ref_no,approval_status").eq("startup_id", cid),
+      ),
+    () =>
+      getRows(
+        sb
+          .from("company_info_th")
+          .select("legal_name_en,legal_name_th,registration_number,legal_entity_status_th")
+          .eq("startup_id", cid),
+      ),
+    () =>
+      getRows(
+        sb
+          .from("company_report_records")
+          .select("report_key,status,generated_at,authorised_at,ready_by,content")
+          .eq("company_id", cid),
+      ),
+    () =>
+      getRows(
+        sb
+          .from("report_orders")
+          .select("id,kind,status,ordered_by,paid_at,amount,generated_at,delivered_at,due_at")
+          .eq("startup_id", cid)
+          .not("status", "in", "(cancelled,refunded)"),
+      ),
+    () =>
+      getRows(
+        sb
+          .from("company_verifications")
+          .select("status,checked_at,ready_by,included,started_at")
+          .eq("company_id", cid),
+      ),
+    () =>
+      getRows(
+        sb
+          .from("verification_orders")
+          .select("status,paid_at,total,ordered_by")
+          .eq("company_id", cid),
+      ),
+    () =>
+      getRows(
+        sb
+          .from("financial_statements")
+          .select("fiscal_year,created_at,retrieved_at")
+          .eq("startup_id", cid),
+      ),
+    () => getRows(sb.from("deal_pipelines").select("*").eq("startup_id", cid)),
+    () =>
+      getRows(
+        sb
+          .from("report_shares")
+          .select("pipeline_id,report_keys,financials,valuation,shared_at,report_opened_at")
+          .eq("business_id", cid)
+          .is("revoked_at", null),
+      ),
+    () => getRows(sb.from("buyer_report_access").select("*").eq("company_id", cid)),
+    () =>
+      getRows(
+        sb
+          .from("report_share_requests")
+          .select("*")
+          .eq("company_id", cid)
+          .order("requested_at", { ascending: false }),
+      ),
+    () =>
+      getRows(
+        sb
+          .from("verification_access")
+          .select("buyer_account_id,via,opened_at,open_until")
+          .eq("company_id", cid),
+      ),
+  ];
+  // Non-Admin lists read prices alongside metadata, bounded by the runtime's six connections.
+  const values =
+    mode === "admin"
+      ? await Promise.all(reads.map((read) => read()))
+      : await runReportReads([...reads, ...REPORT_KEYS.map((key) => () => quote(key))]);
+  const [sts, hps, cis, records, orders, vs, vos, fs, ps, shares, access, requests, va] = values;
   const s=sts[0];if(!s)throw new Error('Company unavailable');const hp=hps[0],ci=cis[0],v=vs[0];
   const ids=[...new Set([...ps.map((d:any)=>d.buyer_user_id),...(subject==='buyer'?[p.buyer_user_id]:[])])] as string[];
   const [bps,owners,sellerUsers]=await Promise.all([
@@ -83,7 +167,8 @@ export async function hubData(ctx:any,mode:HubMode,companyId?:string,pipelineId?
   const userIds=[...new Set([...ids,...owners.map((o:any)=>o.owning_agent_user_id),...sellerUsers.map((o:any)=>o.user_id)])].filter(Boolean);
   const users=userIds.length?await getRows(sb.from('users').select('id,first_name,last_name').in('id',userIds)):[];
   const buyerFor=(id:string,investorId?:string|null)=>{const bp=(investorId&&bps.find((b:any)=>b.investor_id===investorId))||bps.find((b:any)=>b.user_id===id&&b.is_primary!==false),u=users.find((u:any)=>u.id===id);return {id,name:bp?.investors?.investor_name??([u?.first_name,u?.last_name].filter(Boolean).join(' ')||'Buyer'),sub:[typeName(bp?.investors?.investor_type,bp?.investors?.acts_for_types),bp?.city].filter(Boolean).join(' · '),ref:bp?.ref_no??null,contact:[u?.first_name,u?.last_name].filter(Boolean).join(' ')||null};};
-  const quotes=await Promise.all(REPORT_KEYS.map(async key=>{const {data,error}=await sb.rpc('report_quote',{_uid:ctx.userId,_key:key,...(mode==='admin'?{}:{_side:subject==='buyer'?'seller':mode})});if(error)throw new Error('Report prices unavailable');return [key,data] as const;}));
+  const quotes =
+    mode === "admin" ? await Promise.all(REPORT_KEYS.map(quote)) : values.slice(reads.length);
   const prices=Object.fromEntries(quotes);
   const yearCount=new Set(fs.map((r:any)=>r.fiscal_year)).size;const years=yearCount>=5?5:yearCount>=3?3:1;
   const rows:HubRow[]=REPORT_KEYS.map(key=>{

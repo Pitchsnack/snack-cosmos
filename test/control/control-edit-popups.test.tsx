@@ -51,6 +51,7 @@ vi.mock("@/hooks/use-hidden-profiles", () => ({
 }));
 vi.mock("@/lib/control-client-groups.functions", () => ({
   getControlClients: async () => state.dto,
+  getControlMyCompanyClients: async () => state.dto,
   saveControlClientChoice: vi.fn(),
   assignControlClient: vi.fn(),
   setControlClientLead: vi.fn(),

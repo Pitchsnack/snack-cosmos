@@ -325,9 +325,12 @@ export const listStartups = createServerFn({ method: "GET" })
     if (data.ids?.length) q = q.in("id", data.ids);
     if (data.scope === "workspace") {
       const { activeWorkspaceId } = await import("@/lib/workspace-scope.server");
-      const ws = await activeWorkspaceId(context.userId);
+      const { controlInventoryIds } = await import("./control-client-groups.server");
+      const [ws, groupScope] = await Promise.all([
+        activeWorkspaceId(context.userId),
+        controlInventoryIds(context.userId, "seller"),
+      ]);
       if (ws) q = q.eq("tenant_id", ws);
-      const groupScope = await (await import("./control-client-groups.server")).controlInventoryIds(context.userId, "seller");
       if (groupScope) q = q.in("id", groupScope.length ? groupScope : ["00000000-0000-0000-0000-000000000000"]);
     }
 

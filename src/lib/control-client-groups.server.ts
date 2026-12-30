@@ -29,18 +29,22 @@ export async function controlFor(userId: string) {
 async function all(sb: any, table: string, columns: string, configure: (q: any) => any = (q) => q) {
   const out: any[] = [];
   for (let offset = 0; ; ) {
-    const { data, error } = await configure(sb.from(table).select(columns))
+    const { data, error, count } = await configure(
+      sb.from(table).select(columns, { count: "exact" }),
+    )
       .order("id")
       .range(offset, offset + 999);
     if (error) throw new Error("Could not load client profiles");
     out.push(...(data ?? []));
     if (!(data ?? []).length) return out;
     offset += (data ?? []).length;
+    if (typeof count === "number" && offset >= count) return out;
   }
 }
 export async function loadClientWorkspace(
   ctx: Context,
   includeCounts = true,
+  lean = false,
 ): Promise<ClientWorkspace> {
   await requireControl(ctx);
   const sb = await admin();
@@ -98,14 +102,15 @@ export async function loadClientWorkspace(
     w.data?.active_tenant_id && w.data.active_tenant_id !== "9df87a29-e8ef-4dbc-9c63-28410d45b985"
       ? w.data.active_tenant_id
       : null;
-  const founders = s.length
-    ? await all(sb, "startup_founders", "id,startup_id,full_name,position,created_at", (q) =>
-        q.in(
-          "startup_id",
-          s.map((r) => r.id),
-        ),
-      )
-    : [];
+  const founders =
+    !lean && s.length
+      ? await all(sb, "startup_founders", "id,startup_id,full_name,position,created_at", (q) =>
+          q.in(
+            "startup_id",
+            s.map((r) => r.id),
+          ),
+        )
+      : [];
   const contactFor = (r: any, kind: ClientKind) =>
     kind === "seller"
       ? [...founders]
@@ -178,9 +183,10 @@ export async function loadClientWorkspace(
     if (path) logoPaths.set(profileKey(root.kind, root.id), path);
   }
   const { signPipelineLogos, pipelineLogoUrl } = await import("./pipeline-logo.server");
-  const signed = logoPaths.size
-    ? await signPipelineLogos(sb.storage.from("startup-media"), [...logoPaths.values()])
-    : {};
+  const signed =
+    !lean && logoPaths.size
+      ? await signPipelineLogos(sb.storage.from("startup-media"), [...logoPaths.values()])
+      : {};
   for (const root of roots)
     root.logoUrl = pipelineLogoUrl(logoPaths.get(profileKey(root.kind, root.id)) ?? null, signed);
   const workspaceNames: Record<string, string> = {};
@@ -296,7 +302,7 @@ export async function scopeControlProfiles(
 ): Promise<string[]> {
   if (!(await controlFor(userId))) return ids;
   const sb = await admin();
-  const dto = await loadClientWorkspace({ userId, supabase: sb }, false);
+  const dto = await loadClientWorkspace({ userId, supabase: sb }, false, true);
   const eligible = new Set(
     selectedProfiles(dto.profiles, dto.groups, dto.choice)
       .filter((p) => p.kind === kind)
@@ -310,7 +316,7 @@ export async function controlInventoryIds(
 ): Promise<string[] | null> {
   if (!(await controlFor(userId))) return null;
   const sb = await admin();
-  const dto = await loadClientWorkspace({ userId, supabase: sb }, false);
+  const dto = await loadClientWorkspace({ userId, supabase: sb }, false, true);
   return selectedProfiles(dto.profiles, dto.groups, dto.choice)
     .filter((p) => p.kind === kind)
     .map((p) => p.id);

@@ -5,6 +5,7 @@ const state = vi.hoisted(() => ({
   cap: 1000,
   tables: {} as Record<string, unknown[]>,
   rpc: vi.fn(),
+  reads: [] as string[],
 }));
 vi.mock("@/integrations/supabase/client.server", () => ({
   supabaseAdmin: {
@@ -16,6 +17,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({
       });
     },
     from: (table: string) => {
+      state.reads.push(table);
       let offset = 0;
       const q: Record<string, unknown> = {
         select: () => q,
@@ -47,6 +49,7 @@ beforeEach(() => {
   state.control = true;
   state.cap = 1000;
   state.rpc.mockClear();
+  state.reads = [];
   state.tables = {
     startups: [
       {
@@ -125,6 +128,15 @@ describe("Control filtering with the existing service readers", () => {
     expect(await scopeControlProfiles("user", "seller", ["business", "other"])).toEqual([
       "business",
     ]);
+    expect(state.rpc.mock.calls.some(([name]) => name === "control_group_counts")).toBe(false);
+  });
+  it("the fast inventory keeps authorization but omits optional founder and count reads", async () => {
+    const sb = (await import("@/integrations/supabase/client.server")).supabaseAdmin;
+    const dto = await loadClientWorkspace({ userId: "user", supabase: sb }, false, true);
+    expect(dto.profiles.map((p) => p.id)).toEqual(["business"]);
+    expect(state.reads).not.toContain("startup_founders");
+    expect(state.reads).not.toContain("dbd_company_records");
+    expect(state.rpc.mock.calls.some(([name]) => name === "is_control")).toBe(true);
     expect(state.rpc.mock.calls.some(([name]) => name === "control_group_counts")).toBe(false);
   });
   it("preserves normal callers' IDs and avoids all Control queries", async () => {

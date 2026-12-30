@@ -1,3 +1,10 @@
+# December 30 loading and tablet controls
+- [x] Control My Company: fast authorized inventory, optional counts/contacts/pictures, selected details independent of other cards; preserved layout/access and cached cards.
+- [x] My reports: lightweight company picker, parallel ownership reads, report metadata/quotes overlapped with six-slot request-local pool; open report retains its separate loading state.
+- [x] Tablet Expand remains outside deferred content for all seven available reports; second table buttons, phones, desktop and Admin preserved.
+- [x] 291 regressions pass (159 Control, 84 report/tablet, 27 report hosts, 21 server/read-pool); one pre-existing opt-in skipped. Automatic TypeScript/build, focused lint, changed-line server lint, formatting and diff checks pass. Existing lint findings outside edited lines and one report hook warning remain.
+- Verification limit: no sign-in, browser checks or screenshots; actual end-to-end timings and the two-second target remain unmeasured. No package/database changes or publication.
+
 # Desktop reports redesign (Dec 30)
 - [x] Full-size desktop reports, compact sticky seller list and inline request actions; preserve tablet/narrow/Admin layout.
 - [x] Shared verification redesign and latest-year table scrolling with cues.

@@ -39,7 +39,7 @@ import {
   makeHubCredit,
   syncHubGenerated,
 } from "@/lib/reports-hub.functions";
-import { getMyReportsState } from "@/lib/my-reports.functions";
+import { getMyReportsState, getMyReportCompanies } from "@/lib/my-reports.functions";
 import {
   authoriseSeller,
   finaliseAuthorise,
@@ -177,6 +177,7 @@ export function ReportsHub({
     queryFn: () =>
       fn({ data: { mode, companyId, pipelineId, ...(bs ? { subject: "buyer" as const } : {}) } }),
     retry: false,
+    staleTime: 30_000,
   });
   const openPlan = useServerFn(openHubWithPlan),
     ask = useServerFn(askHubReport),
@@ -192,6 +193,7 @@ export function ReportsHub({
     orderReport = useServerFn(createMyReportOrder);
   const refresh = async () => {
     await qc.invalidateQueries({ queryKey: ["reports-hub"] });
+    await qc.invalidateQueries({ queryKey: ["my-report-companies"] });
     await qc.invalidateQueries({ queryKey: ["pipeline"] });
     await qc.invalidateQueries({ queryKey: ["report-orders"] });
   };
@@ -599,6 +601,7 @@ export function ReportsHub({
     }, `Authorised. ${hub.company} can now see the ${row.name} report and share it with buyers.`);
   const inlineExpand =
     mode !== "admin" &&
+    !touchTablet &&
     (row.key === "statements" ||
       row.key === "pnl" ||
       (mode === "seller" && !perBuyer && row.key === "valuation") ||
@@ -1928,12 +1931,13 @@ export function SellerReportsPage({
   initialReport?: HubKey;
 }) {
   const { c } = useHubCopy();
-  const fn = useServerFn(getMyReportsState);
+  const fn = useServerFn(getMyReportCompanies);
   const q = useQuery({
-    queryKey: ["my-reports-state"],
+    queryKey: ["my-report-companies"],
     queryFn: () => fn(),
     enabled: !pipelineId,
     retry: false,
+    staleTime: 30_000,
   });
   const [picked, setPicked] = useState<string | null>(null);
   const cid = companyId ?? picked ?? q.data?.lastCompanyId ?? q.data?.companies[0]?.id;

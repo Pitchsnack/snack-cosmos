@@ -7,6 +7,7 @@ const mock = vi.hoisted(() => ({
   hub: vi.fn(),
   buyerHub: vi.fn(),
   myState: vi.fn(),
+  reportPending: false,
   pipelineReport: vi.fn(),
   location: { pathname: "/marketplace/pipeline/all-deals", search: {} as Record<string, unknown> },
   language: "en" as "en" | "th",
@@ -34,7 +35,10 @@ vi.mock("@/lib/reports-hub.functions", () => ({
   makeHubCredit: vi.fn(),
   syncHubGenerated: vi.fn(),
 }));
-vi.mock("@/lib/my-reports.functions", () => ({ getMyReportsState: mock.myState }));
+vi.mock("@/lib/my-reports.functions", () => ({
+  getMyReportsState: mock.myState,
+  getMyReportCompanies: mock.myState,
+}));
 vi.mock("@/lib/report-orders.functions", () => ({
   authoriseSeller: vi.fn(),
   finaliseAuthorise: vi.fn(),
@@ -64,15 +68,19 @@ vi.mock("@/components/my-business/locked-report-page", () => ({
 }));
 vi.mock("@/components/pipeline/profile-box", () => ({ ProfileBox: () => null }));
 vi.mock("@/components/reports/hub-report", () => ({
-  HubReport: ({ row }: { row: { key: string } }) => <div data-report={row.key} />,
+  HubReport: ({ row }: { row: { key: string } }) =>
+    mock.reportPending ? <p>Loading report…</p> : <div data-report={row.key} />,
 }));
-vi.mock("@/components/reports/hub-expand", () => ({ HubExpandBox: () => null }));
+vi.mock("@/components/reports/hub-expand", () => ({
+  HubExpandBox: () => <div data-expanded-report />,
+}));
 vi.mock("@/components/reports/hub-share-dialog", () => ({ HubShareAccessDialog: () => null }));
 
 import {
   PipelineReportsButton,
   ReportsHubWindow,
   SellerReportsPage,
+  ReportsHub,
 } from "../../src/components/reports/reports-hub";
 import { ReportViewer } from "../../src/components/pipeline/pipeline-dialogs";
 import { resolveHubRequest } from "../../src/lib/reports-hub.functions";
@@ -200,6 +208,10 @@ beforeEach(() => {
   mock.location.pathname = "/marketplace/pipeline/all-deals";
   mock.location.search = {};
   mock.language = "en";
+  mock.reportPending = false;
+  window.matchMedia = vi
+    .fn()
+    .mockReturnValue({ matches: false, addEventListener() {}, removeEventListener() {} });
   mock.hub.mockImplementation(
     async ({
       data,
@@ -460,9 +472,12 @@ describe("Buyer report on a seller's deal card", () => {
   });
 
   it("each row's label shows the seller's own access", async () => {
-    await render(<ReportsHubWindow mode="seller" subject="buyer" pipelineId="deal-b" onClose={() => {}} />);
+    await render(
+      <ReportsHubWindow mode="seller" subject="buyer" pipelineId="deal-b" onClose={() => {}} />,
+    );
     const label = (key: HubKey) =>
-      [...document.querySelectorAll<HTMLElement>(".hub-row")][REPORT_KEYS.indexOf(key)]?.textContent ?? "";
+      [...document.querySelectorAll<HTMLElement>(".hub-row")][REPORT_KEYS.indexOf(key)]
+        ?.textContent ?? "";
     expect(label("verification")).toContain("✓ Unlocked");
     expect(label("pnl")).toContain("2/3 free");
     expect(label("risk")).toContain("No limit");
@@ -473,7 +488,9 @@ describe("Buyer report on a seller's deal card", () => {
 
   it("a buyer firm with no company record gets the No reports card", async () => {
     mock.buyerHub.mockImplementation(async () => buyerCompanyHub({ noRecord: "firm", rows: [] }));
-    await render(<ReportsHubWindow mode="seller" subject="buyer" pipelineId="deal-b" onClose={() => {}} />);
+    await render(
+      <ReportsHubWindow mode="seller" subject="buyer" pipelineId="deal-b" onClose={() => {}} />,
+    );
     expect(document.body.textContent).toContain("No reports on this buyer");
     expect(document.body.textContent).toContain("This buyer's firm is registered outside Thailand");
     expect(document.querySelectorAll(".hub-row")).toHaveLength(0);
@@ -483,7 +500,68 @@ describe("Buyer report on a seller's deal card", () => {
     mock.buyerHub.mockImplementation(async () =>
       buyerCompanyHub({ noRecord: "individual", rows: [] }),
     );
-    await render(<ReportsHubWindow mode="seller" subject="buyer" pipelineId="deal-b" onClose={() => {}} />);
+    await render(
+      <ReportsHubWindow mode="seller" subject="buyer" pipelineId="deal-b" onClose={() => {}} />,
+    );
     expect(document.body.textContent).toContain("This buyer is an individual investor");
   });
+});
+
+describe("Independent report loading and tablet Expand", () => {
+  it("shows the seven-report list while the selected report is still loading", async () => {
+    mock.reportPending = true;
+    await render(<SellerReportsPage companyId="company-b" initialReport="pnl" />);
+    expect(mount.querySelectorAll(".hub-row")).toHaveLength(7);
+    expect(mount.textContent).toContain("Loading report…");
+    expect(mount.textContent).not.toContain("Loading reports…");
+  });
+
+  it("keeps the phone Expand wiring unchanged, rather than opting phones into tablet behavior", async () => {
+    mock.hub.mockResolvedValue({
+      ...hubFor("seller"),
+      rows: REPORT_KEYS.map((key) => ({ ...row(key), status: "ready" })),
+    });
+    await render(<SellerReportsPage companyId="company-b" initialReport="verification" />);
+    expect(mount.querySelector(".reports-hub")?.hasAttribute("data-touch-reports")).toBe(false);
+    expect(
+      mount.querySelector('.hub-report > button[aria-label="Expand the report"]'),
+    ).not.toBeNull();
+  });
+
+  it.each(["seller", "buyer"] as const)(
+    "every available %s report has tablet Expand before its contents finish loading",
+    async (mode) => {
+      window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+        matches: query.includes("pointer: coarse"),
+        addEventListener() {},
+        removeEventListener() {},
+      }));
+      mock.reportPending = true;
+      mock.hub.mockImplementation(async () => ({
+        ...hubFor(mode),
+        rows: REPORT_KEYS.map((key) => ({
+          ...row(key),
+          status: "ready",
+          buyerState: mode === "buyer" ? "shared" : "not_available",
+        })),
+      }));
+      for (const key of REPORT_KEYS) {
+        await render(
+          <ReportsHub
+            key={key}
+            mode={mode}
+            companyId="company-b"
+            initialReport={key}
+            pipelineId={mode === "buyer" ? "deal-b" : undefined}
+          />,
+        );
+        const expand = mount.querySelector<HTMLButtonElement>(
+          '.hub-report > button[aria-label="Expand the report"]',
+        );
+        expect(expand, key).not.toBeNull();
+        await click(expand!);
+        expect(mount.querySelector("[data-expanded-report]"), key).not.toBeNull();
+      }
+    },
+  );
 });

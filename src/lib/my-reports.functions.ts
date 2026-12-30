@@ -23,8 +23,10 @@ async function admin() {
 }
 
 async function myCompanyIds(sb: any, userId: string) {
-  const { data: own } = await sb.from("startup_ownership").select("startup_id").eq("owning_agent_user_id", userId);
-  const { data: su } = await sb.from("startup_users").select("startup_id").eq("user_id", userId);
+  const [{ data: own }, { data: su }] = await Promise.all([
+    sb.from("startup_ownership").select("startup_id").eq("owning_agent_user_id", userId),
+    sb.from("startup_users").select("startup_id").eq("user_id", userId),
+  ]);
   return [...new Set([...(own ?? []), ...(su ?? [])].map((x: any) => x.startup_id as string))];
 }
 
@@ -37,6 +39,45 @@ function statusFor(orders: any[], kind: "financials" | "valuation" | "risk", pro
   if (produced.has(kind === "financials" ? "statements" : kind)) return { status: "orderable", at: null, ref: null };
   return { status: "none", at: null, ref: null };
 }
+
+/** The seven-report page only needs company identity and the saved pick, not legacy report statuses or logos. */
+export const getMyReportCompanies = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const sb = await admin();
+    const prefPromise = context.supabase
+      .from("seller_report_prefs")
+      .select("last_company_id")
+      .eq("user_id", context.userId)
+      .maybeSingle();
+    const ids = await (
+      await import("./workspace-scope.server")
+    ).scopeStartupIds(context.userId, await myCompanyIds(sb, context.userId));
+    const [rows, pref] = await Promise.all([
+      ids.length
+        ? sb
+            .from("startups")
+            .select("id,startup_name")
+            .in("id", ids)
+            .order("created_at", { ascending: true })
+        : { data: [], error: null },
+      prefPromise,
+    ]);
+    if (rows.error || pref.error) throw new Error("Your company list could not be loaded.");
+    const companies: { id: string; name: string }[] = (rows.data ?? []).map(
+      (s: { id: string; startup_name: string | null }) => ({
+        id: s.id,
+        name: s.startup_name ?? "Company",
+      }),
+    );
+    return {
+      companies,
+      lastCompanyId:
+        pref.data?.last_company_id && ids.includes(pref.data.last_company_id)
+          ? (pref.data.last_company_id as string)
+          : null,
+    };
+  });
 
 export const getMyReportsState = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])

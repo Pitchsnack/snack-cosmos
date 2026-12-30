@@ -19,6 +19,7 @@ const state = vi.hoisted(() => ({
   buyersByIds: vi.fn(),
   buyerById: vi.fn(),
   hiddenOn: vi.fn(),
+  extras: vi.fn(),
 }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (f: unknown) => f }));
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => vi.fn() }));
@@ -50,7 +51,8 @@ vi.mock("@/hooks/use-hidden-profiles", () => ({
   },
 }));
 vi.mock("@/lib/control-client-groups.functions", () => ({
-  getControlClients: async () => state.dto,
+  getControlClients: async () => state.extras(),
+  getControlMyCompanyClients: async () => state.dto,
   saveControlClientChoice: vi.fn(),
   assignControlClient: vi.fn(),
   setControlClientLead: vi.fn(),
@@ -176,6 +178,7 @@ beforeEach(() => {
   for (const fn of [state.listStartups, state.listFirms, state.buyersByIds, state.buyerById])
     fn.mockReset();
   state.hiddenOn.mockClear();
+  state.extras.mockImplementation(async () => state.dto);
   state.listStartups.mockImplementation(sellersOk);
   state.listFirms.mockImplementation(firmsOk);
   state.buyersByIds.mockImplementation(buyersOk);
@@ -215,6 +218,38 @@ describe("Control My Company profile details", () => {
     },
   );
 
+  it.each(["seller", "buyer"] as const)(
+    "%s details show while optional counts are still loading",
+    async (kind) => {
+      state.extras.mockImplementation(never);
+      await render(kind);
+      await until(() => cards().length === (kind === "seller" ? 2 : 3));
+      expect(document.querySelector("[data-test-panel]")).not.toBeNull();
+      expect(placeholders()).toHaveLength(0);
+      expect(document.body.textContent).not.toContain("Loading clients");
+    },
+  );
+
+  it.each(["seller", "buyer"] as const)(
+    "the selected %s profile does not wait for other details",
+    async (kind) => {
+      if (kind === "seller")
+        state.listStartups.mockImplementation((input: Ids) =>
+          input.data.ids.includes(id(1)) ? sellersOk(input) : never(),
+        );
+      else
+        state.buyersByIds.mockImplementation((input: Ids) =>
+          input.data.ids.includes(id(11)) ? buyersOk(input) : never(),
+        );
+      await render(kind);
+      await until(() => cards().length === 1);
+      expect(document.querySelector("[data-test-panel]")?.getAttribute("data-test-panel")).toBe(
+        id(kind === "seller" ? 1 : 11),
+      );
+      expect(placeholders()).toHaveLength(kind === "seller" ? 1 : 2);
+    },
+  );
+
   it("the placeholder has the fixed card size under its folder tabs", async () => {
     state.listStartups.mockImplementation(never);
     await render("seller");
@@ -229,10 +264,10 @@ describe("Control My Company profile details", () => {
 
   it("each tab asks only for its own details", async () => {
     await render("seller");
-    expect(state.listStartups).toHaveBeenCalledTimes(1);
+    expect(state.listStartups).toHaveBeenCalledTimes(2);
     expect(state.listStartups.mock.calls[0]?.[0].data).toMatchObject({
       scope: "workspace",
-      ids: [id(1), id(2)],
+      ids: [id(1)],
     });
     expect(state.buyersByIds).not.toHaveBeenCalled();
     expect(state.listFirms).not.toHaveBeenCalled();
@@ -241,10 +276,11 @@ describe("Control My Company profile details", () => {
     expect(cards()).toHaveLength(2);
   });
 
-  it("Buyer reads the cards on screen in one request, not one per card", async () => {
+  it("Buyer reads the selected card separately and batches the other visible cards", async () => {
     await render("buyer");
-    expect(state.buyersByIds).toHaveBeenCalledTimes(1);
-    expect([...(state.buyersByIds.mock.calls[0]?.[0].data.ids ?? [])].sort()).toEqual([
+    expect(state.buyersByIds).toHaveBeenCalledTimes(2);
+    expect(state.buyersByIds.mock.calls[0]?.[0].data.ids).toEqual([id(11)]);
+    expect(state.buyersByIds.mock.calls.flatMap((call) => call[0].data.ids).sort()).toEqual([
       id(11),
       id(12),
       id(13),
@@ -293,7 +329,7 @@ describe("Control My Company profile details", () => {
       fn().mockImplementation(ok as never);
       await click(failedLine()?.querySelector("button"));
       await wait();
-      expect(fn().mock.calls.length).toBe(before + 1);
+      expect(fn().mock.calls.length).toBe(before + (kind === "advisor" ? 1 : 2));
       expect(failedLine()).toBeNull();
       await until(() => cards().length === count);
       expect(cards()).toHaveLength(count);
@@ -312,7 +348,8 @@ describe("Control My Company profile details", () => {
     state.listStartups.mockImplementation(sellersOk);
     await click(missing()[0]?.querySelector("button"));
     await wait();
-    expect(state.listStartups).toHaveBeenCalledTimes(2);
+    expect(state.listStartups).toHaveBeenCalledTimes(3);
+    expect(state.listStartups.mock.calls.at(-1)?.[0].data.ids).toEqual([id(2)]);
     await until(() => cards().length === 2);
     expect(cards()).toHaveLength(2);
     expect(missing()).toHaveLength(0);
@@ -332,7 +369,7 @@ describe("Control My Company profile details", () => {
     state.buyersByIds.mockImplementation(buyersOk);
     await click(missing()[0]?.querySelector("button"));
     await wait();
-    expect(state.buyersByIds.mock.calls[1]?.[0].data.ids).toEqual([id(12)]);
+    expect(state.buyersByIds.mock.calls.at(-1)?.[0].data.ids).toEqual([id(12)]);
     await until(() => cards().length === 3);
     expect(cards()).toHaveLength(3);
   });

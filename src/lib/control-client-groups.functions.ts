@@ -8,6 +8,12 @@ export const getControlClients = createServerFn({ method: "GET" })
   .handler(async ({ context }) =>
     (await import("./control-client-groups.server")).loadClientWorkspace(context),
   );
+/** My Company needs the authorized inventory before optional counts, contacts and pictures. */
+export const getControlMyCompanyClients = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) =>
+    (await import("./control-client-groups.server")).loadClientWorkspace(context, false, true),
+  );
 export const saveControlClientChoice = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) =>
