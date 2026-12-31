@@ -935,7 +935,7 @@ describe("Show more, the star and a card's buttons never open the item", () => {
         }
       });
 
-  it("Grid and Split cards: Show more opens the card's extra rows only; the title opens the item", async () => {
+  it.each([false, true])("Grid and Split cards (eligibility review: %s): Show more opens the card's extra rows only; the title opens the item", async (sealed) => {
     const real = await vi.importActual<
       typeof import("../../src/components/marketplace/standard-browse-card")
     >("@/components/marketplace/standard-browse-card");
@@ -943,6 +943,7 @@ describe("Show more, the star and a card's buttons never open the item", () => {
     await render(
       <real.StandardBrowseCard
         title="Company 1"
+        sealed={sealed ? { label: "Eligibility review by PitchSnack" } : null}
         refNo="INV-1"
         cover={(c) => <div>{c}</div>}
         figures={[]}
