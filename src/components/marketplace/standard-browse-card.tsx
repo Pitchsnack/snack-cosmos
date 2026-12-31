@@ -38,7 +38,7 @@ export function StandardBrowseCard({ title, subtitle, refNo, place, description,
   stats?: CardStats;
   /** Browse pages only: the day this person last opened the card (no NDA). Greys the text and the cover's NDA and green pills. */
   viewed?: string | undefined;
-  /** Eligibility review by PitchSnack: stealth card with a click-through SEALED stamp over its text. */
+  /** Eligibility review by PitchSnack: a navy pill on the cover and SEALED across the body. */
   sealed?: { label: string; note?: string } | null | undefined;
 }) {
   const { t, language } = useTranslation();
@@ -52,8 +52,6 @@ export function StandardBrowseCard({ title, subtitle, refNo, place, description,
   const textBox = useRef<HTMLDivElement>(null);
   const descRef = useRef<HTMLParagraphElement>(null);
   const [lines, setLines] = useState<number | null>(null);
-  const isSealed = !!sealed;
-  const [stampHeight, setStampHeight] = useState<number | null>(null);
   // Measure the drawn rows inside the fixed 156px block, so every description uses only whole 20px lines.
   useEffect(() => {
     const box = textBox.current, d = descRef.current;
@@ -70,17 +68,6 @@ export function StandardBrowseCard({ title, subtitle, refNo, place, description,
     document.fonts?.ready.then(fit);
     return () => observer.disconnect();
   }, [expanded, title, subtitle, description, language]);
-  // Fit the stamp to the actual name/description, not the fixed block's empty space.
-  useEffect(() => {
-    const box = textBox.current, name = nameRow.current, desc = descRef.current;
-    if (!isSealed || !box || !name || !desc) return;
-    const fitStamp = () => setStampHeight(Math.max(0, Math.max(name.getBoundingClientRect().bottom, desc.getBoundingClientRect().bottom) - box.getBoundingClientRect().top));
-    const observer = new ResizeObserver(fitStamp);
-    for (const element of [box, name, desc]) observer.observe(element);
-    fitStamp();
-    document.fonts?.ready.then(fitStamp);
-    return () => observer.disconnect();
-  }, [isSealed, expanded, title, subtitle, description, language, lines]);
   const statusLabel = status === 'approved' ? 'NDA approved' : status === 'requested' ? 'NDA requested' : ndaBadges ? 'Required NDA' : 'Name hidden';
   const StatusIcon = status === 'approved' ? LockOpen : status === 'requested' ? Clock : ndaBadges ? Lock : EyeOff;
   const statusTip = newDays != null ? `${t(statusLabel)} · ${t('New, listed')} ${newDays} ${t(newDays === 1 ? 'day ago' : 'days ago')}` : t(statusLabel);
@@ -99,7 +86,7 @@ export function StandardBrowseCard({ title, subtitle, refNo, place, description,
   return <article ref={article} data-standard-card data-expanded={expanded} data-owner-status={ownerStatus} data-connect-source={refNo} data-connect-type={sourceType}
     onClick={openFromCard}
     style={style}
-    className={cn('standard-card', sealed && 'er-stealth', onOpen && 'standard-card-clickable', expanded && 'standard-card-open', selected && 'standard-card-selected', viewed && 'standard-card-viewed', className)}>
+    className={cn('standard-card', onOpen && 'standard-card-clickable', expanded && 'standard-card-open', selected && 'standard-card-selected', viewed && 'standard-card-viewed', className)}>
     <div className="standard-card-cover" data-connect-cover={refNo} data-connect-type={sourceType}>
       {cover(<>
         <div ref={coverFit.box} className="pointer-events-none absolute inset-x-0 top-0 h-0" />
@@ -117,9 +104,9 @@ export function StandardBrowseCard({ title, subtitle, refNo, place, description,
         {sealed && <div className="er-cover-pills"><span className="er-pill er-pill-navy"><ShieldCheck aria-hidden /><span>{sealed.label}</span></span>{sealed.note && <span className="er-pill er-pill-amber"><span>{sealed.note}</span></span>}</div>}
       </>)}
     </div>
-    <div className="standard-card-body" id={id}>
+    <div className={cn("standard-card-body", sealed && "er-sealed")} id={id}>
+      {sealed && <span aria-hidden className="er-watermark">SEALED</span>}
       <div ref={textBox} className={cn('standard-card-text', (afterName || ownerExtras?.afterName) && 'standard-card-text-with-after')} data-card-text>
-      {sealed && <div aria-hidden className="er-stamp-zone" style={stampHeight != null ? { height: stampHeight } : undefined}><svg className="er-watermark" viewBox="0 0 340 220" focusable="false"><g transform="translate(170 110) rotate(-24)"><rect x="-140" y="-40" width="280" height="80" rx="10" fill="none" stroke="currentColor" strokeWidth="3" vectorEffect="non-scaling-stroke" /><text x="0" y="0" textAnchor="middle" dominantBaseline="central" fill="currentColor">SEALED</text></g></svg></div>}
       {beforeName}
       <div ref={nameRow} className={cn('standard-card-name', subtitle && 'standard-card-private-name')}>
         <h3 ref={titleRef} title={title} data-card-title>{titleContent ?? title}</h3>
