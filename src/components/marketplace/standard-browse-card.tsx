@@ -102,7 +102,7 @@ export function StandardBrowseCard({ title, subtitle, refNo, place, description,
         </div>
         {!!badges?.length && <div className="standard-card-badges" style={stats ? { maxWidth: `calc(100% - ${10 + statsReserve(stats)}px)` } : undefined}>{badges.map((b) => <span key={b.label} className="standard-card-badge">{b.financial ? <FileText aria-hidden /> : <CircleCheck aria-hidden />}{t(b.label)}</span>)}</div>}
         {stats && <CardStatsPill stats={stats} />}
-        {sealed && <div className="er-cover-pills"><InvestorPrescreeningPill />{sealed.note && <span className="er-pill er-pill-amber"><span>{sealed.note}</span></span>}</div>}
+        {sealed?.note && <div className="er-cover-pills"><span className="er-pill er-pill-amber"><span>{sealed.note}</span></span></div>}
       </>)}
     </div>
     <div className={cn("standard-card-body", sealed && "er-sealed")} id={id}>
@@ -126,8 +126,9 @@ export function StandardBrowseCard({ title, subtitle, refNo, place, description,
       </div>
       {expanded && <div className="standard-card-more">{tag}{more}</div>}
       <div className={cn("standard-card-foot", ownerExtras && "control-card-footer")}>
+          {sealed && <InvestorPrescreeningPill />}
         {ownerExtras?.footer}
-        {!ownerStatus && (lastLogin || footerDate) && <span className="standard-card-last-login" title={lastLoginTooltip}>{lastLogin ? <><LogIn aria-hidden />{t(LAST_LOGIN_LABEL[lastLogin])}</> : footerDate}</span>}
+        {!sealed && !ownerStatus && (lastLogin || footerDate) && <span className="standard-card-last-login" title={lastLoginTooltip}>{lastLogin ? <><LogIn aria-hidden />{t(LAST_LOGIN_LABEL[lastLogin])}</> : footerDate}</span>}
         <Button variant="unstyled" size="unstyled" className="standard-card-toggle" aria-expanded={expanded} aria-controls={id} onClick={() => setExpanded((v) => !v)}>{t(expanded ? 'Show less' : 'Show more')}<ChevronDown aria-hidden /></Button>
       </div>
     </div>

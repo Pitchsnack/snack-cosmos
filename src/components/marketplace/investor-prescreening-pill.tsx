@@ -36,7 +36,7 @@ export function InvestorPrescreeningPill() {
       </PopoverTrigger>
       <PopoverContent
         id={id}
-        side="bottom"
+        side="top"
         align="start"
         sideOffset={8}
         className="er-prescreening-tip"

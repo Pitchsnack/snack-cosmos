@@ -2,8 +2,12 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { InvestorPrescreeningPill } from "@/components/marketplace/investor-prescreening-pill";
+import { StandardBrowseCard } from "@/components/marketplace/standard-browse-card";
+import { StandardCardOwnerExtras } from "@/components/marketplace/standard-card-owner-extras";
 
-vi.mock("@/i18n/language", () => ({ useTranslation: () => ({ language: "en" }) }));
+vi.mock("@/i18n/language", () => ({
+  useTranslation: () => ({ language: "en", t: (text: string) => text }),
+}));
 let root: Root;
 let host: HTMLDivElement;
 let opened: ReturnType<typeof vi.fn>;
@@ -62,4 +66,66 @@ it("touch taps toggle the information without bubbling to the listing", async ()
   await act(async () => button().click());
   expect(button().getAttribute("aria-expanded")).toBe("false");
   expect(opened).not.toHaveBeenCalled();
+});
+
+async function renderCard(sealed: boolean, withActions = false) {
+  await act(async () => {
+    root.render(
+      <StandardCardOwnerExtras.Provider
+        value={
+          withActions
+            ? { afterName: null, footer: <button onClick={opened}>Edit information</button> }
+            : null
+        }
+      >
+        <StandardBrowseCard
+          title="Listing title"
+          refNo="PS-123"
+          cover={(children) => <div>{children}</div>}
+          figures={[{ label: "Revenue", value: "Not stated" }]}
+          fit={{ label: "Asking price" }}
+          textRow={{ label: "Sector" }}
+          footerDate="Last seen today"
+          onOpen={opened}
+          sealed={sealed ? { label: "Investor pre-screening", note: "Under review" } : null}
+        />
+      </StandardCardOwnerExtras.Provider>,
+    );
+  });
+}
+
+it("puts the only pre-screening pill in the footer, retaining cover notes and Show more", async () => {
+  await renderCard(true);
+  expect(host.querySelector(".standard-card-cover .er-prescreening-pill")).toBeNull();
+  expect(host.querySelectorAll(".er-prescreening-pill")).toHaveLength(1);
+  expect(host.querySelector(".standard-card-foot > .er-prescreening-pill")?.textContent).toBe(
+    "Investor pre-screening",
+  );
+  expect(host.querySelector(".er-cover-pills")?.textContent).toBe("Under review");
+  const toggle = host.querySelector<HTMLButtonElement>(".standard-card-toggle");
+  if (!toggle) throw new Error("Missing Show more");
+  await act(async () => toggle.click());
+  expect(toggle.getAttribute("aria-expanded")).toBe("true");
+  expect(opened).not.toHaveBeenCalled();
+  await act(async () => host.querySelector<HTMLButtonElement>(".er-prescreening-pill")?.click());
+  expect(opened).not.toHaveBeenCalled();
+  await act(async () => host.querySelector<HTMLElement>(".standard-card-description")?.click());
+  expect(opened).toHaveBeenCalledTimes(1);
+});
+
+it("retains Control footer actions alongside the moved pill", async () => {
+  await renderCard(true, true);
+  const action = Array.from(
+    host.querySelectorAll<HTMLButtonElement>(".standard-card-foot button"),
+  ).find((b) => b.textContent === "Edit information");
+  if (!action) throw new Error("Missing Edit information");
+  await act(async () => action.click());
+  expect(opened).toHaveBeenCalledTimes(1);
+});
+
+it("leaves ordinary cards without a pre-screening pill and retains their last-seen footer", async () => {
+  await renderCard(false);
+  expect(host.querySelector(".er-stealth-card")).toBeNull();
+  expect(host.querySelector(".er-prescreening-pill")).toBeNull();
+  expect(host.querySelector(".standard-card-last-login")?.textContent).toBe("Last seen today");
 });

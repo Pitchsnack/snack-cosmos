@@ -13,7 +13,7 @@
   --er-red-bg: #fff1f1;
   --er-stealth-bg: #0b0d12;
   --er-stealth-box: #1c212c;
-  --er-stealth-price: #2a3140;
+  --er-stealth-price: rgba(226, 185, 79, 0.16);
   --er-stealth-sector: #232937;
   --er-stealth-line: #3a4252;
   --er-stealth-label: #a3aab8;
@@ -21,7 +21,11 @@
   --er-stealth-pill: #1b202b;
   --er-stealth-white: #fff;
   --er-stealth-nda: rgba(11, 13, 18, 0.65);
-  --er-stealth-stamp: rgba(255, 255, 255, 0.45);
+  --er-stealth-stamp: rgba(243, 217, 139, 0.55);
+  --er-gold-border: linear-gradient(135deg, #f3d98b, #b8862b 40%, #f7e3a1 60%, #9c6f1e);
+  --er-gold-pill: linear-gradient(90deg, #f7e3a1, #e2b94f);
+  --er-gold-ink: #2b1f00;
+  --er-gold-shadow: 0 10px 28px rgba(184, 134, 43, 0.28);
   --er-stealth-fade: linear-gradient(
     180deg,
     rgba(0, 0, 0, 0.25),
@@ -94,7 +98,21 @@
   --standard-fit-ink: var(--er-stealth-label);
   --standard-chip: var(--er-stealth-sector);
   --standard-hidden-ink: var(--er-stealth-label);
-  background: var(--er-stealth-bg);
+}
+.standard-card.er-stealth-card {
+  border-color: transparent;
+  background:
+    linear-gradient(var(--er-stealth-bg), var(--er-stealth-bg)) padding-box,
+    var(--er-gold-border) border-box;
+  box-shadow: var(--er-gold-shadow);
+}
+.control-company
+  [data-client-profile][data-company-selected="false"]
+  .standard-card.er-stealth-card {
+  border-color: transparent;
+}
+.standard-card.er-stealth-card.standard-card-selected {
+  border-color: var(--accent);
 }
 .er-stealth-card .standard-card-body {
   background: var(--er-stealth-bg);
@@ -104,6 +122,9 @@
 }
 .er-stealth-card .standard-card-fit-row {
   background: var(--er-stealth-price);
+}
+.er-stealth-card .standard-card-fit-row .standard-card-fit {
+  background: transparent;
 }
 .er-stealth-card .standard-card-text-row {
   background: var(--er-stealth-sector);
@@ -141,10 +162,21 @@
 }
 .er-prescreening-pill {
   pointer-events: auto;
-  background: var(--er-stealth-white);
-  color: var(--er-stealth-bg);
+  background: var(--er-gold-pill);
+  color: var(--er-gold-ink);
   border: 0;
   cursor: help;
+}
+.er-stealth-card .standard-card-foot .er-prescreening-pill {
+  min-width: 0;
+  flex: 0 1 auto;
+  height: 22px;
+  padding: 1px 10px;
+  font-size: 11px;
+  line-height: 18px;
+}
+.er-stealth-card .standard-card-foot .standard-card-toggle {
+  margin-left: auto;
 }
 .er-prescreening-pill:focus-visible {
   outline: 2px solid var(--ring);
