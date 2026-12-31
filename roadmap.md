@@ -1,3 +1,13 @@
+# Eligibility review by PitchSnack (Dec 31)
+- [x] Database: on/off per managed business (Control only, audited), criteria per client, expressions of interest, review chat; no direct access for sellers or buyers.
+- [x] Control My Company: ⋮ menu item with On/Off, two pop-ups, card pill + SEALED, group bar pill and Eligibility criteria.
+- [x] Buyer: pill + SEALED on listings, Express interest replaces Request NDA (Connect invitations skip it), eligible / not eligible pop-ups, amber tag.
+- [x] NDA Invitations: Control's mixed Waiting for you with Show chips, Review pop-ups, Pending response; client pill + note; buyer status rows; three bell + email messages; chat (also in Control's Messages).
+- [x] 34 new tests (who may turn it on, what sellers and buyers receive, rules, deadline); 285 Control, 455 Browse, 187 Pipeline, 61 Messages and 119 My Company/Marketplace regressions pass; 6 Pipeline single-deal read tests, 1 seller setup test and the architecture count baseline fail in code this request did not touch. TypeScript clean.
+- Not checked in a browser: no sign-in was used, so the screens are unverified by eye.
+- Choices made: listing name sits under the buyer name (confirmed); the card still opens the listing and Express interest is its button; the pill sits on the cover under the status row; Thai beyond the brief's table is drafted; Public Discovery shows a message pointing to Browse listings for these listings.
+- Not built: a profile picker for Control acting for several buyer profiles (uses the main one); Chat with PitchSnack on a passed buyer's row.
+
 # December 30 loading and tablet controls
 - [x] Control My Company: fast authorized inventory, optional counts/contacts/pictures, selected details independent of other cards; preserved layout/access and cached cards.
 - [x] My reports: lightweight company picker, parallel ownership reads, report metadata/quotes overlapped with six-slot request-local pool; open report retains its separate loading state.
