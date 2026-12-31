@@ -8,11 +8,12 @@ import { checkExpression } from "@/lib/eligibility-review.functions";
 import { takeoverPreview } from "@/lib/tier1-listing";
 import { Button } from "@/components/ui/button";
 
-export function Tier1Label() {
+export function Tier1Label({ header = false }: { header?: boolean }) {
   const { language } = useTranslation();
+  const Icon = header ? Crown : ShieldCheck;
   return (
     <span className="er-tier1-label">
-      <ShieldCheck aria-hidden />
+      <Icon aria-hidden />
       {language === "th" ? "การคัดกรองนักลงทุนล่วงหน้า" : "Investor pre-screening"}
     </span>
   );

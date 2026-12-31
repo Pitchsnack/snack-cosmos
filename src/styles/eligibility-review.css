@@ -25,6 +25,7 @@
   --er-gold-border: linear-gradient(135deg, #f3d98b, #b8862b 40%, #f7e3a1 60%, #9c6f1e);
   --er-gold-pill: linear-gradient(90deg, #f7e3a1, #e2b94f);
   --er-gold-ink: #2b1f00;
+  --er-gold-tab-sub: #5a4300;
   --er-gold-shadow: 0 10px 28px rgba(184, 134, 43, 0.28);
   --er-gold: #f3d98b;
   --er-gold-strong: #e2b94f;
@@ -496,6 +497,100 @@
 /* Tier 1 public listing details only. The hosts retain all width/height limits. */
 .er-stealth-card .er-required-crown {
   color: var(--er-gold);
+}
+/* Colours only: the shared folder tabs keep every existing dimension. */
+.er-tier1-tabs > [role="tablist"] > button[aria-selected="true"] {
+  background: var(--er-gold-pill);
+  color: var(--er-gold-ink);
+}
+.er-tier1-tabs > [role="tablist"] > button[aria-selected="true"] > span > span + span {
+  color: var(--er-gold-tab-sub);
+}
+.er-tier1-tabs > [role="tablist"] > button[aria-selected="false"] {
+  background: var(--muted);
+  color: var(--muted-foreground);
+}
+.er-exclusive-body {
+  position: relative;
+}
+.er-exclusive-body > [inert] {
+  visibility: hidden;
+}
+.er-exclusive-panel {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  overflow-y: auto;
+  padding: 14px 18px;
+  background: var(--er-tier1-header);
+  color: var(--er-stealth-value);
+  text-align: center;
+  gap: 6px;
+}
+.er-exclusive-crown {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border-radius: 12px;
+  background: var(--er-gold-pill);
+  color: var(--er-gold-ink);
+}
+.er-exclusive-crown svg {
+  width: 22px;
+  height: 22px;
+}
+.er-exclusive-panel h4 {
+  margin: 0;
+  font-size: 16px;
+  line-height: 20px;
+  font-weight: 700;
+  color: var(--er-gold);
+}
+.er-exclusive-panel p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--er-stealth-label);
+}
+.er-exclusive-panel ol {
+  display: grid;
+  gap: 4px;
+  list-style: none;
+  padding: 0;
+  margin: 2px 0;
+  text-align: left;
+  font-size: 12px;
+  line-height: 16px;
+}
+.er-exclusive-panel li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.er-exclusive-panel li b {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--er-gold-strong);
+  color: var(--er-gold-ink);
+  font-size: 12px;
+}
+.er-exclusive-panel .er-tier1-action {
+  flex: none;
+}
+.er-exclusive-panel small {
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--er-gold-edge);
 }
 [role="dialog"]:has(.er-tier1-detail) {
   border: 1px solid transparent;

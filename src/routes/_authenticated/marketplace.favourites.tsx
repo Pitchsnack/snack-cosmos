@@ -185,6 +185,8 @@ function FavCard({
   ) : undefined;
   return (
     <FavViewCard
+      listingRef={f.listing.refNo}
+      listingId={f.id}
       side="buyer"
       name={p?.companyName ?? f.listing.codeName ?? f.listing.refNo ?? ""}
       hasPrivate={!!p}
@@ -308,7 +310,7 @@ function FavouritesPage() {
   const open = opener.open;
   // Each card keeps its front tab while on the page; Exclusive view first.
   const [views, setViews] = useState<Record<string, FavView>>({});
-  const viewOf = (f: Favourite): FavView => (f.priv ? (views[f.id] ?? "private") : "public");
+  const viewOf = (f: Favourite): FavView => views[f.id] ?? (f.priv ? "private" : "public");
   const setView = (id: string, v: FavView) => setViews((m) => ({ ...m, [id]: v }));
   const anyTabs = items.some((f) => !!f.priv);
 
@@ -662,7 +664,7 @@ function PublicPanel({
         )}
       >
         <div className="flex min-w-0 items-center gap-3">
-          {tier1 && <Tier1Label />}
+          {tier1 && <Tier1Label header />}
           <SectorArt
             art={l.coverArt ?? l.sector}
             sector={l.sector}

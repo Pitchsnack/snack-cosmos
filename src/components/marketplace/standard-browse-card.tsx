@@ -15,7 +15,7 @@ import { StandardCardOwnerExtras } from "./standard-card-owner-extras";
 import { InvestorPrescreeningPill } from "./investor-prescreening-pill";
 
 export type StandardFigure = { label: string; value?: string | null; second?: string | null; /** Replaces the value text (e.g. a value with a "+n" badge). */ node?: ReactNode };
-export function StandardBrowseCard({ title, subtitle, refNo, place, description, cover, status = 'hidden', hideStatus, newDays, managed, topRight, badges, figures, fit, focusRow, descriptionContent, afterName, beforeName, figureLabel, footerDate, textRow, more, selected, onOpen, className, sourceType, tag, lastLogin, lastLoginTooltip, hideRef, subtitleContent, titleContent, defaultExpanded, style, ownerStatus, ownerStatusOnCover = true, ndaBadges, stats, viewed, sealed }: {
+export function StandardBrowseCard({ title, subtitle, refNo, place, description, cover, status = 'hidden', hideStatus, newDays, managed, topRight, badges, figures, fit, focusRow, descriptionContent, afterName, beforeName, figureLabel, footerDate, textRow, more, selected, onOpen, className, sourceType, tag, lastLogin, lastLoginTooltip, hideRef, subtitleContent, titleContent, defaultExpanded, style, ownerStatus, ownerStatusOnCover = true, ndaBadges, stats, viewed, sealed, sealedContent }: {
   title: string; subtitle?: string; refNo: string; place?: string | null; description?: string | null;
   cover: (children: ReactNode) => ReactNode; status?: CardNdaStatus; newDays?: number | null; managed?: boolean;
   topRight?: ReactNode; badges?: { label: string; financial?: boolean }[]; figures: StandardFigure[];
@@ -41,6 +41,8 @@ export function StandardBrowseCard({ title, subtitle, refNo, place, description,
   viewed?: string | undefined;
   /** Pre-screened listing only: stealth body, information pill and SEALED stamp. */
   sealed?: { label: string; note?: string } | null | undefined;
+  /** Overlay the existing body without changing its measured layout. */
+  sealedContent?: ReactNode;
 }) {
   const { t, language } = useTranslation();
   const ownerExtras = useContext(StandardCardOwnerExtras);
@@ -105,8 +107,8 @@ export function StandardBrowseCard({ title, subtitle, refNo, place, description,
         {sealed?.note && <div className="er-cover-pills"><span className="er-pill er-pill-amber"><span>{sealed.note}</span></span></div>}
       </>)}
     </div>
-    <div className={cn("standard-card-body", sealed && "er-sealed")} id={id}>
-      <div ref={textBox} className={cn('standard-card-text', (afterName || ownerExtras?.afterName) && 'standard-card-text-with-after')} data-card-text>
+    <div className={cn("standard-card-body", sealed && "er-sealed", sealedContent && "er-exclusive-body")} id={id}>
+      <div inert={sealedContent ? true : undefined} aria-hidden={sealedContent ? true : undefined} ref={textBox} className={cn('standard-card-text', (afterName || ownerExtras?.afterName) && 'standard-card-text-with-after')} data-card-text>
       {sealed && <div aria-hidden className="er-stamp-layer"><svg className="er-watermark" viewBox="0 0 340 96"><rect x="3" y="3" width="334" height="90" rx="10" /><text x="170" y="67" textAnchor="middle">SEALED</text></svg></div>}
       {beforeName}
       <div ref={nameRow} className={cn('standard-card-name', subtitle && 'standard-card-private-name')}>
@@ -118,19 +120,20 @@ export function StandardBrowseCard({ title, subtitle, refNo, place, description,
       <p ref={descRef} className="standard-card-description" style={lines != null && !expanded ? (lines ? { WebkitLineClamp: lines } : { display: 'none' }) : undefined} title={description ?? undefined}>{descriptionContent ?? description}</p>
       {figureLabel && <div className="standard-card-caption">{figureLabel}</div>}
       </div>
-      <div className="standard-card-figures">
+      <div inert={sealedContent ? true : undefined} aria-hidden={sealedContent ? true : undefined} className="standard-card-figures">
         <div className={cn('standard-card-figure-row', figures.length === 1 && 'standard-card-one')}>{figures.map((f) => <div key={f.label}>{figure(f)}</div>)}</div>
         <div className="standard-card-fit-row">{figure(fit, true)}</div>
         {focusRow && <dl className="standard-card-focus-row"><dt>{t(focusRow.label)}</dt><dd>{focusRow.value || t('Not stated')}</dd></dl>}
         <dl className="standard-card-text-row"><dt>{t(textRow.label)}</dt><dd title={textRow.value ?? undefined}>{textRow.node ?? (textRow.value || t('Not stated'))}</dd></dl>
       </div>
-      {expanded && <div className="standard-card-more">{tag}{more}</div>}
-      <div className={cn("standard-card-foot", ownerExtras && "control-card-footer")}>
+      {expanded && <div inert={sealedContent ? true : undefined} aria-hidden={sealedContent ? true : undefined} className="standard-card-more">{tag}{more}</div>}
+      <div inert={sealedContent ? true : undefined} aria-hidden={sealedContent ? true : undefined} className={cn("standard-card-foot", ownerExtras && "control-card-footer")}>
           {sealed && <InvestorPrescreeningPill />}
         {ownerExtras?.footer}
         {!sealed && !ownerStatus && (lastLogin || footerDate) && <span className="standard-card-last-login" title={lastLoginTooltip}>{lastLogin ? <><LogIn aria-hidden />{t(LAST_LOGIN_LABEL[lastLogin])}</> : footerDate}</span>}
         <Button variant="unstyled" size="unstyled" className="standard-card-toggle" aria-expanded={expanded} aria-controls={id} onClick={() => setExpanded((v) => !v)}>{t(expanded ? 'Show less' : 'Show more')}<ChevronDown aria-hidden /></Button>
       </div>
+        {sealedContent}
     </div>
   </article>;
 }

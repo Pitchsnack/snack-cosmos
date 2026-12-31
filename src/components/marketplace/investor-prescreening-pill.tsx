@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import { ShieldCheck } from "lucide-react";
+import { Crown } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useTranslation } from "@/i18n/language";
 
@@ -30,7 +30,7 @@ export function InvestorPrescreeningPill() {
           onClick={(e) => e.stopPropagation()}
           onPointerDown={(e) => e.stopPropagation()}
         >
-          <ShieldCheck aria-hidden />
+          <Crown aria-hidden />
           <span>{title}</span>
         </button>
       </PopoverTrigger>

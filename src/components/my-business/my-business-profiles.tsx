@@ -1,3 +1,4 @@
+import { useEligibilityMark } from "@/components/eligibility/eligibility-ui";
 import { ProfileViewTabs } from "@/components/my-business/profile-view-tabs";
 import { ProfilePanelHead, ProfilePanelIdentity } from "@/components/my-business/profile-panel-head";
 import { ShareStartupDialog } from "@/components/startups/share-startup-dialog";
@@ -264,8 +265,9 @@ export function BusinessCard({ s, view, onView, onSelect }: { s: StartupListItem
   const v = view ?? local;
   const pick = (x: View) => { setLocal(x); onView(x); };
   const selected = view != null;
+  const tier1 = !!useEligibilityMark(row?.ref_no);
   return (
-    <div>
+    <div className={tier1 ? "er-tier1-tabs" : undefined}>
       <div role="tablist" className="relative z-10 h-[58px]">
         <FolderTab side="left" active={v === "public"} icon={<Eye className="h-4 w-4 shrink-0" />} title={tr("Listing view")} sub={tr("Buyer preview")} open={selected} tone="indigo" onClick={() => pick("public")} />
         <FolderTab side="right" active={v === "private"} icon={<Lock className="h-4 w-4 shrink-0" />} title={tr("Exclusive view")} sub={tr("Shared after NDA")} open={selected} tone="green" onClick={() => pick("private")} />

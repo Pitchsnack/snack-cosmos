@@ -1,3 +1,7 @@
+# Tier 1 tabs, crowns and sealed Exclusive view (Dec 31)
+- [x] Crown footer/header pills, scoped gold active tabs, bilingual sealed buyer body with existing interest flow; preserve sizes and authorised owner/NDA views.
+- [x] 390 tests pass, one existing opt-in skipped; TypeScript/build and new-code checks pass. No packages, stored data, access rules or sizes changed. No sign-in/browser checks/screenshots; not published.
+
 # Tier 1 card and buyer listing pop-up (Dec 31)
 - [x] Part A: same-size gold Crown for Required NDA; previous gold accents and Control selection preserved.
 - [x] Part B: scoped public listing pop-up design across Browse, Favourites and NDA Invitations; stored founding/size, own public checks and existing actions; no width/size or access changes.

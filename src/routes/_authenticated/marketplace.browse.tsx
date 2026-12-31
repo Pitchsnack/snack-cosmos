@@ -191,12 +191,14 @@ function BrowseListingsPage({
     return f?.priv ? f : null;
   };
   const [views, setViews] = useState<Record<string, FavView>>({});
-  const viewOf = (id: string): FavView => (favOf(id) ? (views[id] ?? "private") : "public");
+  const viewOf = (id: string): FavView => views[id] ?? (favOf(id) ? "private" : "public");
   const setView = (id: string, v: FavView) => setViews((m) => ({ ...m, [id]: v }));
   const tabbed = (x: Teaser, open: boolean, onOpen: (v: FavView) => void) => {
     const fav = favOf(x.id);
     return (
       <FavViewCard
+        listingRef={x.listing.refNo}
+        listingId={x.id}
         side="buyer"
         ndaTabs
         name={fav?.priv?.companyName ?? x.listing.codeName ?? x.listing.refNo ?? ""}
@@ -722,7 +724,7 @@ function BrowsePanel({
         )}
       >
         <div className={cn("flex min-w-0 items-center gap-2", close && POPUP_LEFT)}>
-          {tier1 && <Tier1Label />}
+          {tier1 && <Tier1Label header />}
           <span className={cn("min-w-0 truncate text-sm font-semibold", close && POPUP_NAME)}>
             {[t.listing.codeName, t.listing.refNo].filter(Boolean).join(" · ")}
           </span>

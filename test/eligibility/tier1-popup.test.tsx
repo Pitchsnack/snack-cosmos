@@ -116,6 +116,7 @@ vi.mock("@/components/company-verification/verification-badge", () => ({
 import { Tier1Opportunity } from "@/components/marketplace/tier1-opportunity";
 import { ListingDetail, type Teaser } from "@/components/marketplace/listing-panel";
 import { buildPublicListing } from "@/lib/public-listing";
+import { Tier1SealedView } from "@/components/marketplace/tier1-sealed-view";
 
 let root: Root, host: HTMLDivElement;
 beforeEach(() => {
@@ -248,4 +249,16 @@ it("leaves the seller's own preview unchanged even when its review is on", async
   await render(<ListingDetail t={teaser()} prescreening={false} />);
   expect(host.querySelector(".er-tier1-detail")).toBeNull();
   expect(host.querySelector(".er-tier1-opportunity")).toBeNull();
+});
+
+it("opens the existing Express interest dialog from the sealed card action", async () => {
+  await render(<Tier1SealedView listingId="h1" sector="Automotive" />);
+  const button = host.querySelector<HTMLButtonElement>(".er-exclusive-panel button");
+  if (!button) throw new Error("Missing Express interest action");
+  expect(button.textContent).toBe("Express interest");
+  await act(async () => button.click());
+  expect(document.querySelector('[role="dialog"]')).not.toBeNull();
+  expect(document.querySelector('[role="dialog"]')?.textContent).toContain(
+    "This business is managed by PitchSnack.",
+  );
 });
