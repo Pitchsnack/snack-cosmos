@@ -11,6 +11,24 @@
   --er-amber-ink: #8a4b00;
   --er-red: #b42318;
   --er-red-bg: #fff1f1;
+  --er-stealth-bg: #0b0d12;
+  --er-stealth-box: #1c212c;
+  --er-stealth-price: #2a3140;
+  --er-stealth-sector: #232937;
+  --er-stealth-line: #3a4252;
+  --er-stealth-label: #a3aab8;
+  --er-stealth-value: #f2f4f8;
+  --er-stealth-pill: #1b202b;
+  --er-stealth-white: #fff;
+  --er-stealth-nda: rgba(11, 13, 18, 0.65);
+  --er-stealth-stamp: rgba(255, 255, 255, 0.45);
+  --er-stealth-fade: linear-gradient(
+    180deg,
+    rgba(0, 0, 0, 0.25),
+    transparent 40%,
+    transparent 60%,
+    rgba(0, 0, 0, 0.25)
+  );
 }
 .er-pill {
   display: inline-flex;
@@ -65,30 +83,119 @@
   max-width: calc(100% - 20px);
   pointer-events: none;
 }
-.standard-card-body.er-sealed {
-  position: relative;
-  overflow: hidden;
+.er-stealth-card {
+  --standard-ink: var(--er-stealth-white);
+  --standard-copy: var(--er-stealth-white);
+  --standard-muted: var(--er-stealth-label);
+  --standard-faint: var(--er-stealth-value);
+  --standard-line: var(--er-stealth-line);
+  --standard-box: var(--er-stealth-box);
+  --standard-fit: var(--er-stealth-price);
+  --standard-fit-ink: var(--er-stealth-label);
+  --standard-chip: var(--er-stealth-sector);
+  --standard-hidden-ink: var(--er-stealth-label);
+  background: var(--er-stealth-bg);
 }
-.er-watermark {
+.er-stealth-card .standard-card-body {
+  background: var(--er-stealth-bg);
+}
+.er-stealth-card .standard-card-value {
+  color: var(--er-stealth-value);
+}
+.er-stealth-card .standard-card-fit-row {
+  background: var(--er-stealth-price);
+}
+.er-stealth-card .standard-card-text-row {
+  background: var(--er-stealth-sector);
+}
+.er-stealth-card .standard-card-focus-row {
+  background: var(--er-stealth-box);
+}
+.er-stealth-card .standard-card-cover::after {
+  content: "";
   position: absolute;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%) rotate(-24deg);
-  font-size: 52px;
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  color: rgba(30, 42, 74, 0.09);
+  inset: 0;
+  background: var(--er-stealth-fade);
+  pointer-events: none;
+}
+.er-stealth-card .standard-card-top,
+.er-stealth-card .standard-card-badges {
+  z-index: 2;
+}
+.er-stealth-card .standard-card-status-hidden {
+  background: var(--er-stealth-nda);
+  border-color: transparent;
+  color: var(--er-stealth-white);
+}
+.er-stealth-card .standard-card-stats,
+.er-stealth-card .standard-card-tools button {
+  background: var(--er-stealth-pill);
+  color: var(--er-stealth-white);
+  border-color: transparent;
+}
+.er-stealth-card .managed-hat {
+  fill: currentColor;
+}
+.er-stealth-card .er-cover-pills {
+  height: auto;
+}
+.er-prescreening-pill {
+  pointer-events: auto;
+  background: var(--er-stealth-white);
+  color: var(--er-stealth-bg);
+  border: 0;
+  cursor: help;
+}
+.er-prescreening-pill:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+.er-prescreening-tip {
+  background: var(--er-stealth-white);
+  color: var(--er-stealth-bg);
+  border-color: var(--er-line);
+  box-shadow: 0 12px 30px rgba(20, 26, 43, 0.25);
+  max-width: calc(100vw - 24px);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.er-prescreening-tip b {
+  display: block;
+  margin-bottom: 3px;
+  font-size: 14px;
+}
+.er-prescreening-tip p {
+  margin: 0;
+}
+.er-stealth-card .standard-card-text {
+  position: relative;
+}
+.er-stamp-layer {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
   pointer-events: none;
   user-select: none;
-  white-space: nowrap;
-  z-index: 0;
+  z-index: 3;
 }
-.dark .er-watermark {
-  color: rgba(255, 255, 255, 0.07);
+.er-watermark {
+  width: min(80%, 220px);
+  max-height: 110px;
+  transform: rotate(-24deg);
+  overflow: visible;
+  color: var(--er-stealth-stamp);
 }
-.standard-card-body.er-sealed > *:not(.er-watermark) {
-  position: relative;
-  z-index: 1;
+.er-watermark rect {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3px;
+}
+.er-watermark text {
+  fill: currentColor;
+  font-size: 62px;
+  font-weight: 800;
+  letter-spacing: 5px;
 }
 .er-menu-tag {
   margin-left: auto;

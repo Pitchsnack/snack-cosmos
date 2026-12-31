@@ -143,7 +143,7 @@ export function ControlCompany({ kind }: { kind: ClientKind }) {
   const reviewMarks = Object.fromEntries(
     (kind === "seller" ? (eligibility.data?.refs ?? []) : []).map((ref) => [
       ref,
-      { label: c("Eligibility review", "การตรวจสอบคุณสมบัติ") },
+      { label: c("Investor pre-screening", "การคัดกรองนักลงทุนล่วงหน้า") },
     ]),
   );
   const reviewMenu = (id: string) => {

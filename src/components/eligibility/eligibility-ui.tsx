@@ -84,7 +84,7 @@ export function BuyerEligibilityMarks({ children }: { children: ReactNode }) {
     const open = e.mine && (e.mine.status === "pending" || e.mine.status === "more_info");
     if ((!e.on && !open) || !e.ref) continue;
     marks[e.ref] = {
-      label: th ? "การตรวจสอบคุณสมบัติโดย PitchSnack" : "Eligibility review by PitchSnack",
+      label: th ? "การคัดกรองนักลงทุนล่วงหน้า" : "Investor pre-screening",
       ...(open && e.mine
         ? {
             note: th

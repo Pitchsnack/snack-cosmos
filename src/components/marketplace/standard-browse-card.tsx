@@ -1,5 +1,5 @@
 import { useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { ChevronDown, CircleCheck, Clock, EyeOff, FileText, Lock, LockOpen, LogIn, ShieldCheck } from 'lucide-react';
+import { ChevronDown, CircleCheck, Clock, EyeOff, FileText, Lock, LockOpen, LogIn } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ManagedBadge, useCoverFit } from '@/components/common/managed-badge';
 import { useTranslation } from '@/i18n/language';
@@ -12,6 +12,7 @@ import { CardStatsPill } from '@/components/marketplace/card-stats-pill';
 import { statsReserve, viewedWords, type CardStats } from '@/lib/card-stats';
 
 import { StandardCardOwnerExtras } from "./standard-card-owner-extras";
+import { InvestorPrescreeningPill } from "./investor-prescreening-pill";
 
 export type StandardFigure = { label: string; value?: string | null; second?: string | null; /** Replaces the value text (e.g. a value with a "+n" badge). */ node?: ReactNode };
 export function StandardBrowseCard({ title, subtitle, refNo, place, description, cover, status = 'hidden', hideStatus, newDays, managed, topRight, badges, figures, fit, focusRow, descriptionContent, afterName, beforeName, figureLabel, footerDate, textRow, more, selected, onOpen, className, sourceType, tag, lastLogin, lastLoginTooltip, hideRef, subtitleContent, titleContent, defaultExpanded, style, ownerStatus, ownerStatusOnCover = true, ndaBadges, stats, viewed, sealed }: {
@@ -38,7 +39,7 @@ export function StandardBrowseCard({ title, subtitle, refNo, place, description,
   stats?: CardStats;
   /** Browse pages only: the day this person last opened the card (no NDA). Greys the text and the cover's NDA and green pills. */
   viewed?: string | undefined;
-  /** Eligibility review by PitchSnack: a navy pill on the cover and SEALED across the body. */
+  /** Pre-screened listing only: stealth body, information pill and SEALED stamp. */
   sealed?: { label: string; note?: string } | null | undefined;
 }) {
   const { t, language } = useTranslation();
@@ -86,7 +87,7 @@ export function StandardBrowseCard({ title, subtitle, refNo, place, description,
   return <article ref={article} data-standard-card data-expanded={expanded} data-owner-status={ownerStatus} data-connect-source={refNo} data-connect-type={sourceType}
     onClick={openFromCard}
     style={style}
-    className={cn('standard-card', onOpen && 'standard-card-clickable', expanded && 'standard-card-open', selected && 'standard-card-selected', viewed && 'standard-card-viewed', className)}>
+    className={cn('standard-card', sealed && 'er-stealth-card', onOpen && 'standard-card-clickable', expanded && 'standard-card-open', selected && 'standard-card-selected', viewed && !sealed && 'standard-card-viewed', className)}>
     <div className="standard-card-cover" data-connect-cover={refNo} data-connect-type={sourceType}>
       {cover(<>
         <div ref={coverFit.box} className="pointer-events-none absolute inset-x-0 top-0 h-0" />
@@ -101,12 +102,12 @@ export function StandardBrowseCard({ title, subtitle, refNo, place, description,
         </div>
         {!!badges?.length && <div className="standard-card-badges" style={stats ? { maxWidth: `calc(100% - ${10 + statsReserve(stats)}px)` } : undefined}>{badges.map((b) => <span key={b.label} className="standard-card-badge">{b.financial ? <FileText aria-hidden /> : <CircleCheck aria-hidden />}{t(b.label)}</span>)}</div>}
         {stats && <CardStatsPill stats={stats} />}
-        {sealed && <div className="er-cover-pills"><span className="er-pill er-pill-navy"><ShieldCheck aria-hidden /><span>{sealed.label}</span></span>{sealed.note && <span className="er-pill er-pill-amber"><span>{sealed.note}</span></span>}</div>}
+        {sealed && <div className="er-cover-pills"><InvestorPrescreeningPill />{sealed.note && <span className="er-pill er-pill-amber"><span>{sealed.note}</span></span>}</div>}
       </>)}
     </div>
     <div className={cn("standard-card-body", sealed && "er-sealed")} id={id}>
-      {sealed && <span aria-hidden className="er-watermark">SEALED</span>}
       <div ref={textBox} className={cn('standard-card-text', (afterName || ownerExtras?.afterName) && 'standard-card-text-with-after')} data-card-text>
+      {sealed && <div aria-hidden className="er-stamp-layer"><svg className="er-watermark" viewBox="0 0 340 96"><rect x="3" y="3" width="334" height="90" rx="10" /><text x="170" y="67" textAnchor="middle">SEALED</text></svg></div>}
       {beforeName}
       <div ref={nameRow} className={cn('standard-card-name', subtitle && 'standard-card-private-name')}>
         <h3 ref={titleRef} title={title} data-card-title>{titleContent ?? title}</h3>
