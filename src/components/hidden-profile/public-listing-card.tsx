@@ -11,6 +11,7 @@ import { listingText, type PublicListing } from "@/lib/public-listing";
 import { getStartupSignedUrl } from "@/lib/startups.functions";
 import { SectorArt } from "./bits";
 import { VerificationBadge } from '@/components/company-verification/verification-badge';
+import { Tier1Label } from "@/components/marketplace/tier1-opportunity";
 
 /** Resolves a startup-media storage path to a signed URL. */
 export function useMediaUrl(path: string | null) {
@@ -103,10 +104,12 @@ function PartEdit({ k, on }: { k: ListingPart; on?: (k: ListingPart) => void }) 
 }
 
 export function PublicListingCard({
-  l, seller = false, className, deal, expanded = true, onToggleExpand, selected, onSelect, topRight, badge, priv, wrapMeta, editable, tag, showManaged,
+  l, seller = false, className, deal, expanded = true, onToggleExpand, selected, onSelect, topRight, badge, priv, wrapMeta, editable, tag, showManaged, tier1 = false,
 }: {
   /** Browse pages and Favourites only: the "Managed by" badge. */
   showManaged?: boolean;
+  /** Buyer public pre-screening detail only; ordinary previews stay unchanged. */
+  tier1?: boolean;
   /** Optional tag at the top of the card body (e.g. "Matches your mandate"). */
   tag?: React.ReactNode;
   /** Seller's own Listing view preview only: an Edit link on each card part. Off by default. */
@@ -153,7 +156,12 @@ export function PublicListingCard({
     >
       <SectorArt src={l.coverUrl} art={l.coverArt ?? l.sector} sector={l.sector} imageId={l.publicImageId} className="h-[112px] w-full shrink-0" tile={priv ? <PrivLogo name={priv.name} path={priv.logoPath} /> : undefined}>
         <div ref={fit.box} className="pointer-events-none absolute inset-x-0 top-0 h-0" />
-        {badge ? <span ref={fit.left as React.RefObject<HTMLSpanElement>} className="absolute left-2.5 top-2.5">{isValidElement(badge) ? cloneElement(badge as React.ReactElement<{ newDays?: number | null; compact?: boolean }>, { newDays: l.newDays, ...(managed && fit.level >= 1 ? { compact: true } : {}) }) : badge}</span> : !seller ? <span ref={fit.left as React.RefObject<HTMLSpanElement>} className="absolute left-2.5 top-2.5 inline-flex"><ListingPill kind="hidden" newDays={l.newDays} compact={managed && fit.level >= 1} /></span> : <span className={cn("absolute left-2.5 top-2.5 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-bold",
+        {tier1 && (
+          <span className="er-tier1-cover-stamp" aria-hidden>
+            SEALED
+          </span>
+        )}
+        {tier1 ? <span ref={fit.left as React.RefObject<HTMLSpanElement>} className="absolute left-2.5 top-2.5 inline-flex er-tier1-sealed"><Lock aria-hidden />{language === 'th' ? 'ตัวตนถูกปิดผนึก' : 'Identity sealed'}</span> : badge ? <span ref={fit.left as React.RefObject<HTMLSpanElement>} className="absolute left-2.5 top-2.5">{isValidElement(badge) ? cloneElement(badge as React.ReactElement<{ newDays?: number | null; compact?: boolean }>, { newDays: l.newDays, ...(managed && fit.level >= 1 ? { compact: true } : {}) }) : badge}</span> : !seller ? <span ref={fit.left as React.RefObject<HTMLSpanElement>} className="absolute left-2.5 top-2.5 inline-flex"><ListingPill kind="hidden" newDays={l.newDays} compact={managed && fit.level >= 1} /></span> : <span className={cn("absolute left-2.5 top-2.5 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-bold",
           seller ? (l.live ? "bg-[#E8F6EE] text-[#166534]" : "bg-[#FEF3C7] text-[#92400E]") : "bg-background/95 text-foreground")}>
           {badgeLabel}
         </span>}
@@ -169,6 +177,7 @@ export function PublicListingCard({
           {l.hasFinancials ? <Badge tone="green" icon={<FileText className="h-3 w-3" />}>{t("Verified financials")}</Badge>
             : seller && <Badge tone="dashed" icon={<FileText className="h-3 w-3" />}>{t("Verified financials · optional")}</Badge>}
           {!priv && <Badge tone="violet" icon={<Lock className="h-3 w-3" />}>{t("Identity after NDA")}</Badge>}
+          {tier1 && <Tier1Label />}
         </div>
         {priv ? (priv.revenueText && (
           <div className="mt-2.5 flex items-center gap-2">
@@ -230,7 +239,9 @@ export function PublicListingCard({
           </div>
         )}
         <div className="mt-auto flex items-center justify-between gap-2 border-t border-border pt-2 text-[12px] text-muted-foreground" style={{ marginTop: 12 }}>
-          <span className="min-w-0 truncate">{[l.codeName, l.refNo].filter(Boolean).join(" · ")}</span>
+          <span className="min-w-0 truncate">
+            {tier1 ? l.refNo : [l.codeName, l.refNo].filter(Boolean).join(" · ")}
+          </span>
           {onToggleExpand ? (
             <button type="button" onClick={(e) => { e.stopPropagation(); onToggleExpand(); }} className="shrink-0 font-semibold text-foreground hover:underline">
               {expanded ? t("Show less ▴") : t("Show more ▾")}

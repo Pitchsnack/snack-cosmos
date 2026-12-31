@@ -2,6 +2,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { publicExpressionPreview } from "@/lib/tier1-listing";
 import {
   FUNDING_KEYS,
   TAKEOVER_KEYS,
@@ -238,6 +239,12 @@ export type ExpressionCheck = {
   checks: { label: string; labelTh: string; ok: boolean }[];
   contact: Contact;
   days: number;
+  /** Display-only checks: excludes the private exclusion rule and adds no permission. */
+  preview?: {
+    checks: { key: string; label: string; labelTh: string; ok: boolean }[];
+    verified: boolean;
+    dealTypes: string[];
+  };
 };
 /** Buyer: the must-pass rules, checked straight away. Returns no excluded term. */
 export const checkExpression = createServerFn({ method: "POST" })
@@ -264,6 +271,7 @@ export const checkExpression = createServerFn({ method: "POST" })
       })),
       contact: buyer.contact,
       days: c.answerDays,
+      preview: publicExpressionPreview(checks, c, buyer.facts.verified, buyer.dealTypes ?? []),
     };
   });
 

@@ -68,7 +68,7 @@ it("touch taps toggle the information without bubbling to the listing", async ()
   expect(opened).not.toHaveBeenCalled();
 });
 
-async function renderCard(sealed: boolean, withActions = false) {
+async function renderCard(sealed: boolean, withActions = false, ndaBadges = false) {
   await act(async () => {
     root.render(
       <StandardCardOwnerExtras.Provider
@@ -80,6 +80,7 @@ async function renderCard(sealed: boolean, withActions = false) {
       >
         <StandardBrowseCard
           title="Listing title"
+          ndaBadges={ndaBadges}
           refNo="PS-123"
           cover={(children) => <div>{children}</div>}
           figures={[{ label: "Revenue", value: "Not stated" }]}
@@ -128,4 +129,15 @@ it("leaves ordinary cards without a pre-screening pill and retains their last-se
   expect(host.querySelector(".er-stealth-card")).toBeNull();
   expect(host.querySelector(".er-prescreening-pill")).toBeNull();
   expect(host.querySelector(".standard-card-last-login")?.textContent).toBe("Last seen today");
+});
+
+it("uses the gold crown on Required NDA for a sealed card, not an ordinary one", async () => {
+  await renderCard(true, false, true);
+  expect(
+    host.querySelector(".standard-card-status .lucide-crown.er-required-crown"),
+  ).not.toBeNull();
+  expect(host.querySelector(".standard-card-status")?.textContent).toBe("Required NDA");
+  await renderCard(false, false, true);
+  expect(host.querySelector(".standard-card-status .lucide-crown")).toBeNull();
+  expect(host.querySelector(".standard-card-status .lucide-lock")).not.toBeNull();
 });

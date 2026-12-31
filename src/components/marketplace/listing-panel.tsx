@@ -19,6 +19,9 @@ import { useTranslation } from "@/i18n/language";
 import { cn } from "@/lib/utils";
 import { PendingContactButton } from "@/components/marketplace/pending-contact-button";
 import { useSessionContext } from "@/hooks/use-session-context";
+import { Tier1Opportunity } from "@/components/marketplace/tier1-opportunity";
+import { useTier1Listing } from "@/hooks/use-tier1-listing";
+import { operatingSince } from "@/lib/tier1-listing";
 
 export type Teaser = {
   id: string;
@@ -192,32 +195,44 @@ export function Section({ title, children }: { title: string; children: React.Re
   );
 }
 
-export function Row({ k, v }: { k: string; v: React.ReactNode }) {
+export function Row({ k, v, tint }: { k: string; v: React.ReactNode; tint?: boolean }) {
   return (
-    <div className="flex items-center justify-between gap-3 border-b border-border py-1.5 text-[13px] last:border-0">
-      <span className="text-muted-foreground">{k}</span><span className="text-right font-medium">{v}</span>
+    <div
+      className={cn(
+        "flex items-center justify-between gap-3 border-b border-border py-1.5 text-[13px] last:border-0",
+        tint && "er-tier1-tint",
+      )}
+    >
+      <span className="text-muted-foreground">{k}</span>
+      <span className="text-right font-medium">{v}</span>
     </div>
   );
 }
 
-export function KV({ rows }: { rows: [string, React.ReactNode][] }) {
+export function KV({ rows, tint }: { rows: [string, React.ReactNode][]; tint?: string[] }) {
   const shown = rows.filter(([, v]) => v != null && v !== "");
-  return <>{shown.map(([k, v]) => <Row key={k} k={k} v={v} />)}</>;
+  return (
+    <>
+      {shown.map(([k, v]) => (
+        <Row key={k} k={k} v={v} tint={tint?.includes(k)} />
+      ))}
+    </>
+  );
 }
 
 export const BOX = "rounded-[12px] border border-border px-[14px] py-3";
 
-export function DealTerms({ t }: { t: Teaser }) {
+export function DealTerms({ t, tier1 = false }: { t: Teaser; tier1?: boolean }) {
   const { t: tr } = useTranslation();
   const x = t as Teaser & { reason?: string | null; ndaCount?: number | null; loiCount?: number | null };
   const interest = x.ndaCount != null || x.loiCount != null
     ? [x.ndaCount != null && `${x.ndaCount} NDAs`, x.loiCount != null && `${x.loiCount} LOIs`].filter(Boolean).join(" · ")
     : null;
   return (
-    <div className={BOX}>
+    <div className={cn(BOX, tier1 && "er-tier1-facts")}>
       <h4 className="mb-1 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">{tr("Deal terms")}</h4>
-      <KV rows={[
-        [tr("Deal type"), t.dealType ?? null],
+      <KV tint={tier1 ? [tr("Asking price")] : undefined} rows={[
+          [tr("Deal type"), t.dealType ?? null],
         [tr("Asking price"), t.askingPrice != null ? fmtThb(t.askingPrice) : t.priceBand ? tr(t.priceBand.label) : null],
         [tr("Owner handover"), t.handover ?? null],
         [tr("Reason"), x.reason ?? null],
@@ -230,21 +245,22 @@ export function DealTerms({ t }: { t: Teaser }) {
 const STEPS = ["Request NDA", "Seller approves", "Full access", "Exchange contact"];
 
 /** Right panel body for anonymous listings — public read model only. */
-export function ListingDetail({ t, requested, approved, onRequested, advisor, embedded=false }: { embedded?:boolean; t: Teaser; requested?: boolean; approved?: boolean; onRequested?: (id: string, info?: { invitationId: string | null }) => void; advisor?: boolean }) {
+export function ListingDetail({ t, requested, approved, onRequested, advisor, embedded=false, prescreening=true }: { prescreening?: boolean; embedded?:boolean; t: Teaser; requested?: boolean; approved?: boolean; onRequested?: (id: string, info?: { invitationId: string | null }) => void; advisor?: boolean }) {
   const { t: tr } = useTranslation();
   const l = t.listing;
+  const tier1 = useTier1Listing(t.id, prescreening && !advisor && !approved);
   const [more, setMore] = useState(false);
   useEffect(() => setMore(false), [t.id]);
   return (
-    <div className="space-y-5">
-      <PublicListingCard showManaged l={l} deal={t} badge={approved ? <NdaApprovedBadge /> : requested ? <NdaRequestedBadge /> : undefined} />
+    <div className={cn("space-y-5", tier1 && "er-tier1-detail")}>
+      <PublicListingCard showManaged tier1={tier1} l={l} deal={t} badge={approved ? <NdaApprovedBadge /> : requested ? <NdaRequestedBadge /> : undefined} />
       {l.description && (
         <Section title={tr("Business overview")}>
           <p className={cn("text-[13.5px] text-foreground/80", !more && "line-clamp-3")}>{l.description}</p>
           <button type="button" onClick={() => setMore((m) => !m)} className="text-[12.5px] font-semibold hover:underline">{more ? tr("Show less ▴") : tr("Show more ▾")}</button>
         </Section>
       )}
-      {approved ? <div className="grid gap-3 sm:grid-cols-2"><DealTerms t={t} /></div> : <LowerPanel embedded={embedded} t={t} requested={requested} onRequested={onRequested} advisor={advisor} />}
+      {approved ? <div className="grid gap-3 sm:grid-cols-2"><DealTerms t={t} /></div> : <LowerPanel tier1={tier1} embedded={embedded} t={t} requested={requested} onRequested={onRequested} advisor={advisor} />}
     </div>
   );
 }
@@ -272,7 +288,7 @@ export function AdvisorNdaButton({ className }: { className?: string }) {
   );
 }
 
-function LowerPanel({ t, requested, onRequested, advisor, embedded=false }: { embedded?:boolean; t: Teaser; requested?: boolean; onRequested?: (id: string, info?: { invitationId: string | null }) => void; advisor?: boolean }) {
+function LowerPanel({ t, requested, onRequested, advisor, embedded=false, tier1=false }: { tier1?: boolean; embedded?:boolean; t: Teaser; requested?: boolean; onRequested?: (id: string, info?: { invitationId: string | null }) => void; advisor?: boolean }) {
   const { t: tr, language } = useTranslation();
   const l = t.listing;
   const x = t as Teaser & { growthBand?: string | null; ebitdaMargin?: string | null; netCash?: string | null; ndaStatus?: NdaStatus };
@@ -294,22 +310,25 @@ function LowerPanel({ t, requested, onRequested, advisor, embedded=false }: { em
   return (
     <>
       <div className="grid gap-3 sm:grid-cols-2">
-        <DealTerms t={t} />
-        <div className={BOX}>
+        <DealTerms t={t} tier1={tier1} />
+        <div className={cn(BOX, tier1 && "er-tier1-facts")}>
           <h4 className="mb-1 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">{tr("Financials · ranges before NDA")}</h4>
-          <KV rows={[
-            [tr("Revenue FY25"), l.revenueBand],
+          <KV tint={tier1 ? [language === "th" ? "ดำเนินกิจการตั้งแต่" : "Operating since"] : undefined} rows={[
+              [tr("Revenue FY25"), l.revenueBand],
             [tr("Growth"), x.growthBand ?? null],
             [tr("EBITDA margin"), x.ebitdaMargin ?? null],
             [tr("Net cash"), x.netCash ?? null],
-            [tr("Verified by"), l.hasFinancials
+            ...(tier1 ? [
+              [language === "th" ? "ดำเนินกิจการตั้งแต่" : "Operating since", operatingSince(l.yearFounded, new Date().getFullYear(), language === "th")],
+              [language === "th" ? "ขนาดบริษัท" : "Company size", l.employees],
+            ] as [string, React.ReactNode][] : [[tr("Verified by"), l.hasFinancials
               ? <span className="text-[#16A34A]">{tr("✓ PitchSnack analysts")}</span>
-              : <span className="font-normal text-muted-foreground">{tr("Seller-provided, not verified")}</span>],
+              : <span className="font-normal text-muted-foreground">{tr("Seller-provided, not verified")}</span>]] as [string, React.ReactNode][]),
           ]} />
         </div>
       </div>
 
-      {status === "requested" ? (
+      {tier1 ? <Tier1Opportunity listingId={t.id} dealType={t.dealType} action={<NdaButton className="er-tier1-action" listingId={t.id} onRequested={onRequested} sector={l.sector} />} /> : status === "requested" ? (
         <div className={BOX}>
           <h4 className="mb-2 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">{tr("Shown after the seller approves")}</h4>
           <div className="flex flex-wrap gap-1.5">
@@ -333,7 +352,7 @@ function LowerPanel({ t, requested, onRequested, advisor, embedded=false }: { em
         </div>
       )}
 
-      {!embedded&&<section>
+      {!embedded&&!tier1&&<section>
         <h4 className="mb-3 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">{tr("How it works")}</h4>
         <ol className="relative grid grid-cols-4">
           <span className="absolute left-[12.5%] right-[12.5%] top-[7px] h-[2px] bg-[#E5E7EB]" />

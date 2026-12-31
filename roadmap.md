@@ -1,3 +1,9 @@
+# Tier 1 card and buyer listing pop-up (Dec 31)
+- [x] Part A: same-size gold Crown for Required NDA; previous gold accents and Control selection preserved.
+- [x] Part B: scoped public listing pop-up design across Browse, Favourites and NDA Invitations; stored founding/size, own public checks and existing actions; no width/size or access changes.
+- [x] 223 tests pass (50 eligibility/stored-values/pop-up/access, 7 pill/crown, 141 card interactions, 3 dismissal, 22 Browse privacy); TypeScript/build and new-code lint/format/diff checks pass. Inherited lint findings did not increase.
+- Verification limit: no sign-in, browser checks or screenshots; appearance remains unverified in-browser. No packages, stored records or schema changed; not published.
+
 # Eligibility review by PitchSnack (Dec 31)
 - [x] Database: on/off per managed business (Control only, audited), criteria per client, expressions of interest, review chat; no direct access for sellers or buyers.
 - [x] Control My Company: ⋮ menu item with On/Off, two pop-ups, card pill + SEALED, group bar pill and Eligibility criteria.

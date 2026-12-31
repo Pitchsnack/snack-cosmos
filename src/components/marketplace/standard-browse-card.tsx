@@ -1,5 +1,5 @@
 import { useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { ChevronDown, CircleCheck, Clock, EyeOff, FileText, Lock, LockOpen, LogIn } from 'lucide-react';
+import { ChevronDown, CircleCheck, Clock, Crown, EyeOff, FileText, Lock, LockOpen, LogIn } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ManagedBadge, useCoverFit } from '@/components/common/managed-badge';
 import { useTranslation } from '@/i18n/language';
@@ -70,7 +70,7 @@ export function StandardBrowseCard({ title, subtitle, refNo, place, description,
     return () => observer.disconnect();
   }, [expanded, title, subtitle, description, language]);
   const statusLabel = status === 'approved' ? 'NDA approved' : status === 'requested' ? 'NDA requested' : ndaBadges ? 'Required NDA' : 'Name hidden';
-  const StatusIcon = status === 'approved' ? LockOpen : status === 'requested' ? Clock : ndaBadges ? Lock : EyeOff;
+  const StatusIcon = status === 'approved' ? LockOpen : status === 'requested' ? Clock : ndaBadges ? (sealed ? Crown : Lock) : EyeOff;
   const statusTip = newDays != null ? `${t(statusLabel)} · ${t('New, listed')} ${newDays} ${t(newDays === 1 ? 'day ago' : 'days ago')}` : t(statusLabel);
   const figure = (f: StandardFigure, highlight = false) => <dl className={cn('standard-card-cell', highlight && !!f.value && 'standard-card-fit')}>
     <dt title={t(f.label)}>{t(f.label)}</dt><dd>{f.node ?? <span className={cn('standard-card-value', !f.value && 'standard-card-empty')} title={[f.value, f.second].filter(Boolean).join(' · ') || undefined}>{f.value || t('Not stated')}</span>}{f.second && <span className="standard-card-second" title={f.second}>{f.second}</span>}</dd>
@@ -95,7 +95,7 @@ export function StandardBrowseCard({ title, subtitle, refNo, place, description,
           {ownerStatus
             ? ownerStatusOnCover && <span ref={coverFit.left as React.RefObject<HTMLSpanElement>} className="standard-card-status standard-card-owner-status" data-status={ownerStatus}>{t(OWNER_STATUS_LABEL[ownerStatus])}</span>
             : !hideStatus && <span ref={coverFit.left as React.RefObject<HTMLSpanElement>} className={cn('standard-card-status', `standard-card-status-${status}`, ndaBadges && status !== 'approved' && 'standard-card-status-nda')} title={statusTip}>
-              <StatusIcon aria-hidden /><span>{t(statusLabel)}</span>{newDays != null && <span className="standard-card-new">{t('NEW')}</span>}
+              <StatusIcon aria-hidden className={sealed && ndaBadges && status === 'hidden' ? 'er-required-crown' : undefined} /><span>{t(statusLabel)}</span>{newDays != null && <span className="standard-card-new">{t('NEW')}</span>}
             </span>}
           {!hideRef && <span className="standard-card-ref" title={[refNo, place].filter(Boolean).join(' · ')}><span className="standard-card-ref-no">{refNo}</span>{place && <><span className="standard-card-ref-no">&nbsp;·&nbsp;</span><span className="standard-card-ref-place">{place}</span></>}</span>}
           <div ref={coverFit.right} className="standard-card-tools">{managed && <ManagedBadge size="sm" hatOnly={coverFit.level >= 1} />}{!ownerStatus && topRight}</div>

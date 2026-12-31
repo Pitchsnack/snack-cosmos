@@ -1,5 +1,7 @@
 import { browsePage } from "@/lib/browse-pagination";
 import { BuyerEligibilityMarks } from "@/components/eligibility/eligibility-ui";
+import { Tier1Label } from "@/components/marketplace/tier1-opportunity";
+import { useTier1Listing } from "@/hooks/use-tier1-listing";
 import { BrowseCount, BrowsePagination } from "@/components/shared/browse-pagination";
 import { useBrowsePagination, usePageSelection } from "@/hooks/use-browse-pagination";
 import { StandardListingCard } from "@/components/marketplace/standard-listing-card";
@@ -603,6 +605,7 @@ function PublicPanel({
   const [busy, setBusy] = useState(false);
   const l = f.listing;
   const name = l.codeName || l.refNo || t("This listing");
+  const tier1 = useTier1Listing(f.id, f.status !== "approved");
   const chip =
     f.status === "approved" ? (
       <ApprovedBadge />
@@ -644,6 +647,7 @@ function PublicPanel({
       <div className="flex shrink-0 gap-2">
         <SaveButton saved={savedIds.has(f.id)} onClick={() => toggleSave(f.id)} />
         <NdaButton
+          className={tier1 ? "er-tier1-action" : undefined}
           listingId={f.id}
           onRequested={(_, info) => onSent(name, info?.invitationId ?? null)}
         />
@@ -651,8 +655,14 @@ function PublicPanel({
     );
   return (
     <>
-      <div className="flex items-center justify-between gap-3 border-b border-border px-5 py-3 pr-12">
+      <div
+        className={cn(
+          "flex items-center justify-between gap-3 border-b border-border px-5 py-3 pr-12",
+          tier1 && "er-tier1-header",
+        )}
+      >
         <div className="flex min-w-0 items-center gap-3">
+          {tier1 && <Tier1Label />}
           <SectorArt
             art={l.coverArt ?? l.sector}
             sector={l.sector}
@@ -661,7 +671,9 @@ function PublicPanel({
           />
           <div className="min-w-0">
             <div className="truncate text-[18px] font-bold leading-tight">
-              {l.codeName || l.headline || l.refNo}
+              {tier1
+                ? [l.codeName, l.refNo].filter(Boolean).join(" · ")
+                : l.codeName || l.headline || l.refNo}
             </div>
             <div className="mt-1 flex min-w-0 items-center gap-2">
               {chip}

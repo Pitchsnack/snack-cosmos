@@ -141,13 +141,14 @@ export type Buyer = {
   type: string;
   ref: string | null;
   facts: BuyerFacts;
+  dealTypes?: string[];
   contact: Contact;
 };
 /** The buyer's own profile facts the must-pass rules read, and their contact details. */
 export async function buyerOf(sb: Sb, userId: string, investorId?: string | null): Promise<Buyer> {
   let bq = sb
     .from("buyer_profiles")
-    .select("user_id, investor_id, ref_no, contact_number, people, sectors, legal_name")
+    .select("user_id, investor_id, ref_no, contact_number, people, sectors, legal_name, deal_types")
     .eq("user_id", userId);
   bq = investorId ? bq.eq("investor_id", investorId) : bq.order("is_primary", { ascending: false });
   const [{ data: bps }, { data: u }] = await Promise.all([
@@ -185,6 +186,7 @@ export async function buyerOf(sb: Sb, userId: string, investorId?: string | null
     name: i?.investor_name || i?.legal_name || bp?.legal_name || "Buyer",
     type: typeName(i?.investor_type, i?.acts_for_types),
     ref: bp?.ref_no ?? null,
+    dealTypes: Array.isArray(bp?.deal_types) ? bp.deal_types : [],
     facts: {
       verified,
       type: i?.investor_type ?? null,

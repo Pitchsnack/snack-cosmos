@@ -1,5 +1,7 @@
 import { BrowseCount, BrowsePagination } from "@/components/shared/browse-pagination";
 import { BuyerEligibilityMarks } from "@/components/eligibility/eligibility-ui";
+import { Tier1Label } from "@/components/marketplace/tier1-opportunity";
+import { useTier1Listing } from "@/hooks/use-tier1-listing";
 import { useBrowsePagination, usePageSelection } from "@/hooks/use-browse-pagination";
 import { browsePage } from "@/lib/browse-pagination";
 import { StandardListingCard } from "@/components/marketplace/standard-listing-card";
@@ -653,6 +655,7 @@ function BrowsePanel({
   onRequested: (id: string, info?: { invitationId: string | null }) => void;
 }) {
   const { t: tr } = useTranslation();
+  const tier1 = useTier1Listing(t.id, !ownOnly && nda !== "approved");
   const datesFn = useServerFn(myNdaRequestDates);
   const { data: dates } = useQuery({
     queryKey: ["pipeline", "nda-dates"],
@@ -700,19 +703,26 @@ function BrowsePanel({
       )}
     >
       <SaveButton saved={saved} onClick={onToggleSave} />
-      <NdaButton listingId={t.id} onRequested={onRequested} sector={t.listing.sector} />
+      <NdaButton
+        className={tier1 ? "er-tier1-action" : undefined}
+        listingId={t.id}
+        onRequested={onRequested}
+        sector={t.listing.sector}
+      />
     </div>
   );
   return (
     <>
       <div
-        className={
+        className={cn(
+          tier1 && "er-tier1-header",
           close
             ? POPUP_HEAD
-            : "flex shrink-0 items-center justify-between gap-3 border-b border-border px-5 py-3 pr-12"
-        }
+            : "flex shrink-0 items-center justify-between gap-3 border-b border-border px-5 py-3 pr-12",
+        )}
       >
         <div className={cn("flex min-w-0 items-center gap-2", close && POPUP_LEFT)}>
+          {tier1 && <Tier1Label />}
           <span className={cn("min-w-0 truncate text-sm font-semibold", close && POPUP_NAME)}>
             {[t.listing.codeName, t.listing.refNo].filter(Boolean).join(" · ")}
           </span>
@@ -749,6 +759,7 @@ function BrowsePanel({
         {match && <MatchBox side="buyer" criteria={match} />}
         <ListingDetail
           t={t}
+          prescreening={!ownOnly}
           requested={nda === "requested"}
           approved={nda === "approved"}
           onRequested={onRequested}

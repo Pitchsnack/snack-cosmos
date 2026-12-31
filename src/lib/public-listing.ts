@@ -46,6 +46,8 @@ export interface PublicListing {
   revenueBand: string | null;
   location: string | null;
   typeFounded: string | null;
+  /** Seller's public Founded & size answer; no identity or exact financials. */
+  yearFounded?: number | null;
   employees: string | null;
   certifications: string[];
   sector: string | null;
@@ -507,6 +509,7 @@ export function buildPublicListing(
     revenueBand: revenueBand(s.last_year_revenue),
     location: provinceOnly(s.city, s.headquarters),
     typeFounded: [typ, dec ? `Founded ${dec}` : null].filter(Boolean).join(" · ") || null,
+    yearFounded: s.year_founded ?? null,
     employees: employeesBand(s.company_size),
     certifications: certificationsOf(s),
     sector: s.sector ?? null,

@@ -26,6 +26,12 @@
   --er-gold-pill: linear-gradient(90deg, #f7e3a1, #e2b94f);
   --er-gold-ink: #2b1f00;
   --er-gold-shadow: 0 10px 28px rgba(184, 134, 43, 0.28);
+  --er-gold: #f3d98b;
+  --er-gold-strong: #e2b94f;
+  --er-gold-edge: #e2c26a;
+  --er-tier1-header: linear-gradient(90deg, #0b0d12, #1c212c);
+  --er-tier1-shadow: 0 18px 50px rgba(184, 134, 43, 0.35);
+  --er-tier1-button-edge: #4a5262;
   --er-stealth-fade: linear-gradient(
     180deg,
     rgba(0, 0, 0, 0.25),
@@ -485,4 +491,249 @@
 }
 .nda-step > .er-pill {
   align-self: flex-start;
+}
+
+/* Tier 1 public listing details only. The hosts retain all width/height limits. */
+.er-stealth-card .er-required-crown {
+  color: var(--er-gold);
+}
+[role="dialog"]:has(.er-tier1-detail) {
+  border: 1px solid transparent;
+  background:
+    linear-gradient(var(--background), var(--background)) padding-box,
+    var(--er-gold-border) border-box;
+  box-shadow: var(--er-tier1-shadow);
+}
+.er-tier1-header {
+  background: var(--er-tier1-header);
+  color: var(--er-gold);
+  border-bottom-color: transparent;
+}
+.er-tier1-header button[aria-pressed] {
+  background: transparent;
+  color: var(--er-stealth-white);
+  border-color: var(--er-tier1-button-edge);
+}
+.er-tier1-header > button,
+[role="dialog"]:has(.er-tier1-detail) > button {
+  color: var(--er-stealth-label);
+}
+.er-tier1-header > button:hover,
+[role="dialog"]:has(.er-tier1-detail) > button:hover {
+  background: var(--er-stealth-box);
+  color: var(--er-stealth-white);
+}
+.er-tier1-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border-radius: 999px;
+  padding: 3px 10px;
+  background: var(--er-gold-pill);
+  color: var(--er-gold-ink);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.35;
+  flex-shrink: 0;
+}
+.er-tier1-label svg {
+  width: 13px;
+  height: 13px;
+  flex: none;
+}
+.er-tier1-action,
+.er-tier1-header .er-tier1-action {
+  background: var(--er-gold-pill);
+  border-color: var(--er-gold-strong);
+  color: var(--er-gold-ink);
+}
+.er-tier1-action:hover,
+.er-tier1-header .er-tier1-action:hover {
+  background: var(--er-gold-pill);
+  color: var(--er-gold-ink);
+}
+.er-tier1-sealed {
+  background: var(--er-stealth-nda);
+  color: var(--er-gold);
+  border-radius: 999px;
+  padding: 3px 9px;
+  gap: 4px;
+  font-size: 10.5px;
+  font-weight: 700;
+}
+.er-tier1-sealed svg {
+  width: 12px;
+  height: 12px;
+}
+.er-tier1-cover-stamp {
+  position: absolute;
+  right: 16px;
+  bottom: 14px;
+  pointer-events: none;
+  color: var(--er-gold);
+  background: var(--er-stealth-nda);
+  border: 2px solid var(--er-gold);
+  border-radius: 8px;
+  padding: 1px 12px;
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  transform: rotate(-6deg);
+}
+.er-tier1-facts {
+  border-color: var(--er-gold-edge);
+  box-shadow: inset 3px 0 0 var(--er-gold-strong);
+}
+.er-tier1-facts .er-tier1-tint {
+  background: var(--er-stealth-price);
+  margin-inline: -14px;
+  padding-inline: 14px;
+}
+.er-tier1-opportunity {
+  background: var(--er-tier1-header);
+  color: var(--er-stealth-value);
+  border-radius: 14px;
+  padding: 18px;
+}
+.er-tier1-opportunity h3 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  color: var(--er-gold);
+  font-size: 18px;
+  font-weight: 700;
+}
+.er-tier1-opportunity h3 small {
+  color: var(--er-stealth-label);
+  font-size: 13px;
+  font-weight: 500;
+}
+.er-tier1-crown {
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  border-radius: 10px;
+  background: var(--er-gold-pill);
+  color: var(--er-gold-ink);
+}
+.er-tier1-crown svg {
+  width: 20px;
+  height: 20px;
+}
+.er-tier1-opportunity > p {
+  margin: 6px 0 14px;
+  font-size: 14px;
+  color: var(--er-stealth-label);
+}
+.er-tier1-access-steps {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  list-style: none;
+  margin: 0 0 14px;
+  padding: 0;
+}
+.er-tier1-access-steps li,
+.er-tier1-mini {
+  min-width: 0;
+  background: var(--er-stealth-box);
+  border: 1px solid var(--er-stealth-line);
+  border-radius: 12px;
+  padding: 10px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.er-tier1-access-steps li > span {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--er-gold-strong);
+  color: var(--er-gold-ink);
+  font-weight: 800;
+  margin-bottom: 6px;
+}
+.er-tier1-access-steps b {
+  display: block;
+  font-size: 14px;
+}
+.er-tier1-access-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.er-tier1-mini {
+  padding: 12px;
+  font-size: 14px;
+}
+.er-tier1-mini h4 {
+  color: var(--er-gold);
+  font-size: 13px;
+  font-weight: 700;
+  text-transform: uppercase;
+  margin-bottom: 8px;
+}
+.er-tier1-mini ul {
+  margin: 0;
+  padding-left: 18px;
+}
+.er-tier1-mini .er-tier1-checks {
+  list-style: none;
+  padding: 0;
+}
+.er-tier1-checks li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding-block: 3px;
+}
+.er-tier1-checks li > span {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  flex: none;
+  border-radius: 50%;
+  font-size: 11px;
+  background: var(--er-stealth-sector);
+}
+.er-tier1-checks [data-result="pass"] > span {
+  background: var(--er-green-bg);
+  color: var(--er-green);
+}
+.er-tier1-checks [data-result="fail"] > span {
+  background: var(--er-red-bg);
+  color: var(--er-red);
+}
+.er-tier1-mini a {
+  color: var(--er-gold);
+  text-decoration: underline;
+}
+.er-tier1-opportunity footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 14px;
+}
+.er-tier1-opportunity footer > span {
+  color: var(--er-stealth-label);
+  font-size: 13px;
+}
+@media (max-width: 640px) {
+  .er-tier1-access-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .er-tier1-access-steps {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .er-tier1-header .er-tier1-label {
+    white-space: normal;
+    flex-shrink: 1;
+  }
 }
