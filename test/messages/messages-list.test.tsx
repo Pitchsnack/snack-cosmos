@@ -1128,3 +1128,4 @@ describe("Archive", () => {
     expect(row(key(3)).getAttribute("aria-current")).toBe("true");
   });
 });
+vi.mock("@/lib/eligibility-review.functions", async () => (await import("../eligibility/functions-mock")).default);

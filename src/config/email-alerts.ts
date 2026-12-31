@@ -253,6 +253,27 @@ export const EMAIL_ALERTS: AlertDef[] = [
       { subject: "{firm} declined your enquiry", title: "{firm} declined your enquiry", body: "{firm} declined your enquiry about {service}: {reason}. Other firms on PitchSnack can help.", button: "Find another firm" },
       { subject: "{firm} declined your enquiry", title: "{firm} declined your enquiry", body: "{firm} declined your enquiry about {service}: {reason}. Other firms on PitchSnack can help.", button: "Find another firm" }),
   },
+  {
+    key: "eligibility_declined", n: 22, group: "NDA", name: "Eligibility review: not taken forward", icon: "ban", color: "#B91C1C", wired: true,
+    placeholders: ["{listing}", "{review}"],
+    buyer: v("PitchSnack declines a buyer's expression of interest", BUYER_TO, "NDA Invitations", "/marketplace/pipeline/invitations?open={review}",
+      { subject: "Your expression of interest wasn't taken forward", title: "Your expression of interest wasn't taken forward", body: "Thank you for your interest in {listing}. After PitchSnack's eligibility review, this opportunity isn't a match for your profile right now, so your request won't be passed to the seller. You can keep browsing other listings, or update your buyer profile and try again later.", button: "Browse listings" },
+      { subject: "การแสดงความสนใจของคุณไม่ได้ดำเนินการต่อ", title: "การแสดงความสนใจของคุณไม่ได้ดำเนินการต่อ", body: "ขอบคุณที่สนใจ {listing} หลังจากการตรวจสอบคุณสมบัติโดย PitchSnack โอกาสนี้ยังไม่ตรงกับโปรไฟล์ของคุณในขณะนี้ คำขอของคุณจึงจะไม่ถูกส่งต่อให้ผู้ขาย คุณสามารถดูรายการธุรกิจอื่นต่อ หรืออัปเดตโปรไฟล์ผู้ซื้อแล้วลองใหม่อีกครั้งภายหลัง", button: "ดูรายการธุรกิจ" }),
+  },
+  {
+    key: "eligibility_passed", n: 23, group: "NDA", name: "Eligibility review: passed", icon: "check", color: "#1E2A4A", wired: true,
+    placeholders: ["{listing}", "{review}"],
+    buyer: v("PitchSnack passes a buyer to the seller", BUYER_TO, "NDA Invitations", "/marketplace/pipeline/invitations?open={review}",
+      { subject: "You passed PitchSnack's eligibility review", title: "You passed PitchSnack's eligibility review", body: "Good news: you passed the eligibility review for {listing}. Your signed NDA has been sent to the seller. Once the seller approves it, you'll see the company name and full details. We'll let you know as soon as they reply.", button: "View request" },
+      { subject: "คุณผ่านการตรวจสอบคุณสมบัติโดย PitchSnack", title: "คุณผ่านการตรวจสอบคุณสมบัติโดย PitchSnack", body: "ข่าวดี คุณผ่านการตรวจสอบคุณสมบัติสำหรับ {listing} แล้ว NDA ที่คุณลงนามถูกส่งให้ผู้ขายแล้ว เมื่อผู้ขายอนุมัติ คุณจะเห็นชื่อบริษัทและรายละเอียดทั้งหมด เราจะแจ้งให้คุณทราบทันทีที่ผู้ขายตอบกลับ", button: "ดูคำขอ" }),
+  },
+  {
+    key: "eligibility_more_info", n: 24, group: "NDA", name: "Eligibility review: more information", icon: "inbox", color: "#B45309", wired: true,
+    placeholders: ["{listing}", "{question}", "{review}"],
+    buyer: v("PitchSnack asks a buyer for more information", BUYER_TO, "NDA Invitations", "/marketplace/pipeline/invitations?open={review}",
+      { subject: "PitchSnack needs a little more information", title: "PitchSnack needs a little more information", body: "To finish the eligibility review for {listing}, we need more information: {question} Please reply within 5 business days.", button: "Reply" },
+      { subject: "PitchSnack ขอข้อมูลเพิ่มเติม", title: "PitchSnack ขอข้อมูลเพิ่มเติม", body: "เพื่อให้การตรวจสอบคุณสมบัติสำหรับ {listing} เสร็จสมบูรณ์ เราต้องการข้อมูลเพิ่มเติม: {question} กรุณาตอบกลับภายใน 5 วันทำการ", button: "ตอบกลับ" }),
+  },
 ];
 export const ALERT_BY_KEY = Object.fromEntries(EMAIL_ALERTS.map((a) => [a.key, a])) as Record<string, AlertDef>;
 

@@ -406,3 +406,4 @@ describe("Control My Company profile details", () => {
     expect(placeholders()).toHaveLength(1);
   });
 });
+vi.mock("@/lib/eligibility-review.functions", async () => (await import("../eligibility/functions-mock")).default);

@@ -1,5 +1,5 @@
 import { useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { ChevronDown, CircleCheck, Clock, EyeOff, FileText, Lock, LockOpen, LogIn } from 'lucide-react';
+import { ChevronDown, CircleCheck, Clock, EyeOff, FileText, Lock, LockOpen, LogIn, ShieldCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ManagedBadge, useCoverFit } from '@/components/common/managed-badge';
 import { useTranslation } from '@/i18n/language';
@@ -14,7 +14,7 @@ import { statsReserve, viewedWords, type CardStats } from '@/lib/card-stats';
 import { StandardCardOwnerExtras } from "./standard-card-owner-extras";
 
 export type StandardFigure = { label: string; value?: string | null; second?: string | null; /** Replaces the value text (e.g. a value with a "+n" badge). */ node?: ReactNode };
-export function StandardBrowseCard({ title, subtitle, refNo, place, description, cover, status = 'hidden', hideStatus, newDays, managed, topRight, badges, figures, fit, focusRow, descriptionContent, afterName, beforeName, figureLabel, footerDate, textRow, more, selected, onOpen, className, sourceType, tag, lastLogin, lastLoginTooltip, hideRef, subtitleContent, titleContent, defaultExpanded, style, ownerStatus, ownerStatusOnCover = true, ndaBadges, stats, viewed }: {
+export function StandardBrowseCard({ title, subtitle, refNo, place, description, cover, status = 'hidden', hideStatus, newDays, managed, topRight, badges, figures, fit, focusRow, descriptionContent, afterName, beforeName, figureLabel, footerDate, textRow, more, selected, onOpen, className, sourceType, tag, lastLogin, lastLoginTooltip, hideRef, subtitleContent, titleContent, defaultExpanded, style, ownerStatus, ownerStatusOnCover = true, ndaBadges, stats, viewed, sealed }: {
   title: string; subtitle?: string; refNo: string; place?: string | null; description?: string | null;
   cover: (children: ReactNode) => ReactNode; status?: CardNdaStatus; newDays?: number | null; managed?: boolean;
   topRight?: ReactNode; badges?: { label: string; financial?: boolean }[]; figures: StandardFigure[];
@@ -38,6 +38,8 @@ export function StandardBrowseCard({ title, subtitle, refNo, place, description,
   stats?: CardStats;
   /** Browse pages only: the day this person last opened the card (no NDA). Greys the text and the cover's NDA and green pills. */
   viewed?: string | undefined;
+  /** Eligibility review by PitchSnack: a navy pill on the cover and SEALED across the body. */
+  sealed?: { label: string; note?: string } | null | undefined;
 }) {
   const { t, language } = useTranslation();
   const ownerExtras = useContext(StandardCardOwnerExtras);
@@ -99,9 +101,11 @@ export function StandardBrowseCard({ title, subtitle, refNo, place, description,
         </div>
         {!!badges?.length && <div className="standard-card-badges" style={stats ? { maxWidth: `calc(100% - ${10 + statsReserve(stats)}px)` } : undefined}>{badges.map((b) => <span key={b.label} className="standard-card-badge">{b.financial ? <FileText aria-hidden /> : <CircleCheck aria-hidden />}{t(b.label)}</span>)}</div>}
         {stats && <CardStatsPill stats={stats} />}
+        {sealed && <div className="er-cover-pills"><span className="er-pill er-pill-navy"><ShieldCheck aria-hidden /><span>{sealed.label}</span></span>{sealed.note && <span className="er-pill er-pill-amber"><span>{sealed.note}</span></span>}</div>}
       </>)}
     </div>
-    <div className="standard-card-body" id={id}>
+    <div className={cn("standard-card-body", sealed && "er-sealed")} id={id}>
+      {sealed && <span aria-hidden className="er-watermark">SEALED</span>}
       <div ref={textBox} className={cn('standard-card-text', (afterName || ownerExtras?.afterName) && 'standard-card-text-with-after')} data-card-text>
       {beforeName}
       <div ref={nameRow} className={cn('standard-card-name', subtitle && 'standard-card-private-name')}>

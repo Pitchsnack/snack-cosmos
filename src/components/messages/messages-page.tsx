@@ -1,4 +1,5 @@
 import { useControlClients } from "@/hooks/use-control-clients";
+import { ControlEligibilityChats } from "@/components/eligibility/control-eligibility-chats";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -292,6 +293,7 @@ export function MessagesPage({ adminView = false }: { adminView?: boolean }) {
             </div>
           )}
           <div className="flex-1 space-y-0.5 overflow-y-auto p-2">
+            {!adminView && !archView && as === "seller" && <ControlEligibilityChats />}
             {archView && (
               <div role="group" aria-label={tr("Archived")} data-archived-view>
                 <div className="px-[14px] pb-1 pt-3 text-[11.5px] font-bold uppercase tracking-[.05em] text-[#6B7280]">{tr("Archived · {n}").replace("{n}", String(archived.length))}</div>

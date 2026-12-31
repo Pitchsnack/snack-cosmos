@@ -189,6 +189,11 @@ export const requestNda = createServerFn({ method: "POST" })
     const orgRows=(await orgInvitations(context.userId,[hp.id])).rows;
     const invRow = orgRows.find((r) => (!data.invitationId||r.inv.id===data.invitationId)&&(data.invitationId||!data.investorId||r.inv.investor_id===data.investorId)&&(r.status === "new" || r.status === "viewed" || r.status === "not_interested")) ?? null;
     if(data.invitationId&&!invRow)throw new Error('This NDA has changed. The list is up to date.');
+    // Eligibility review by PitchSnack: without a Connect invitation the buyer expresses interest first, and the NDA request is made only when Control passes them.
+    if (!invRow) {
+      const { data: gate } = await sb.from("startups").select("eligibility_review_enabled, run_by").eq("id", hp.startup_id).maybeSingle();
+      if (gate?.eligibility_review_enabled && gate.run_by === "pitchsnack") throw new Error("This listing has an eligibility review by PitchSnack. Express interest from Browse listings.");
+    }
     if (!invRow) {
       const cap = valueCap(await planAccess(context.userId));
       const ask = thbOf(hp.live as never);

@@ -1,4 +1,5 @@
 import { fmtThb } from "@/lib/asking-price";
+import { ExpressInterestButton, UnderReviewTag, useListingEligibility } from "@/components/eligibility/eligibility-ui";
 import { usePlanStrip, requestLock } from "@/components/marketplace/plan-strip";
 import { ListingPill } from "@/components/hidden-profile/public-listing-card";
 import { useEffect, useState } from "react";
@@ -96,8 +97,9 @@ export function useNdaStatuses() {
   return useQuery({ queryKey: ["pipeline", "nda-statuses"], queryFn: () => fn() });
 }
 
-export function NdaButton({ className, listingId, onRequested }: { className?: string; listingId: string; onRequested?: (id: string, info?: { invitationId: string | null }) => void }) {
+export function NdaButton({ className, listingId, onRequested, sector }: { className?: string; listingId: string; onRequested?: (id: string, info?: { invitationId: string | null }) => void; sector?: string | null }) {
   const { t } = useTranslation();
+  const eligibility = useListingEligibility().data?.[listingId];
   const { data } = useMyVerification();
   const { data: statuses } = useNdaStatuses();
   const req = useServerFn(requestNda);
@@ -126,6 +128,11 @@ export function NdaButton({ className, listingId, onRequested }: { className?: s
   // An invitation still New or Viewed opens Request NDA on any plan.
   const planLock = invited?.includes(listingId) ? null : requestLock(strip);
   const locked = !data?.verified;
+  // Eligibility review by PitchSnack: Express interest replaces Request NDA. A Connect invitation skips the review.
+  if (eligibility && (!st || st === "declined") && !invited?.includes(listingId)) {
+    if (eligibility.mine && (eligibility.mine.status === "pending" || eligibility.mine.status === "more_info")) return <UnderReviewTag info={eligibility} className={className} />;
+    if (eligibility.on) return <ExpressInterestButton listingId={listingId} info={eligibility} sector={sector} className={className} />;
+  }
   if (st && st !== "declined") {
     return (
       <span className={cn("inline-flex h-[34px] items-center rounded-md border px-3 text-sm font-medium text-muted-foreground", className)}>
@@ -322,7 +329,7 @@ function LowerPanel({ t, requested, onRequested, advisor, embedded=false }: { em
             <div className="text-sm font-bold text-[#78350F]">{tr("Request the NDA to unlock")}</div>
             <p className="mt-0.5 text-[12.5px] text-[#92400E]">{unlockList.join(" · ")}</p>
           </div>
-          {advisor ? <AdvisorNdaButton /> : <NdaButton listingId={t.id} onRequested={onRequested} />}
+          {advisor ? <AdvisorNdaButton /> : <NdaButton listingId={t.id} onRequested={onRequested} sector={t.listing.sector} />}
         </div>
       )}
 

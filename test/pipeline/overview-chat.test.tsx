@@ -166,3 +166,4 @@ it.each(["a", "c", "e"])(
     expect(close).toHaveBeenCalledOnce();
   },
 );
+vi.mock("@/lib/eligibility-review.functions", async () => (await import("../eligibility/functions-mock")).default);

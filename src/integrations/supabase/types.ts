@@ -1837,6 +1837,69 @@ export type Database = {
           },
         ]
       }
+      client_eligibility_criteria: {
+        Row: {
+          answer_days: number
+          buyer_types: string[]
+          buyer_types_enabled: boolean
+          client_id: string
+          client_kind: string
+          exclude_enabled: boolean
+          exclude_terms: string
+          geographies: string[]
+          geography_enabled: boolean
+          min_ticket_band: string | null
+          min_ticket_enabled: boolean
+          require_verified: boolean
+          reviewer_member_id: string | null
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          answer_days?: number
+          buyer_types?: string[]
+          buyer_types_enabled?: boolean
+          client_id: string
+          client_kind: string
+          exclude_enabled?: boolean
+          exclude_terms?: string
+          geographies?: string[]
+          geography_enabled?: boolean
+          min_ticket_band?: string | null
+          min_ticket_enabled?: boolean
+          require_verified?: boolean
+          reviewer_member_id?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          answer_days?: number
+          buyer_types?: string[]
+          buyer_types_enabled?: boolean
+          client_id?: string
+          client_kind?: string
+          exclude_enabled?: boolean
+          exclude_terms?: string
+          geographies?: string[]
+          geography_enabled?: boolean
+          min_ticket_band?: string | null
+          min_ticket_enabled?: boolean
+          require_verified?: boolean
+          reviewer_member_id?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "client_eligibility_criteria_reviewer_member_id_fkey"
+            columns: ["reviewer_member_id"]
+            isOneToOne: false
+            referencedRelation: "team_members"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       company_director_th: {
         Row: {
           company_info_id: string
@@ -3690,6 +3753,196 @@ export type Database = {
             columns: ["updated_by_user_id"]
             isOneToOne: false
             referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      eligibility_review_messages: {
+        Row: {
+          body: string
+          created_at: string
+          from_team: boolean
+          id: string
+          kind: string
+          review_id: string
+          sender_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          body: string
+          created_at?: string
+          from_team?: boolean
+          id?: string
+          kind?: string
+          review_id: string
+          sender_id?: string | null
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          from_team?: boolean
+          id?: string
+          kind?: string
+          review_id?: string
+          sender_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "eligibility_review_messages_review_id_fkey"
+            columns: ["review_id"]
+            isOneToOne: false
+            referencedRelation: "eligibility_reviews"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      eligibility_review_reads: {
+        Row: {
+          read_at: string
+          review_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          read_at?: string
+          review_id: string
+          user_id: string
+        }
+        Update: {
+          read_at?: string
+          review_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "eligibility_review_reads_review_id_fkey"
+            columns: ["review_id"]
+            isOneToOne: false
+            referencedRelation: "eligibility_reviews"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      eligibility_reviews: {
+        Row: {
+          alt_contact: Json | null
+          answer_days: number
+          auto_checks: NonNullable<Json>
+          buyer_user_id: string
+          client_id: string | null
+          client_kind: string | null
+          client_note: string | null
+          created_at: string
+          decided_at: string | null
+          decided_by: string | null
+          due_at: string
+          funding: string
+          hidden_profile_id: string
+          id: string
+          investor_id: string | null
+          nda_consent: string | null
+          paused_at: string | null
+          pipeline_id: string | null
+          question_text: string | null
+          ref_no: string
+          reviewer_member_id: string | null
+          startup_id: string
+          status: string
+          submitted_at: string
+          takeover: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          alt_contact?: Json | null
+          answer_days?: number
+          auto_checks?: NonNullable<Json>
+          buyer_user_id: string
+          client_id?: string | null
+          client_kind?: string | null
+          client_note?: string | null
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          due_at: string
+          funding: string
+          hidden_profile_id: string
+          id?: string
+          investor_id?: string | null
+          nda_consent?: string | null
+          paused_at?: string | null
+          pipeline_id?: string | null
+          question_text?: string | null
+          ref_no?: string
+          reviewer_member_id?: string | null
+          startup_id: string
+          status?: string
+          submitted_at?: string
+          takeover: string
+          updated_at?: string
+        }
+        Update: {
+          alt_contact?: Json | null
+          answer_days?: number
+          auto_checks?: NonNullable<Json>
+          buyer_user_id?: string
+          client_id?: string | null
+          client_kind?: string | null
+          client_note?: string | null
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          due_at?: string
+          funding?: string
+          hidden_profile_id?: string
+          id?: string
+          investor_id?: string | null
+          nda_consent?: string | null
+          paused_at?: string | null
+          pipeline_id?: string | null
+          question_text?: string | null
+          ref_no?: string
+          reviewer_member_id?: string | null
+          startup_id?: string
+          status?: string
+          submitted_at?: string
+          takeover?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "eligibility_reviews_hidden_profile_id_fkey"
+            columns: ["hidden_profile_id"]
+            isOneToOne: false
+            referencedRelation: "hidden_profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "eligibility_reviews_investor_id_fkey"
+            columns: ["investor_id"]
+            isOneToOne: false
+            referencedRelation: "investors"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "eligibility_reviews_pipeline_id_fkey"
+            columns: ["pipeline_id"]
+            isOneToOne: false
+            referencedRelation: "deal_pipelines"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "eligibility_reviews_reviewer_member_id_fkey"
+            columns: ["reviewer_member_id"]
+            isOneToOne: false
+            referencedRelation: "team_members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "eligibility_reviews_startup_id_fkey"
+            columns: ["startup_id"]
+            isOneToOne: false
+            referencedRelation: "startups"
             referencedColumns: ["id"]
           },
         ]
@@ -7813,6 +8066,9 @@ export type Database = {
           contact_number: string | null
           created_at: string
           created_by: string | null
+          eligibility_review_enabled: boolean
+          eligibility_review_updated_at: string | null
+          eligibility_review_updated_by: string | null
           email: string | null
           english_name: string | null
           headquarters: string | null
@@ -7890,6 +8146,9 @@ export type Database = {
           contact_number?: string | null
           created_at?: string
           created_by?: string | null
+          eligibility_review_enabled?: boolean
+          eligibility_review_updated_at?: string | null
+          eligibility_review_updated_by?: string | null
           email?: string | null
           english_name?: string | null
           headquarters?: string | null
@@ -7966,6 +8225,9 @@ export type Database = {
           contact_number?: string | null
           created_at?: string
           created_by?: string | null
+          eligibility_review_enabled?: boolean
+          eligibility_review_updated_at?: string | null
+          eligibility_review_updated_by?: string | null
           email?: string | null
           english_name?: string | null
           headquarters?: string | null
@@ -9502,6 +9764,20 @@ export type Database = {
       discovery_record_view: {
         Args: { _id: string; _kind: string }
         Returns: undefined
+      }
+      eligibility_review_decide: {
+        Args: {
+          _action: string
+          _actor: string
+          _id: string
+          _note?: string
+          _question?: string
+        }
+        Returns: Json
+      }
+      eligibility_review_set: {
+        Args: { _on: boolean; _startup: string }
+        Returns: boolean
       }
       fn_import_global_startup: {
         Args: {

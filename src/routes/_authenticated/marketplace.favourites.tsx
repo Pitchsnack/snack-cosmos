@@ -1,4 +1,5 @@
 import { browsePage } from "@/lib/browse-pagination";
+import { BuyerEligibilityMarks } from "@/components/eligibility/eligibility-ui";
 import { BrowseCount, BrowsePagination } from "@/components/shared/browse-pagination";
 import { useBrowsePagination, usePageSelection } from "@/hooks/use-browse-pagination";
 import { StandardListingCard } from "@/components/marketplace/standard-listing-card";
@@ -198,7 +199,7 @@ function FavCard({
 function FavouritesRoute() {
   const { persona } = usePersona();
   if (persona === "advisor") return <AdvisorFavourites />;
-  return persona === "seller" ? <SellerFavourites /> : <FavouritesPage />;
+  return persona === "seller" ? <SellerFavourites /> : <BuyerEligibilityMarks><FavouritesPage /></BuyerEligibilityMarks>;
 }
 
 function FavouritesPage() {

@@ -12,6 +12,7 @@ import { contactPlace, cardValue } from '@/lib/marketplace-contacts';
 import type { FavPrivate } from '@/lib/favourites.functions';
 import type { OwnerStatus } from '@/lib/owner-status';
 import type { CardStats } from '@/lib/card-stats';
+import { useEligibilityMark } from '@/components/eligibility/eligibility-ui';
 
 export function StandardListingCard({ l, deal, privateData, publicOnly, status, hideStatus, selected, onSelect, topRight, tag, className, discovery = false, afterTypeRow, figureLabel, footerDate, ownerStatus, ndaBadges, stats, viewed }: {
   l: PublicListing; deal?: ListingDeal; privateData?: Omit<FavPrivate, 'ndaApprovedAt' | 'ndaValidUntil'> | null; publicOnly?: boolean; status?: string | null; hideStatus?: boolean;
@@ -29,8 +30,9 @@ export function StandardListingCard({ l, deal, privateData, publicOnly, status, 
   const date = l.publishedAt ? new Date(l.publishedAt).toLocaleDateString(language === 'th' ? 'th-TH' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
   const initials = p?.companyName.split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
   const lt = listingText(l, language);
+  const sealed = useEligibilityMark(l.refNo);
   return <StandardBrowseCard title={p?.companyName || lt.headline} titleContent={p && l.managed && !ownerStatus ? <FacilitatedName facilitated>{p.companyName}</FacilitatedName> : undefined} subtitle={p ? lt.headline : undefined} refNo={l.refNo} place={contactPlace(p?.location || l.location?.replace(/, Thailand$/, ''),language)}
-    description={p ? p.description : lt.description} status={cardNdaStatus(status)} hideStatus={hideStatus} newDays={l.newDays} managed={l.managed} topRight={topRight} tag={tag} selected={selected} onOpen={onSelect} {...(stats ? { stats } : {})} viewed={viewed} className={className} ownerStatus={ownerStatus} ndaBadges={ndaBadges}
+    description={p ? p.description : lt.description} status={cardNdaStatus(status)} hideStatus={hideStatus} newDays={l.newDays} managed={l.managed} topRight={topRight} tag={tag} selected={selected} onOpen={onSelect} {...(stats ? { stats } : {})} viewed={viewed} className={className} ownerStatus={ownerStatus} ndaBadges={ndaBadges} sealed={sealed}
     lastLogin={discovery ? null : l.lastLoginStep} lastLoginTooltip={t('When the seller last logged in to PitchSnack')} beforeName={afterTypeRow} figureLabel={figureLabel} footerDate={footerDate}
     cover={(children) => p ? <div className="standard-card-private-cover">{p.photoUrl ? <img src={p.photoUrl} alt="" /> : <div className="standard-card-logo">{logo ? <img src={logo} alt="" /> : initials}</div>}{children}</div> : <SectorArt src={l.coverUrl} art={l.coverArt ?? l.sector} sector={l.sector} imageId={l.publicImageId} instantCached={discovery}>{children}</SectorArt>}
     badges={[...(l.certified ? [{ label: 'Certified' }] : []), ...(l.verified ? [{ label: 'Verified company' }] : []), ...(l.hasFinancials ? [{ label: 'Verified financials', financial: true }] : [])]}

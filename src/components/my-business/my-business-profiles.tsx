@@ -367,7 +367,7 @@ function PublicPanel({ s, pill, onDeleted, hideHeader = false }: { s: StartupLis
           )}
           {pill}
           {!adminReview && (
-            <CompanyMenu name={row?.code_name || s.startup_name || tr("New business")} onEdit={() => void create()} deleteDraft={deleteDraft}>
+            <CompanyMenu name={row?.code_name || s.startup_name || tr("New business")} onEdit={() => void create()} deleteDraft={deleteDraft} extraKey={s.id}>
               <DropdownMenuItem asChild><Link to="/marketplace">{setupText("View Marketplace")}</Link></DropdownMenuItem>
             </CompanyMenu>
           )}
@@ -601,7 +601,7 @@ export function SellerCompanyPanel({ s, view: controlledView, onView }: {
     <ProfilePanelHead view={view} audience={setupText("Buyer preview")} title={title}
       meta={[s.sector, provinceOnly(s.city, s.headquarters)].filter(Boolean).join(" · ")} reference={row?.ref_no}
       thumb={s.logo_signed_url ? <img src={s.logo_signed_url} alt="" width={56} height={56} className="h-full w-full object-contain" /> : <EyeOff className="h-5 w-5" />}
-      tools={<>{pill}<CompanyMenu name={title} onEdit={() => edit(s.id, view, view === "public" ? "identity" : "images")} deleteDraft={{ kind: "startup", id: s.id, invalidate: [["startups"]] }} /></>} />
+      tools={<>{pill}<CompanyMenu name={title} onEdit={() => edit(s.id, view, view === "public" ? "identity" : "images")} deleteDraft={{ kind: "startup", id: s.id, invalidate: [["startups"]] }} extraKey={s.id} /></>} />
     {view === "public" ? <PublicPanel s={s} pill={pill} hideHeader /> : <>
       <StartupDetailPanel id={s.id} workspace="my-startups" hideHeader headerPill={pill}
         companyMenuEdit={() => edit(s.id, "private", "images")}

@@ -1031,3 +1031,4 @@ describe("Show more, the star and a card's buttons never open the item", () => {
 describe("Advisor setup panel without the removed Browse preview",()=>{
  it("shows the setup banner without a Browse card",async()=>{const f={...firms[0],setupDoneAt:null,status:"draft"} as unknown as import("../../src/lib/advisor-firm").AdvisorFirm;await render(<FirmPanel f={f}/>);expect(page().querySelector('[data-setup-start]')).toBeTruthy();expect(page().querySelector('.standard-browse-card')).toBeNull();});
 });
+vi.mock("@/lib/eligibility-review.functions", async () => (await import("../eligibility/functions-mock")).default);

@@ -830,3 +830,4 @@ describe("Control-only workspace UI", () => {
     expect(state.assign).not.toHaveBeenCalled();
   });
 });
+vi.mock("@/lib/eligibility-review.functions", async () => (await import("../eligibility/functions-mock")).default);

@@ -1,4 +1,5 @@
 import { BrowseCount, BrowsePagination } from "@/components/shared/browse-pagination";
+import { BuyerEligibilityMarks } from "@/components/eligibility/eligibility-ui";
 import { useBrowsePagination, usePageSelection } from "@/hooks/use-browse-pagination";
 import { browsePage } from "@/lib/browse-pagination";
 import { StandardListingCard } from "@/components/marketplace/standard-listing-card";
@@ -115,7 +116,7 @@ function BrowseRoute() {
   if (persona === "seller" && !company) return <InvestorBrowse />;
   if (persona === "seller") return <BrowseListingsPage ownOnly={company ?? null} />;
   // A buyer's direct link only opens the listing when it is approved and live.
-  return <BrowseListingsPage directId={company ?? null} />;
+  return <BuyerEligibilityMarks><BrowseListingsPage directId={company ?? null} /></BuyerEligibilityMarks>;
 }
 
 function useWide() {
@@ -583,7 +584,7 @@ function BrowseListingsPage({
                   tag={tagOf(item.id)}
                   viewed={greyDay(item.id)}
                   star={star(item.id)}
-                  request={<NdaButton listingId={item.id} onRequested={onRequested} />}
+                  request={<NdaButton listingId={item.id} onRequested={onRequested} sector={item.listing.sector} />}
                   onOpen={() => opener.open(item.id)}
                 />
               </div>
@@ -699,7 +700,7 @@ function BrowsePanel({
       )}
     >
       <SaveButton saved={saved} onClick={onToggleSave} />
-      <NdaButton listingId={t.id} onRequested={onRequested} />
+      <NdaButton listingId={t.id} onRequested={onRequested} sector={t.listing.sector} />
     </div>
   );
   return (

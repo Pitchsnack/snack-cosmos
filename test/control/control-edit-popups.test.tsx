@@ -312,3 +312,4 @@ describe("Control My Company edit pop-ups", () => {
     });
   });
 });
+vi.mock("@/lib/eligibility-review.functions", async () => (await import("../eligibility/functions-mock")).default);

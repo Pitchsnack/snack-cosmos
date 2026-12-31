@@ -1,18 +1,22 @@
 import { POPUP_HEAD, POPUP_LEFT, POPUP_ACTS } from "@/components/marketplace/popup-close";
 import { setupText } from "@/i18n/language";
-import { useId, useState } from "react";
+import { useContext, useId, useState } from "react";
+import { CompanyMenuExtra } from "@/components/common/company-menu-extra";
 import { EllipsisVertical, Pencil } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { DeleteDraftDialog, DeleteDraftMenuItem, useDraftDeleteState, type DeleteDraftTarget } from "@/components/common/delete-draft";
 
 /** My Company panel ⋮ menu: Edit information first, then the panel's own items. */
-export function CompanyMenu({ name, onEdit, deleteDraft, children }: {
+export function CompanyMenu({ name, onEdit, deleteDraft, children, extraKey }: {
   name: string; onEdit: () => void;
+  /** The profile this menu is for, so a page can add its own item after Edit information. */
+  extraKey?: string;
   /** Adds "Delete draft" under Edit information; the confirm dialog lives outside the menu. */
   deleteDraft?: Omit<DeleteDraftTarget, "name">;
   children?: React.ReactNode;
 }) {
   const id = useId();
+  const extra = useContext(CompanyMenuExtra);
   const label = name?.trim() || "Company";
   const [delOpen, setDelOpen] = useState(false);
   const delState = useDraftDeleteState(deleteDraft?.kind ?? "startup", deleteDraft?.id ?? "00000000-0000-0000-0000-000000000000", !!deleteDraft);
@@ -29,6 +33,7 @@ export function CompanyMenu({ name, onEdit, deleteDraft, children }: {
       <DropdownMenuContent id={id} aria-label={label} align="end" sideOffset={6} collisionPadding={8}
         className="z-50 min-w-[220px] max-w-[280px] rounded-[12px] border-[#E5E7EB] p-1.5 shadow-[0_12px_32px_rgba(16,24,40,.14),0_2px_6px_rgba(16,24,40,.06)] dark:border-border [&_[role=menuitem]]:h-10 [&_[role=menuitem]]:gap-2.5 [&_[role=menuitem]]:rounded-[8px] [&_[role=menuitem]]:px-3 [&_[role=menuitem]]:text-[14px] [&_[role=menuitem]]:font-medium [&_[role=menuitem]]:whitespace-nowrap">
         <DropdownMenuItem onSelect={onEdit}><Pencil className="h-4 w-4 text-[#5B6576] dark:text-muted-foreground" />{setupText("Edit information")}</DropdownMenuItem>
+        {extraKey && extra?.(extraKey)}
         {(children || deleteDraft) && <DropdownMenuSeparator className="bg-[#EEF0F3] dark:bg-border" />}
         {deleteDraft && <DeleteDraftMenuItem state={state} onPick={() => setDelOpen(true)} />}
         {children}

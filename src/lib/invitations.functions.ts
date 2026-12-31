@@ -157,7 +157,7 @@ export const adminInvitations = createServerFn({ method: "GET" })
 /* ───────────────────────── Buyer side ───────────────────────── */
 
 export type NdaHistoryEvent={event:string;at:string};
-export type NdaHistoryFields={withdrawnAt?:string|null;withdrawnSide?:"buyer"|"seller"|null;expiresAt?:string|null;history?:NdaHistoryEvent[]};
+export type NdaHistoryFields={withdrawnAt?:string|null;withdrawnSide?:"buyer"|"seller"|null;expiresAt?:string|null;history?:NdaHistoryEvent[];/** Eligibility review by PitchSnack, as this viewer may see it; added on the page, never by the list readers. */eligibility?:import("./eligibility-review").EligibilityInfo};
 export type BuyerInvitation = NdaHistoryFields & {
   id: string; listingId: string; origin?: "received" | "sent"; status: import("./invitations.server").InvStatus;
   sentAt: string; viewedAt: string | null; choiceAt: string | null; closedAt: string | null; closedReason: string | null;

@@ -1887,3 +1887,4 @@ for (const target of targets.filter(
     });
   }
 }
+vi.mock("@/lib/eligibility-review.functions", async () => (await import("../eligibility/functions-mock")).default);
