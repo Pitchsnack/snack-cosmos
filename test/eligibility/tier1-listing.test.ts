@@ -7,7 +7,10 @@ describe("stored Founded & size", () => {
   it("shows the saved year and elapsed years, not the reference's sample", () => {
     expect(operatingSince(2013, 2026)).toBe("2013 · 13 years");
     expect(operatingSince(2013, 2026, true)).toBe("2013 · 13 ปี");
-    expect(operatingSince(2026, 2026)).toBe("2026 · 0 years");
+    expect(operatingSince(2025, 2026)).toBe("2025 · 1 year");
+    expect(operatingSince(2025, 2026, true)).toBe("2025 · 1 ปี");
+    expect(operatingSince(2026, 2026)).toBe("2026");
+    expect(operatingSince(2026, 2026, true)).toBe("2026");
   });
   it("omits a missing, future or invalid founding year", () => {
     for (const year of [undefined, null, 0, 2027, NaN, 2013.5])

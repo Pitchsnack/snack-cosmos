@@ -23,7 +23,9 @@ export function publicExpressionPreview(
 
 export function operatingSince(year: number | null | undefined, currentYear: number, th = false) {
   if (!year || !Number.isInteger(year) || year > currentYear || year < 1800) return null;
-  return `${year} · ${currentYear - year} ${th ? "ปี" : "years"}`;
+  const n = currentYear - year;
+  if (n < 1) return String(year);
+  return `${year} · ${n} ${th ? "ปี" : n === 1 ? "year" : "years"}`;
 }
 
 /** An absent preference is not a passed check: the buyer confirms it in the existing flow. */
