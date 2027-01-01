@@ -1352,6 +1352,13 @@
       "when": 1798692560779,
       "tag": "0192_eligibility_review",
       "breakpoints": true
+    },
+    {
+      "idx": 193,
+      "version": "7",
+      "when": 1798779375298,
+      "tag": "0193_control_group_assign_static_sql",
+      "breakpoints": true
     }
   ]
 }
