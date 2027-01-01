@@ -1,3 +1,4 @@
+import { AppPageLayout } from "./app-page-layout";
 import { useState, useEffect, useRef } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { KeyRound,
@@ -655,92 +656,104 @@ export function AppSidebar({ children }: { children: React.ReactNode }) {
     return () => document.removeEventListener("click", onClickCapture, true);
   }, [isMobile, isAdminRoute]);
 
-  if (isMobile) {
-    return (
-      <div className="flex min-h-screen w-full flex-col bg-background">
-        <GlobalBar showMenu onMenu={() => setMobileOpen(true)} />
-        <WelcomeTourHost />
-        <Sheet open={mobileOpen} modal={!tourMenu} onOpenChange={(o) => { if (!tourMenu) setMobileOpen(o); }}>
-          <SheetContent
-            side="left"
-            data-tour-drawer={tourMenu ? "" : undefined}
-            data-mkt-view={isMarket ? persona : undefined}
-            className={cn("w-72 border-r border-sidebar-border bg-sidebar p-0 text-sidebar-foreground [&>button]:hidden", tourMenu && "!animate-none !duration-0")}
-          >
-            <SheetTitle className="sr-only">Navigation</SheetTitle>
-            <div className="flex h-full flex-col">
-              <div className="flex h-14 shrink-0 items-center justify-between border-b border-sidebar-border px-4">
-                <img src={logoWhite} alt="PitchSnack" className={cn("h-8 w-auto", isMarket && "hidden dark:block")} />
-                {isMarket && <img src={logoBlack} alt="PitchSnack" className="h-8 w-auto dark:hidden" />}
-                <button
-                  type="button"
-                  aria-label="Close menu"
-                  onClick={() => setMobileOpen(false)}
-                  className="rounded-md p-1.5 text-sidebar-foreground transition-colors hover:bg-sidebar-accent"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
-              <div className="min-h-0 flex-1">
-                <SidebarBody
-                  collapsed={false}
-                  onToggle={() => setMobileOpen(false)}
-                  isMobile
-                  onNavigate={() => setMobileOpen(false)}
-                />
-              </div>
-            </div>
-          </SheetContent>
-        </Sheet>
-        <main className="flex-1 overflow-y-auto p-4">
-          <div id="pipeline-review-mobile-host" />
-          <RouteBreadcrumbs className="mb-3" />
-          <GlobalRouteLoading />
-          {children}
-        </main>
-      </div>
-    );
-  }
-
   return (
-    <div className="flex h-screen w-full flex-col overflow-hidden">
-    <GlobalBar showMenu={false} onLogo={toggle} collapsed={effectiveCollapsed} hint={showHint} onHintClose={closeHint} />
-    <WelcomeTourHost />
-    <div
-      className="grid min-h-0 w-full flex-1 overflow-hidden bg-background transition-[grid-template-columns] duration-300 motion-reduce:transition-none"
-      style={
-        {
-          gridTemplateColumns: "var(--sidebar-width) 1fr",
-          "--sidebar-width": effectiveCollapsed ? "4rem" : "16rem",
-        } as React.CSSProperties
+    <AppPageLayout
+      mobile={isMobile}
+      sidebarWidth={effectiveCollapsed ? "4rem" : "16rem"}
+      header={
+        isMobile ? (
+          <GlobalBar showMenu onMenu={() => setMobileOpen(true)} />
+        ) : (
+          <GlobalBar
+            showMenu={false}
+            onLogo={toggle}
+            collapsed={effectiveCollapsed}
+            hint={showHint}
+            onHintClose={closeHint}
+          />
+        )
+      }
+      tour={<WelcomeTourHost />}
+      navigation={
+        isMobile ? (
+          <Sheet
+            open={mobileOpen}
+            modal={!tourMenu}
+            onOpenChange={(o) => {
+              if (!tourMenu) setMobileOpen(o);
+            }}
+          >
+            <SheetContent
+              side="left"
+              data-tour-drawer={tourMenu ? "" : undefined}
+              data-mkt-view={isMarket ? persona : undefined}
+              className={cn(
+                "w-72 border-r border-sidebar-border bg-sidebar p-0 text-sidebar-foreground [&>button]:hidden",
+                tourMenu && "!animate-none !duration-0",
+              )}
+            >
+              <SheetTitle className="sr-only">Navigation</SheetTitle>
+              <div className="flex h-full flex-col">
+                <div className="flex h-14 shrink-0 items-center justify-between border-b border-sidebar-border px-4">
+                  <img
+                    src={logoWhite}
+                    alt="PitchSnack"
+                    className={cn("h-8 w-auto", isMarket && "hidden dark:block")}
+                  />
+                  {isMarket && (
+                    <img src={logoBlack} alt="PitchSnack" className="h-8 w-auto dark:hidden" />
+                  )}
+                  <button
+                    type="button"
+                    aria-label="Close menu"
+                    onClick={() => setMobileOpen(false)}
+                    className="rounded-md p-1.5 text-sidebar-foreground transition-colors hover:bg-sidebar-accent"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+                <div className="min-h-0 flex-1">
+                  <SidebarBody
+                    collapsed={false}
+                    onToggle={() => setMobileOpen(false)}
+                    isMobile
+                    onNavigate={() => setMobileOpen(false)}
+                  />
+                </div>
+              </div>
+            </SheetContent>
+          </Sheet>
+        ) : (
+          <aside
+            ref={sidebarRef}
+            id="app-sidebar-nav"
+            data-app-sidebar
+            data-mkt-view={isMarket ? persona : undefined}
+            aria-label="Primary"
+            className={cn(
+              "h-full overflow-hidden border-r border-sidebar-border bg-sidebar shadow-lg",
+              "transition-[width] duration-300 motion-reduce:transition-none",
+              effectiveCollapsed ? "w-16" : "w-64",
+            )}
+          >
+            <SidebarBody collapsed={effectiveCollapsed} onToggle={toggle} />
+          </aside>
+        )
+      }
+      loading={<GlobalRouteLoading />}
+      workspace={isMobile ? null : <WorkspaceHeader />}
+      breadcrumbs={
+        <RouteBreadcrumbs
+          placement={isMobile ? undefined : "row"}
+          className={
+            isMobile
+              ? "mb-3"
+              : "sticky top-14 z-10 -mx-8 mb-4 border-b border-border/60 bg-background/95 px-8 py-2 backdrop-blur supports-[backdrop-filter]:bg-background/70"
+          }
+        />
       }
     >
-      <aside
-        ref={sidebarRef}
-        id="app-sidebar-nav"
-        data-app-sidebar
-        data-mkt-view={isMarket ? persona : undefined}
-        aria-label="Primary"
-        className={cn(
-          "h-full overflow-hidden border-r border-sidebar-border bg-sidebar shadow-lg",
-          "transition-[width] duration-300 motion-reduce:transition-none",
-          effectiveCollapsed ? "w-16" : "w-64",
-        )}
-      >
-        <SidebarBody collapsed={effectiveCollapsed} onToggle={toggle} />
-      </aside>
-
-      <main className="h-full min-w-0 overflow-y-auto overflow-x-hidden">
-        <GlobalRouteLoading />
-        <div className="mx-auto max-w-7xl px-8 py-10">
-          <WorkspaceHeader />
-          <RouteBreadcrumbs placement="row" className="sticky top-14 z-10 -mx-8 mb-4 border-b border-border/60 bg-background/95 px-8 py-2 backdrop-blur supports-[backdrop-filter]:bg-background/70" />
-          {children}
-        </div>
-      </main>
-    </div>
-    </div>
+      {children}
+    </AppPageLayout>
   );
 }
-
-

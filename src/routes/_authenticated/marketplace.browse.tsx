@@ -609,9 +609,9 @@ function BrowseListingsPage({
       )}
 
       <Dialog open={!!modalId} onOpenChange={(o) => !o && setModalId(null)}>
-        <DialogContent className="max-h-[88vh] overflow-y-auto sm:max-w-[820px] [&>button]:hidden">
+        <DialogContent className="ipad-listing-popup overflow-hidden sm:max-w-[820px] [&>button]:hidden">
           {modal && (
-            <div className="-m-6 flex flex-col">
+            <div className="-m-6 flex min-h-0 flex-1 flex-col">
               {(!ownOnly && privatePanel(modal.id, <PopupClose />)) || (
                 <BrowsePanel
                   close={<PopupClose />}

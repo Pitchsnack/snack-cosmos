@@ -266,7 +266,7 @@ export function ExpressInterestButton({
       {step && (
         <Dialog open onOpenChange={(o) => !o && !busy && close()}>
           <DialogContent
-            className={cn("max-h-[calc(100dvh-48px)] overflow-y-auto", step === "intro" && tier1Intro ? "er-tier1-interest-dialog" : "sm:max-w-[600px]")}
+            className={cn("ipad-interest-popup", step === "intro" && tier1Intro ? "er-tier1-interest-dialog" : "sm:max-w-[600px]")}
             onClick={(e) => e.stopPropagation()}
           >
             <DialogTitle>
@@ -278,6 +278,7 @@ export function ExpressInterestButton({
                 ? tier1Intro ? [c("Tier 1 opportunity", "โอกาสการลงทุน Tier 1"), info.name, info.ref !== info.name ? info.ref : null].filter(Boolean).join(" · ") : head
                 : `${info.name}${info.ref && info.ref !== info.name ? ` · ${info.ref}` : ""}`}
             </DialogDescription>
+            <div className="ipad-interest-body">
             {step === "intro" && tier1Intro && (
               <Tier1InterestDetails listingId={listingId} dealType={tier1Intro.dealType} action={<Button className="er-tier1-action" disabled={busy} onClick={() => void express()}>{c("Continue", "ดำเนินการต่อ")}</Button>} />
             )}
@@ -488,6 +489,7 @@ export function ExpressInterestButton({
                 </DialogFooter>
               </>
             )}
+            </div>
           </DialogContent>
         </Dialog>
       )}

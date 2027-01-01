@@ -32,6 +32,7 @@
 @import "./styles/my-company-scroll.css";
 @import "./styles/team.css";
 @import "./styles/eligibility-review.css";
+@import "./styles/ipad-popups.css";
 @source "../src";
 @import "tw-animate-css";
 

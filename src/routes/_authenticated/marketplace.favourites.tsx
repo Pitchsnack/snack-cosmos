@@ -1,3 +1,4 @@
+import { VerificationDialogHost } from "@/components/company-verification/dialog-host";
 import { browsePage } from "@/lib/browse-pagination";
 import { BuyerEligibilityMarks } from "@/components/eligibility/eligibility-ui";
 import { Tier1Label } from "@/components/marketplace/tier1-opportunity";
@@ -203,7 +204,7 @@ function FavCard({
 function FavouritesRoute() {
   const { persona } = usePersona();
   if (persona === "advisor") return <AdvisorFavourites />;
-  return persona === "seller" ? <SellerFavourites /> : <BuyerEligibilityMarks><FavouritesPage /></BuyerEligibilityMarks>;
+  return persona === "seller" ? <SellerFavourites /> : <BuyerEligibilityMarks><VerificationDialogHost><FavouritesPage /></VerificationDialogHost></BuyerEligibilityMarks>;
 }
 
 function FavouritesPage() {
@@ -546,9 +547,9 @@ function FavouritesPage() {
 
       {!isLoading && (view !== "split" || items.length === 0) && pager(view === "split")}
       <Dialog open={!!modal} onOpenChange={(o) => !o && setModalId(null)}>
-        <DialogContent className="max-h-[88vh] overflow-hidden p-0 sm:max-w-[860px]">
+        <DialogContent className="ipad-listing-popup overflow-hidden p-0 sm:max-w-[860px]">
           {modal && (
-            <div className="flex max-h-[88vh] flex-col">
+            <div className="flex min-h-0 flex-1 flex-col">
               <FavPanel
                 key={`${modal.id}:${viewOf(modal)}`}
                 f={modal}

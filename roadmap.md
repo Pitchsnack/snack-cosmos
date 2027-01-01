@@ -1,3 +1,8 @@
+# iPad pop-up rotation and fit
+- [x] Stable page tree and Favourites verification host.
+- [x] Safe vertical constraints, fixed controls and scrolling bodies.
+- [x] 286 regressions pass; Chromium actual-component fixtures preserve tabs/scroll across 960px/1100px, fit header/footer at 768×1024 and 1024×768, and preserve all measured window widths. Checkout retains its payment tab. TypeScript/build and focused new-code checks pass. No real iPad Safari or signed-in full-page check; no packages/data/access changes.
+
 # Tier 1 tabs, crowns and sealed Exclusive view (Dec 31)
 - [x] Crown footer/header pills, scoped gold active tabs, bilingual sealed buyer body with existing interest flow; preserve sizes and authorised owner/NDA views.
 - [x] 390 tests pass, one existing opt-in skipped; TypeScript/build and new-code checks pass. No packages, stored data, access rules or sizes changed. No sign-in/browser checks/screenshots; not published.

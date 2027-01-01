@@ -1,3 +1,4 @@
+import { createPortal } from "react-dom";
 import "@/styles/verification-redesign.css";
 import { useId, useRef, useState } from "react";
 import {
@@ -84,11 +85,13 @@ export function VerificationReport({
   sample = false,
   initialTab = "summary",
   onUpdate,
+  tabsHost,
 }: {
   state: VerificationState;
   sample?: boolean;
   initialTab?: string;
   onUpdate?: () => void;
+  tabsHost?: HTMLElement | null;
 }) {
   const dateText = useVerificationDate(),
     c = useVerificationCopy(),
@@ -132,6 +135,57 @@ export function VerificationReport({
     r.status ?? "—",
     r.capital ?? "—",
   ];
+  const tabbar = (
+    <div
+      className="cv-tabbar"
+      role="tablist"
+      aria-label={c("Company verification report")}
+      onKeyDown={(e) => {
+        const i = ["summary", "registration", "directors"].indexOf(tab);
+        const next =
+          e.key === "ArrowRight"
+            ? (i + 1) % 3
+            : e.key === "ArrowLeft"
+              ? (i + 2) % 3
+              : e.key === "Home"
+                ? 0
+                : e.key === "End"
+                  ? 2
+                  : null;
+        if (next !== null) {
+          e.preventDefault();
+          go(["summary", "registration", "directors"][next]);
+        }
+      }}
+    >
+      {[
+        ["summary", c("Summary"), BadgeCheck],
+        ["registration", c("Registration"), Building2],
+        ["directors", c("Directors"), Users],
+      ].map(([value, label, Icon], i) => {
+        const I = Icon as typeof BadgeCheck;
+        return (
+          <Button
+            key={String(value)}
+            ref={(el) => {
+              tabs.current[i] = el;
+            }}
+            variant="ghost"
+            role="tab"
+            id={`${id}-${value}`}
+            aria-controls={`${id}-panel`}
+            aria-selected={tab === value}
+            tabIndex={tab === value ? 0 : -1}
+            onClick={() => setTab(String(value))}
+          >
+            <I size={15} />
+            {String(label)}
+            {fix && value === "summary" && <span className="cv-dot" />}
+          </Button>
+        );
+      })}
+    </div>
+  );
   return (
     <div className="cv-report">
       <div className="cv-report-title">
@@ -144,55 +198,7 @@ export function VerificationReport({
         </div>
         {expand}
       </div>
-      <div
-        className="cv-tabbar"
-        role="tablist"
-        aria-label={c("Company verification report")}
-        onKeyDown={(e) => {
-          const i = ["summary", "registration", "directors"].indexOf(tab);
-          const next =
-            e.key === "ArrowRight"
-              ? (i + 1) % 3
-              : e.key === "ArrowLeft"
-                ? (i + 2) % 3
-                : e.key === "Home"
-                  ? 0
-                  : e.key === "End"
-                    ? 2
-                    : null;
-          if (next !== null) {
-            e.preventDefault();
-            go(["summary", "registration", "directors"][next]);
-          }
-        }}
-      >
-        {[
-          ["summary", c("Summary"), BadgeCheck],
-          ["registration", c("Registration"), Building2],
-          ["directors", c("Directors"), Users],
-        ].map(([value, label, Icon], i) => {
-          const I = Icon as typeof BadgeCheck;
-          return (
-            <Button
-              key={String(value)}
-              ref={(el) => {
-                tabs.current[i] = el;
-              }}
-              variant="ghost"
-              role="tab"
-              id={`${id}-${value}`}
-              aria-controls={`${id}-panel`}
-              aria-selected={tab === value}
-              tabIndex={tab === value ? 0 : -1}
-              onClick={() => setTab(String(value))}
-            >
-              <I size={15} />
-              {String(label)}
-              {fix && value === "summary" && <span className="cv-dot" />}
-            </Button>
-          );
-        })}
-      </div>
+      {tabsHost ? createPortal(tabbar, tabsHost) : tabbar}
       <section className="cv-company-card">
         <div className="cv-company-top">
           <div className="cv-company-name">

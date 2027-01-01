@@ -1,0 +1,167 @@
+/* Vertical constraints only: every existing width remains owned by its host. */
+@media screen {
+  .cv-window {
+    transition-property: none;
+    top: calc(24px + env(safe-area-inset-top, 0px));
+    bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+    height: auto;
+    max-height: calc(
+      100dvh - 48px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)
+    );
+    translate: -50% 0;
+    transform: none !important;
+  }
+  .cv-window-header {
+    padding-top: calc(16px + env(safe-area-inset-top, 0px));
+  }
+  .cv-window-footer {
+    padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+  }
+  .cv-window-tabs {
+    position: sticky;
+    top: -20px;
+    z-index: 4;
+    background: var(--cv-page);
+    padding-top: 20px;
+  }
+  .cv-window-body {
+    overflow-anchor: none;
+  }
+  .ipad-listing-popup [class*="overflow-y-auto"],
+  .ipad-report-shell [class*="overflow-"],
+  .ipad-interest-body,
+  .cv-checkout-body,
+  .hub-dialog > .reports-hub {
+    overflow-anchor: none;
+  }
+  .ipad-report-shell,
+  .ipad-listing-popup,
+  .ipad-interest-popup,
+  .cv-checkout {
+    transition-property: none;
+    top: calc(24px + env(safe-area-inset-top, 0px));
+    max-height: calc(
+      100dvh - 48px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)
+    );
+    translate: -50% 0;
+    transform: none !important;
+  }
+  .ipad-report-shell {
+    max-height: calc(
+      100dvh - 64px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)
+    );
+    top: calc(32px + env(safe-area-inset-top, 0px));
+  }
+  .ipad-listing-popup,
+  .ipad-interest-popup {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .ipad-listing-popup {
+    max-height: calc(88dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+  }
+  .ipad-listing-popup > div > div:first-child,
+  .ipad-report-shell > div:not([class*="overflow-"]),
+  .ipad-interest-popup > h2,
+  .ipad-interest-popup > p {
+    flex-shrink: 0;
+  }
+  .ipad-listing-popup > div > div[class*="overflow-y-auto"] {
+    min-height: 0;
+    flex: 1;
+  }
+  .ipad-interest-body,
+  .cv-checkout-body {
+    min-height: 0;
+    overflow-y: auto;
+  }
+  .ipad-interest-body {
+    display: grid;
+    gap: 16px;
+  }
+  .ipad-interest-body > div:last-child:has(> button),
+  .ipad-interest-body .er-tier1-interest-details > footer {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    background: var(--background);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  .er-tier1-interest-dialog .er-tier1-interest-details > footer {
+    background: var(--er-interest-cream);
+  }
+  .cv-checkout:has(> .cv-checkout-body) {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .cv-checkout > h2,
+  .cv-checkout > p,
+  .cv-checkout > .cv-actions {
+    flex-shrink: 0;
+  }
+  .cv-checkout > .cv-actions {
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  .cv-checkout:not(:has(> .cv-checkout-body)) > .cv-actions {
+    position: sticky;
+    bottom: 0;
+    background: var(--cv-paper);
+  }
+  .hub-dialog {
+    top: calc(24px + env(safe-area-inset-top, 0px));
+    max-height: calc(
+      100dvh - 48px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)
+    );
+  }
+  .hub-dialog:has(> .reports-hub) {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .hub-dialog > .reports-hub {
+    min-height: 0;
+    overflow-y: auto;
+  }
+  .hub-dialog > .reports-hub > .hub-header {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+  }
+  .hub-dialog .hub-close {
+    z-index: 4;
+  }
+}
+@media screen and (max-width: 760px) {
+  .cv-window {
+    top: 0;
+    bottom: 0;
+    height: auto;
+    max-height: 100dvh;
+  }
+  .cv-window-header {
+    padding-top: calc(14px + env(safe-area-inset-top, 0px));
+  }
+  .cv-window-footer {
+    padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  }
+  .cv-window-tabs {
+    top: -16px;
+    padding-top: 16px;
+  }
+  .cv-checkout {
+    top: auto;
+    translate: none;
+    max-height: calc(90dvh - env(safe-area-inset-top, 0px));
+  }
+}
+@media screen and (max-width: 600px) {
+  .hub-dialog {
+    top: 0;
+    max-height: 100dvh;
+    padding-top: calc(56px + env(safe-area-inset-top, 0px));
+    padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  }
+}
