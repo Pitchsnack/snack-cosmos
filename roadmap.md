@@ -2,7 +2,8 @@
 - [x] Save opt-in Python Playwright test outside automatic checks; no app-code or package changes.
 - [x] Run no-sign-in preflight: Chromium 159.0.8154.112; stopped before opening the app because no sandbox session exists.
 - [x] One-run permission received; original selections confirmed: Control workspace, All clients, Everyone, Buyer. Picker inspection finds one named client and no named team members; three-client/two-member/fast-two-client cases are unavailable without creating data.
-- [ ] Authenticated 1440×900 available-choice and menu timing matrix is running; finish restoration verification and discard the temporary sandbox session before reporting results.
+- [x] Collected 18 Client timings at 1440×900: My Company, All deals and Messages (one client and All clients, three rounds). The run stopped on My reports because the test matched two main elements; fixed the saved locator and failure classification. Original selections restored onscreen; read-only query confirms Control/all clients/everyone saved. Temporary sandbox session absent.
+- [ ] My reports, Team, menu, role-tab and Marketplace/Admin timings remain unmeasured. A fresh one-run session permission is pending; the discarded session will not be reused. Three-client/two-member/fast-two-client coverage remains unavailable without creating data.
 
 # Client and Team member picker responsiveness
 - [x] Lightweight same-rule choice validation and immediate latest-wins picker update.

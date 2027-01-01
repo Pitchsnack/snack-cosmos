@@ -156,7 +156,7 @@ class Check:
         try:
             # Observer-only timestamps have no corresponding DOM locator.
             await p.wait_for_function('window.__timing.ready === true', timeout=30000)
-            await expect(p.get_by_role('main')).to_be_visible()
+            await expect(p.get_by_role('main').filter(has=p.get_by_role('navigation', name='Breadcrumb', exact=True))).to_be_visible()
             state = await p.evaluate('({A:window.__timing.A,B:window.__timing.B,C:window.__timing.C,gate:window.__timing.gate,start:window.__timing.start})')
             if pick:
                 await expect(self.button(category).locator('b')).to_have_text(pick['name'])
@@ -177,10 +177,11 @@ class Check:
             print(json.dumps(row,ensure_ascii=False),flush=True)
             self.save()
             return row
-        except Exception:
+        except Exception as error:
             state=await p.evaluate('({A:window.__timing.A,B:window.__timing.B,C:window.__timing.C})')
             self.rows.append({'category':category,'page':before,'pick_or_to':name,'round':round_no,
-                'result':'Not ready within 30 seconds; no C timing claimed',
+                'result':'Check failed; no C timing claimed',
+                'failure':str(error).splitlines()[0],
                 'observed':{k:None if state[k] is None else round(state[k]/1000,3) for k in ('A','B','C')},
                 'slow_requests':sorted([r for r in self.requests if r['start_ms']>=start_wall],key=lambda r:r['duration_ms'],reverse=True)[:5],
                 'pending_requests':[{'name':v['name'],'method':v['method'],'elapsed_s':round((time.time()*1000-v['started'])/1000,3)} for v in self.pending.values()]})
@@ -344,6 +345,10 @@ async def self_check():
         await page.get_by_role('button',name='Second',exact=True).click()
         await page.wait_for_function('window.__timing.ready===true')
         await expect(page.get_by_text('Second content',exact=True)).to_be_visible()
+        await page.set_content('<main><nav aria-label="Breadcrumb">My reports</nav><section><main>Company verification</main></section></main>')
+        await expect(page.get_by_role('main')).to_have_count(2)
+        await expect(page.get_by_role('main').filter(has=page.get_by_role('navigation', name='Breadcrumb', exact=True))).to_have_count(1)
+        await expect(page.get_by_role('main').filter(has=page.get_by_role('navigation', name='Breadcrumb', exact=True))).to_be_visible()
         state=await page.evaluate('window.__timing')
         assert state['gate'] and state['A'] is not None and state['B'] is not None
         assert state['C']>=state['B'] and state['C']>=state['A']
