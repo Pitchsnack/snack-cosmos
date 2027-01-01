@@ -70,6 +70,8 @@ class Check:
     def __init__(self, page, output):
         self.page, self.output = page, output
         self.rows, self.requests, self.errors = [], [], []
+        self.pending = {}
+        page.on('request', lambda r: self.pending.__setitem__(r, {'name':urlsplit(r.url).path,'started':time.time()*1000,'method':r.method,'resource':r.resource_type}))
         self.initial = None
         self.restored = False
         page.on('requestfinished', self.finished)
@@ -80,6 +82,7 @@ class Check:
                 if r.status >= 400 else None)
 
     def finished(self, request):
+        self.pending.pop(request,None)
         t = request.timing
         start = t.get('startTime', 0)
         end = t.get('responseEnd', -1)
@@ -87,7 +90,7 @@ class Check:
             path = urlsplit(request.url).path
             self.requests.append({'name': path, 'start_ms': start, 'duration_ms': end,
                                   'ttfb_ms': t.get('responseStart', -1),
-                                  'resource': request.resource_type})
+                                  'resource': request.resource_type,'method':request.method})
 
     def button(self, en):
         return self.page.get_by_role('button', name=re.compile('^('+re.escape(en)+'|'+re.escape(LABELS.get(en,en))+')$')).filter(visible=True)
@@ -98,7 +101,7 @@ class Check:
 
     async def snapshot(self):
         p = self.page
-        workspace = await p.get_by_role('button', name=re.compile('^Active workspace:')).get_attribute('aria-label')
+        workspace = await p.get_by_role('combobox', name=re.compile('^Active workspace:')).get_attribute('aria-label')
         client = await self.button('Client').locator('b').inner_text()
         member = await self.button('Team member').locator('b').inner_text()
         role = None
@@ -138,11 +141,14 @@ class Check:
             return await self.measure(target, kind, name, round_no, pick={'label':label,'name':name}, fast=fast)
         await target.click()
         await expect(self.button(kind).locator('b')).to_have_text(name)
-        await expect(self.page.get_by_role('status').filter(has_text=re.compile('Loading client data|กำลังโหลดข้อมูลลูกค้า'))).to_have_count(0)
+        # Confirm the saved choice through a fresh page in a subsequent verification run;
+        # a page-loading stall must not prevent restoring the original role.
 
     async def measure(self, locator, category, name, round_no, pick=None, role=None, fast=False, race_start=None):
         p = self.page
         before = p.url
+        selected=p.get_by_role('tablist',name='Persona',exact=True).get_by_role('tab',selected=True)
+        persona=await selected.get_attribute('aria-label') if await selected.count()==1 else 'Admin'
         start_wall = time.time()*1000
         await p.evaluate(OBSERVER)
         await p.evaluate('(x)=>Object.assign(window.__timing,x)', {'pick':pick,'role':role})
@@ -154,7 +160,7 @@ class Check:
             state = await p.evaluate('({A:window.__timing.A,B:window.__timing.B,C:window.__timing.C,gate:window.__timing.gate,start:window.__timing.start})')
             if pick:
                 await expect(self.button(category).locator('b')).to_have_text(pick['name'])
-            row = {'category':category,'page':urlsplit(before).path,'pick_or_to':name,'round':round_no,
+            row = {'category':category,'persona':persona,'page':urlsplit(before).path,'pick_or_to':name,'round':round_no,
                    **{k: None if state[k] is None else round(state[k]/1000,3) for k in ('A','B','C')},
                    'fast':fast,'scope_evidence':'old content removed by loading gate' if state['gate'] else 'content changed after selection/navigation'}
             if race_start is not None:
@@ -172,7 +178,13 @@ class Check:
             self.save()
             return row
         except Exception:
-            self.rows.append({'category':category,'page':before,'pick_or_to':name,'round':round_no,'result':'failed; no ready timing claimed'})
+            state=await p.evaluate('({A:window.__timing.A,B:window.__timing.B,C:window.__timing.C})')
+            self.rows.append({'category':category,'page':before,'pick_or_to':name,'round':round_no,
+                'result':'Not ready within 30 seconds; no C timing claimed',
+                'observed':{k:None if state[k] is None else round(state[k]/1000,3) for k in ('A','B','C')},
+                'slow_requests':sorted([r for r in self.requests if r['start_ms']>=start_wall],key=lambda r:r['duration_ms'],reverse=True)[:5],
+                'pending_requests':[{'name':v['name'],'method':v['method'],'elapsed_s':round((time.time()*1000-v['started'])/1000,3)} for v in self.pending.values()]})
+            self.save()
             raise
         finally:
             await p.evaluate('window.__timingStop?.()')
@@ -193,11 +205,11 @@ class Check:
                 for link in await links.all():
                     if await link.get_attribute('href')=='/my-startups':
                         await link.click()
-                        await expect(p).to_have_url(re.compile('/marketplace/my-company'))
+                        await expect(p).to_have_url(re.compile(r'/(?:my-startups|marketplace/my-company)(?:\?|$)'))
                         return
             parent='My Company' if path in ['/my-startups','/marketplace/my-company','/my-reports'] else 'Deal Management'
             names={'My Company':'บริษัทของฉัน','Deal Management':'การจัดการดีล'}
-            button=p.get_by_role('button',name=re.compile('^('+parent+'|'+names[parent]+')$')).filter(visible=True)
+            button=p.get_by_role('button',name=re.compile('^('+parent+'|'+names[parent]+')'+r'(?:\s+\d+)?$')).filter(visible=True)
             await expect(button).to_have_count(1)
             if await button.get_attribute('aria-expanded')!='true': await button.click()
             return await self.nav(path,measured,round_no,True)
@@ -222,17 +234,17 @@ class Check:
         groups={}
         for row in self.rows:
             if 'C' in row and not row.get('fast'):
-                k=(row['category'],row['page'],row['pick_or_to'])
+                k=(row['category'],row.get('persona'),row['page'],row['pick_or_to'])
                 groups.setdefault(k,[]).append(row)
         summary=[]
-        for (category,page,name), rows in groups.items():
+        for (category,persona,page,name), rows in groups.items():
             first=next((r for r in rows if r['round']==0),None)
             repeats=[r for r in rows if r['round']>0]
-            summary.append({'category':category,'page':page,'pick_or_to':name,'first':first,
+            summary.append({'category':category,'persona':persona,'page':page,'pick_or_to':name,'first':first,
                 'repeat_median':{key:statistics.median([r[key] for r in repeats if r[key] is not None])
                 if any(r[key] is not None for r in repeats) else None for key in ('A','B','C')}})
         self.output.write_text(json.dumps({'initial':self.initial,'restored':self.restored,
-              'rows':self.rows,'summary':summary,'errors':self.errors},ensure_ascii=False,indent=2))
+              'rows':self.rows,'summary':summary,'errors':self.errors,'requests':self.requests},ensure_ascii=False,indent=2))
 
     async def run(self):
         p=self.page
@@ -250,7 +262,9 @@ class Check:
         try:
             await self.switch_role('Seller')
             clients=await self.pick_options('Client')
-            if len(clients)<3: raise AssertionError('Fewer than three available clients; cannot complete requested matrix.')
+            print('Available clients:',[v['name'] for v in clients],flush=True)
+            if len(clients)<3:
+                self.rows.append({'category':'Coverage','result':f'Only {len(clients)} named client(s) available; three-client and fast-two-client cases cannot be run.'})
             client_names=[v['name'] for v in clients[:3]]
             all_name=LABELS['All clients'] if await self.button('Client').get_attribute('aria-label')==LABELS['Client'] else 'All clients'
             pages=['/marketplace/my-company','/marketplace/pipeline/all-deals','/marketplace/messages','/my-reports']
@@ -259,22 +273,25 @@ class Check:
                 for round_no in range(3):
                     for name in client_names+[all_name]:
                         await self.select('Client',name,round_no=round_no)
-                # End-to-end race: actual second click must be <=300ms after the first.
-                await self.button('Client').click()
-                first=p.get_by_role('option').filter(has_text=client_names[0]).filter(visible=True)
-                await p.evaluate(OBSERVER)
-                await first.click()
-                await self.button('Client').click()
-                second=p.get_by_role('option').filter(has_text=client_names[1]).filter(visible=True)
-                race_start=await p.evaluate('window.__timing.start')
-                await p.evaluate('window.__timingStop?.()')
-                row=await self.measure(second,'Client',client_names[1],0,
-                    pick={'label':await self.button('Client').get_attribute('aria-label'),'name':client_names[1]},fast=True,race_start=race_start)
-                if not row['within_300ms']: row['race_result']='Not a valid <=300ms race; not claimed as passed.'
-                self.save()
+                if len(client_names)>=2:
+                    # End-to-end race: actual second click must be <=300ms after the first.
+                    await self.button('Client').click()
+                    first=p.get_by_role('option').filter(has_text=client_names[0]).filter(visible=True)
+                    await p.evaluate(OBSERVER)
+                    await first.click()
+                    await self.button('Client').click()
+                    second=p.get_by_role('option').filter(has_text=client_names[1]).filter(visible=True)
+                    race_start=await p.evaluate('window.__timing.start')
+                    await p.evaluate('window.__timingStop?.()')
+                    row=await self.measure(second,'Client',client_names[1],0,
+                        pick={'label':await self.button('Client').get_attribute('aria-label'),'name':client_names[1]},fast=True,race_start=race_start)
+                    if not row['within_300ms']: row['race_result']='Not a valid <=300ms race; not claimed as passed.'
+                    self.save()
             await self.nav('/marketplace/pipeline/all-deals')
             members=await self.pick_options('Team member')
-            if len(members)<2: raise AssertionError('Fewer than two team members available.')
+            print('Available team members:',[v['name'] for v in members],flush=True)
+            if len(members)<2:
+                self.rows.append({'category':'Coverage','result':f'Only {len(members)} team members available; two-member cases cannot be run.'})
             everyone=LABELS['Everyone'] if await self.button('Team member').get_attribute('aria-label')==LABELS['Team member'] else 'Everyone'
             for round_no in range(3):
                 for name in [v['name'] for v in members[:2]]+[everyone]:
@@ -302,8 +319,10 @@ class Check:
             if '/admin/' in p.url or urlsplit(p.url).path=='/dashboard':
                 await p.get_by_role('tablist',name='Area').get_by_role('tab').filter(has_text=re.compile('Marketplace|'+LABELS['Marketplace'])).click()
             await self.switch_role('Seller')
-            await self.select('Team member',self.initial['member'],False)
-            await self.select('Client',self.initial['client'],False)
+            if (await self.button('Team member').locator('b').inner_text()).strip()!=self.initial['member']:
+                await self.select('Team member',self.initial['member'],False)
+            if (await self.button('Client').locator('b').inner_text()).strip()!=self.initial['client']:
+                await self.select('Client',self.initial['client'],False)
             await self.switch_role(self.initial['role'])
             # Restore original page by navigation controls only; never force a route/write.
             await self.nav(urlsplit(self.initial['url']).path)
@@ -374,11 +393,15 @@ async def main(args):
                 if old_viewport: await page.set_viewport_size(old_viewport)
                 # Disconnect only: never close the user's browser or tab.
             else: await browser.close()
+            if args.discard_session and not args.cdp_url:
+                Path('/root/.cache/lovable-auth/session.json').unlink(missing_ok=True)
+                print('Temporary sandbox session discarded; the preview account was not signed out.',flush=True)
         return 0
 
 if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--self-check',action='store_true',help='Check the measurement observer on a synthetic page without signing in.')
+    parser.add_argument('--discard-session',action='store_true',help='Discard the sandbox session after this run without signing out the preview.')
     parser.add_argument('--url',default='http://localhost:8080')
     parser.add_argument('--storage-state',help='An existing signed-in Playwright state; never generated by this test.')
     parser.add_argument('--cdp-url',help='Connect to an existing Chromium tab instead of creating a session.')

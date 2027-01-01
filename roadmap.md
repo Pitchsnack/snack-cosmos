@@ -1,7 +1,8 @@
 # Manual Client / Team / menu timing test
 - [x] Save opt-in Python Playwright test outside automatic checks; no app-code or package changes.
 - [x] Run no-sign-in preflight: Chromium 159.0.8154.112; stopped before opening the app because no sandbox session exists.
-- [ ] Authenticated 1440×900 timing matrix and restoration check wait on permission to restore the same account session. No selections or account data changed.
+- [x] One-run permission received; original selections confirmed: Control workspace, All clients, Everyone, Buyer. Picker inspection finds one named client and no named team members; three-client/two-member/fast-two-client cases are unavailable without creating data.
+- [ ] Authenticated 1440×900 available-choice and menu timing matrix is running; finish restoration verification and discard the temporary sandbox session before reporting results.
 
 # Client and Team member picker responsiveness
 - [x] Lightweight same-rule choice validation and immediate latest-wins picker update.
