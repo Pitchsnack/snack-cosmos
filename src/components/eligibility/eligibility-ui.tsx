@@ -2,8 +2,9 @@ import { createContext, useContext, useEffect, useRef, useState, type ReactNode 
 import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { MessageCircle, Phone, ShieldCheck } from "lucide-react";
+import { Crown, MessageCircle, Phone, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
+import { Tier1InterestDetails } from "@/components/marketplace/tier1-opportunity";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -128,6 +129,7 @@ function Steps({ sentAt, days, th }: { sentAt?: string | undefined; days: number
   );
 }
 
+
 const EMPTY: Contact = { name: "", role: "", email: "", phone: "", line: "", prefer: "Email" };
 
 /** Buyer: Express interest replaces Request NDA on listings with the review. */
@@ -136,7 +138,9 @@ export function ExpressInterestButton({
   info,
   sector,
   className,
+  tier1Intro,
 }: {
+  tier1Intro?: { dealType?: string | null | undefined } | undefined;
   listingId: string;
   info: ListingEligibility;
   sector?: string | null | undefined;
@@ -262,18 +266,22 @@ export function ExpressInterestButton({
       {step && (
         <Dialog open onOpenChange={(o) => !o && !busy && close()}>
           <DialogContent
-            className="max-h-[calc(100dvh-48px)] overflow-y-auto sm:max-w-[600px]"
+            className={cn("max-h-[calc(100dvh-48px)] overflow-y-auto", step === "intro" && tier1Intro ? "er-tier1-interest-dialog" : "sm:max-w-[600px]")}
             onClick={(e) => e.stopPropagation()}
           >
             <DialogTitle>
-              {step === "intro" ? info.name : c("Express interest", "แสดงความสนใจ")}
+              {step === "intro" && tier1Intro && <span className="er-tier1-crown"><Crown aria-hidden /></span>}
+              {step === "intro" && !tier1Intro ? info.name : c("Express interest", "แสดงความสนใจ")}
             </DialogTitle>
             <DialogDescription>
               {step === "intro"
-                ? head
+                ? tier1Intro ? [c("Tier 1 opportunity", "โอกาสการลงทุน Tier 1"), info.name, info.ref !== info.name ? info.ref : null].filter(Boolean).join(" · ") : head
                 : `${info.name}${info.ref && info.ref !== info.name ? ` · ${info.ref}` : ""}`}
             </DialogDescription>
-            {step === "intro" && (
+            {step === "intro" && tier1Intro && (
+              <Tier1InterestDetails listingId={listingId} dealType={tier1Intro.dealType} action={<Button className="er-tier1-action" disabled={busy} onClick={() => void express()}>{c("Continue", "ดำเนินการต่อ")}</Button>} />
+            )}
+            {step === "intro" && !tier1Intro && (
               <>
                 <div>
                   <EligibilityPill>{pill}</EligibilityPill>

@@ -649,6 +649,7 @@ function PublicPanel({
       <div className="flex shrink-0 gap-2">
         <SaveButton saved={savedIds.has(f.id)} onClick={() => toggleSave(f.id)} />
         <NdaButton
+          tier1Intro={tier1 ? { dealType: f.dealType } : undefined}
           className={tier1 ? "er-tier1-action" : undefined}
           listingId={f.id}
           onRequested={(_, info) => onSent(name, info?.invitationId ?? null)}

@@ -20,7 +20,7 @@ export function Tier1Label({ header = false }: { header?: boolean }) {
 }
 
 /** Uses only the caller's public rule results; never displays the exclusion rule. */
-export function Tier1Opportunity({
+export function Tier1InterestDetails({
   listingId,
   dealType,
   action,
@@ -63,22 +63,9 @@ export function Tier1Opportunity({
   ];
   return (
     <section
-      className="er-tier1-opportunity"
+      className="er-tier1-interest-details"
       aria-label={c("Tier 1 opportunity", "โอกาสการลงทุน Tier 1")}
     >
-      <h3>
-        <span className="er-tier1-crown">
-          <Crown aria-hidden />
-        </span>
-        {c("Tier 1 opportunity", "โอกาสการลงทุน Tier 1")}
-        <small>{c("How to access it", "วิธีเข้าถึงโอกาสนี้")}</small>
-      </h3>
-      <p>
-        {c(
-          "Reserved for qualified Tier 1 investors. PitchSnack pre-screens every request and presents shortlisted profiles to the seller.",
-          "สงวนไว้สำหรับนักลงทุน Tier 1 ที่มีคุณสมบัติ PitchSnack คัดกรองทุกคำขอล่วงหน้า และนำเสนอโปรไฟล์ที่ผ่านการคัดเลือกให้ผู้ขายพิจารณา",
-        )}
-      </p>
       <ol className="er-tier1-access-steps">
         {steps.map(([title, sub], i) => (
           <li key={title}>
@@ -163,6 +150,40 @@ export function Tier1Opportunity({
         </span>
         {action}
       </footer>
+    </section>
+  );
+}
+
+/** Compact listing band; the eligibility details live in the interest dialog. */
+export function Tier1Opportunity({
+  action,
+}: {
+  listingId: string;
+  dealType?: string | null;
+  action: ReactNode;
+}) {
+  const { language } = useTranslation();
+  const th = language === "th";
+  return (
+    <section
+      className="er-tier1-opportunity"
+      aria-label={th ? "โอกาสการลงทุน Tier 1" : "Tier 1 opportunity"}
+    >
+      <div className="er-tier1-band-copy">
+        <h3>
+          <span className="er-tier1-crown">
+            <Crown aria-hidden />
+          </span>
+          {th ? "โอกาสการลงทุน Tier 1" : "Tier 1 opportunity"}
+          <small>{th ? "วิธีเข้าถึงโอกาสนี้" : "How to access it"}</small>
+        </h3>
+        <p>
+          {th
+            ? "สงวนไว้สำหรับนักลงทุน Tier 1 ที่มีคุณสมบัติ PitchSnack คัดกรองทุกคำขอล่วงหน้า และนำเสนอโปรไฟล์ที่ผ่านการคัดเลือกให้ผู้ขายพิจารณา"
+            : "Reserved for qualified Tier 1 investors. PitchSnack pre-screens every request and presents shortlisted profiles to the seller."}
+        </p>
+      </div>
+      {action}
     </section>
   );
 }

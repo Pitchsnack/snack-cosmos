@@ -33,6 +33,9 @@
   --er-tier1-header: linear-gradient(90deg, #0b0d12, #1c212c);
   --er-tier1-shadow: 0 18px 50px rgba(184, 134, 43, 0.35);
   --er-tier1-button-edge: #4a5262;
+  --er-interest-cream: #fffcf3;
+  --er-interest-edge: #efe3c2;
+  --er-interest-heading: #8a6a12;
   --er-stealth-fade: linear-gradient(
     180deg,
     rgba(0, 0, 0, 0.25),
@@ -647,43 +650,6 @@
   background: var(--er-gold-pill);
   color: var(--er-gold-ink);
 }
-.er-tier1-sealed {
-  background: var(--er-stealth-nda);
-  color: var(--er-gold);
-  border-radius: 999px;
-  padding: 3px 9px;
-  gap: 4px;
-  font-size: 10.5px;
-  font-weight: 700;
-}
-.er-tier1-sealed svg {
-  width: 12px;
-  height: 12px;
-}
-.er-tier1-cover-stamp {
-  position: absolute;
-  right: 16px;
-  bottom: 14px;
-  pointer-events: none;
-  color: var(--er-gold);
-  background: var(--er-stealth-nda);
-  border: 2px solid var(--er-gold);
-  border-radius: 8px;
-  padding: 1px 12px;
-  font-size: 20px;
-  font-weight: 800;
-  letter-spacing: 0.1em;
-  transform: rotate(-6deg);
-}
-.er-tier1-facts {
-  border-color: var(--er-gold-edge);
-  box-shadow: inset 3px 0 0 var(--er-gold-strong);
-}
-.er-tier1-facts .er-tier1-tint {
-  background: var(--er-stealth-price);
-  margin-inline: -14px;
-  padding-inline: 14px;
-}
 .er-tier1-opportunity {
   background: var(--er-tier1-header);
   color: var(--er-stealth-value);
@@ -718,8 +684,8 @@
   width: 20px;
   height: 20px;
 }
-.er-tier1-opportunity > p {
-  margin: 6px 0 14px;
+.er-tier1-band-copy > p {
+  margin: 6px 0 0;
   font-size: 14px;
   color: var(--er-stealth-label);
 }
@@ -734,8 +700,9 @@
 .er-tier1-access-steps li,
 .er-tier1-mini {
   min-width: 0;
-  background: var(--er-stealth-box);
-  border: 1px solid var(--er-stealth-line);
+  background: var(--card);
+  color: var(--foreground);
+  border: 1px solid var(--er-interest-edge);
   border-radius: 12px;
   padding: 10px;
   font-size: 13px;
@@ -766,7 +733,7 @@
   font-size: 14px;
 }
 .er-tier1-mini h4 {
-  color: var(--er-gold);
+  color: var(--er-interest-heading);
   font-size: 13px;
   font-weight: 700;
   text-transform: uppercase;
@@ -805,10 +772,10 @@
   color: var(--er-red);
 }
 .er-tier1-mini a {
-  color: var(--er-gold);
+  color: var(--er-interest-heading);
   text-decoration: underline;
 }
-.er-tier1-opportunity footer {
+.er-tier1-interest-details footer {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -816,8 +783,8 @@
   gap: 12px;
   margin-top: 14px;
 }
-.er-tier1-opportunity footer > span {
-  color: var(--er-stealth-label);
+.er-tier1-interest-details footer > span {
+  color: var(--muted-foreground);
   font-size: 13px;
 }
 @media (max-width: 640px) {
@@ -831,4 +798,71 @@
     white-space: normal;
     flex-shrink: 1;
   }
+}
+
+.er-tier1-opportunity {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+.er-tier1-band-copy {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+.er-tier1-opportunity > button {
+  flex: none;
+}
+.er-tier1-interest-dialog {
+  max-width: min(760px, calc(100vw - 24px));
+  background: var(--er-interest-cream);
+  border: 1px solid var(--er-gold-edge);
+  border-radius: 16px;
+  box-shadow: var(--er-tier1-shadow);
+}
+.er-tier1-interest-dialog h2 {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-right: 24px;
+}
+.er-tier1-interest-dialog .er-tier1-checks li > span {
+  background: var(--muted);
+}
+.er-tier1-interest-dialog .er-tier1-checks [data-result="pass"] > span {
+  background: var(--er-green-bg);
+}
+.er-tier1-interest-dialog .er-tier1-checks [data-result="fail"] > span {
+  background: var(--er-red-bg);
+}
+.er-tier1-customer {
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--card);
+  padding: 14px 16px;
+}
+.er-tier1-customer h4 {
+  color: var(--muted-foreground);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+.er-tier1-customer p {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  font-size: 15px;
+  margin-top: 8px;
+}
+.er-tier1-customer-meta {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+.er-tier1-customer p + .er-tier1-customer-meta {
+  border-top: 1px solid var(--border);
+  padding-top: 12px;
+  margin-top: 12px;
 }

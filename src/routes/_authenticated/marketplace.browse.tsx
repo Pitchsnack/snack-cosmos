@@ -706,6 +706,7 @@ function BrowsePanel({
     >
       <SaveButton saved={saved} onClick={onToggleSave} />
       <NdaButton
+        tier1Intro={tier1 ? { dealType: t.dealType } : undefined}
         className={tier1 ? "er-tier1-action" : undefined}
         listingId={t.id}
         onRequested={onRequested}

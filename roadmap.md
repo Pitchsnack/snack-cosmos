@@ -658,3 +658,8 @@
 - [x] Card-sized placeholders, error line with Retry and not-found card on all three tabs; "Loading profile…" removed.
 - [x] Each tab reads only its own details; sellers by id with no 100 limit; buyers in one batched request; loaded cards stay while refreshing.
 - [x] Tests for placeholders, error line, not-found card, per-tab requests and refreshing; Control, My Company and card-opening suites, TypeScript and code checks. No sign-in or browser checks.
+
+# Tier 1 simpler listing pop-up (Jan 1)
+- [x] Simplify listing cover, facts, customer section and opportunity band.
+- [x] Move checks into the shared interest intro and retain existing Continue flow.
+- [x] 74 focused tests, TypeScript, new-code lint, formatting and diff checks passed; no browser or sign-in checks.

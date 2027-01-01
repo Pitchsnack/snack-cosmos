@@ -156,12 +156,7 @@ export function PublicListingCard({
     >
       <SectorArt src={l.coverUrl} art={l.coverArt ?? l.sector} sector={l.sector} imageId={l.publicImageId} className="h-[112px] w-full shrink-0" tile={priv ? <PrivLogo name={priv.name} path={priv.logoPath} /> : undefined}>
         <div ref={fit.box} className="pointer-events-none absolute inset-x-0 top-0 h-0" />
-        {tier1 && (
-          <span className="er-tier1-cover-stamp" aria-hidden>
-            SEALED
-          </span>
-        )}
-        {tier1 ? <span ref={fit.left as React.RefObject<HTMLSpanElement>} className="absolute left-2.5 top-2.5 inline-flex er-tier1-sealed"><Lock aria-hidden />{language === 'th' ? 'ตัวตนถูกปิดผนึก' : 'Identity sealed'}</span> : badge ? <span ref={fit.left as React.RefObject<HTMLSpanElement>} className="absolute left-2.5 top-2.5">{isValidElement(badge) ? cloneElement(badge as React.ReactElement<{ newDays?: number | null; compact?: boolean }>, { newDays: l.newDays, ...(managed && fit.level >= 1 ? { compact: true } : {}) }) : badge}</span> : !seller ? <span ref={fit.left as React.RefObject<HTMLSpanElement>} className="absolute left-2.5 top-2.5 inline-flex"><ListingPill kind="hidden" newDays={l.newDays} compact={managed && fit.level >= 1} /></span> : <span className={cn("absolute left-2.5 top-2.5 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-bold",
+        {badge ? <span ref={fit.left as React.RefObject<HTMLSpanElement>} className="absolute left-2.5 top-2.5">{isValidElement(badge) ? cloneElement(badge as React.ReactElement<{ newDays?: number | null; compact?: boolean }>, { newDays: l.newDays, ...(managed && fit.level >= 1 ? { compact: true } : {}) }) : badge}</span> : !seller ? <span ref={fit.left as React.RefObject<HTMLSpanElement>} className="absolute left-2.5 top-2.5 inline-flex"><ListingPill kind="hidden" newDays={l.newDays} compact={managed && fit.level >= 1} /></span> : <span className={cn("absolute left-2.5 top-2.5 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-bold",
           seller ? (l.live ? "bg-[#E8F6EE] text-[#166534]" : "bg-[#FEF3C7] text-[#92400E]") : "bg-background/95 text-foreground")}>
           {badgeLabel}
         </span>}
@@ -225,7 +220,7 @@ export function PublicListingCard({
             )}
             {dl ? <div className="flex items-center gap-2 text-[12.5px] font-medium"><Briefcase className="h-3.5 w-3.5 text-muted-foreground" />{dl}<PartEdit k="terms" on={editable} /></div>
               : editable && <button type="button" onClick={(e) => { e.stopPropagation(); editable("terms"); }} className="flex items-center gap-2 text-[12.5px] hover:underline"><MissingText small>Set deal terms</MissingText></button>}
-            {localized.customerProfile ? (
+            {!tier1 && (localized.customerProfile ? (
               <div className="!mt-4 border-t border-border pt-4">
                 <div className="flex items-center gap-2"><span className="text-[10.5px] font-bold uppercase tracking-wider text-muted-foreground">{t("Customer profile")}</span><PartEdit k="customers" on={editable} /></div>
                 <p className="mt-2 whitespace-pre-line break-words text-[15px] leading-[1.55] text-foreground/80">{localized.customerProfile}</p>
@@ -235,12 +230,12 @@ export function PublicListingCard({
                 <span className="text-[10.5px] font-bold uppercase tracking-wider text-[#6B7280]">{t("Customer profile")}<span className="font-medium normal-case tracking-normal"> · {t("optional")}</span></span>
                 <button type="button" onClick={(e) => { e.stopPropagation(); editable("customers"); }} className="ml-auto shrink-0 text-[12.5px] font-medium text-[#8A4B06] hover:underline dark:text-[#F6A823]">{t("Add")}</button>
               </div>
-            )}
+            ))}
           </div>
         )}
-        <div className="mt-auto flex items-center justify-between gap-2 border-t border-border pt-2 text-[12px] text-muted-foreground" style={{ marginTop: 12 }}>
+        {!tier1 && <div className="mt-auto flex items-center justify-between gap-2 border-t border-border pt-2 text-[12px] text-muted-foreground" style={{ marginTop: 12 }}>
           <span className="min-w-0 truncate">
-            {tier1 ? l.refNo : [l.codeName, l.refNo].filter(Boolean).join(" · ")}
+            {[l.codeName, l.refNo].filter(Boolean).join(" · ")}
           </span>
           {onToggleExpand ? (
             <button type="button" onClick={(e) => { e.stopPropagation(); onToggleExpand(); }} className="shrink-0 font-semibold text-foreground hover:underline">
@@ -249,7 +244,7 @@ export function PublicListingCard({
           ) : (
             <span className="shrink-0">{l.live && l.publishedAt ? `${t("Posted")} ${fmt(l.publishedAt)}` : t("Not published yet")}</span>
           )}
-        </div>
+        </div>}
       </div>
     </div>
   );
@@ -283,4 +278,14 @@ export function ListingPill({ kind, newDays, compact }: { kind: keyof typeof PIL
         : <span aria-hidden className="ml-1.5 flex h-full items-center bg-[#F6A823] px-2 text-[10.5px] font-bold uppercase tracking-[0.06em] text-[#0E162F]">{t("NEW")}</span>)}
     </span>
   );
+}
+
+/** The Tier 1 public detail footer stays outside the unchanged listing card. */
+export function Tier1CustomerProfile({ l }: { l: PublicListing }) {
+  const { t, language } = useTranslation();
+  const localized = listingText(l, language);
+  return <section className="er-tier1-customer" aria-label={t("Customer profile")}>
+    {localized.customerProfile && <><h4>{t("Customer profile")}</h4><p>{localized.customerProfile}</p></>}
+    <div className="er-tier1-customer-meta"><span>{l.refNo}</span><span>{l.live && l.publishedAt ? `${t("Posted")} ${fmt(l.publishedAt)}` : t("Not published yet")}</span></div>
+  </section>;
 }

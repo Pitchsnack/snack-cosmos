@@ -21,6 +21,7 @@ import { PendingContactButton } from "@/components/marketplace/pending-contact-b
 import { useSessionContext } from "@/hooks/use-session-context";
 import { Tier1Opportunity } from "@/components/marketplace/tier1-opportunity";
 import { useTier1Listing } from "@/hooks/use-tier1-listing";
+import { Tier1CustomerProfile } from "@/components/hidden-profile/public-listing-card";
 import { operatingSince } from "@/lib/tier1-listing";
 
 export type Teaser = {
@@ -100,7 +101,7 @@ export function useNdaStatuses() {
   return useQuery({ queryKey: ["pipeline", "nda-statuses"], queryFn: () => fn() });
 }
 
-export function NdaButton({ className, listingId, onRequested, sector }: { className?: string; listingId: string; onRequested?: (id: string, info?: { invitationId: string | null }) => void; sector?: string | null }) {
+export function NdaButton({ className, listingId, onRequested, sector, tier1Intro }: { tier1Intro?: { dealType?: string | null | undefined }; className?: string; listingId: string; onRequested?: (id: string, info?: { invitationId: string | null }) => void; sector?: string | null }) {
   const { t } = useTranslation();
   const eligibility = useListingEligibility().data?.[listingId];
   const { data } = useMyVerification();
@@ -134,7 +135,7 @@ export function NdaButton({ className, listingId, onRequested, sector }: { class
   // Eligibility review by PitchSnack: Express interest replaces Request NDA. A Connect invitation skips the review.
   if (eligibility && (!st || st === "declined") && !invited?.includes(listingId)) {
     if (eligibility.mine && (eligibility.mine.status === "pending" || eligibility.mine.status === "more_info")) return <UnderReviewTag info={eligibility} className={className} />;
-    if (eligibility.on) return <ExpressInterestButton listingId={listingId} info={eligibility} sector={sector} className={className} />;
+    if (eligibility.on) return <ExpressInterestButton listingId={listingId} info={eligibility} sector={sector} className={className} tier1Intro={tier1Intro} />;
   }
   if (st && st !== "declined") {
     return (
@@ -222,16 +223,16 @@ export function KV({ rows, tint }: { rows: [string, React.ReactNode][]; tint?: s
 
 export const BOX = "rounded-[12px] border border-border px-[14px] py-3";
 
-export function DealTerms({ t, tier1 = false }: { t: Teaser; tier1?: boolean }) {
+export function DealTerms({ t }: { t: Teaser }) {
   const { t: tr } = useTranslation();
   const x = t as Teaser & { reason?: string | null; ndaCount?: number | null; loiCount?: number | null };
   const interest = x.ndaCount != null || x.loiCount != null
     ? [x.ndaCount != null && `${x.ndaCount} NDAs`, x.loiCount != null && `${x.loiCount} LOIs`].filter(Boolean).join(" · ")
     : null;
   return (
-    <div className={cn(BOX, tier1 && "er-tier1-facts")}>
+    <div className={BOX}>
       <h4 className="mb-1 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">{tr("Deal terms")}</h4>
-      <KV tint={tier1 ? [tr("Asking price")] : undefined} rows={[
+      <KV rows={[
           [tr("Deal type"), t.dealType ?? null],
         [tr("Asking price"), t.askingPrice != null ? fmtThb(t.askingPrice) : t.priceBand ? tr(t.priceBand.label) : null],
         [tr("Owner handover"), t.handover ?? null],
@@ -310,10 +311,10 @@ function LowerPanel({ t, requested, onRequested, advisor, embedded=false, tier1=
   return (
     <>
       <div className="grid gap-3 sm:grid-cols-2">
-        <DealTerms t={t} tier1={tier1} />
-        <div className={cn(BOX, tier1 && "er-tier1-facts")}>
+        <DealTerms t={t} />
+        <div className={BOX}>
           <h4 className="mb-1 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">{tr("Financials · ranges before NDA")}</h4>
-          <KV tint={tier1 ? [language === "th" ? "ดำเนินกิจการตั้งแต่" : "Operating since"] : undefined} rows={[
+          <KV rows={[
               [tr("Revenue FY25"), l.revenueBand],
             [tr("Growth"), x.growthBand ?? null],
             [tr("EBITDA margin"), x.ebitdaMargin ?? null],
@@ -328,7 +329,8 @@ function LowerPanel({ t, requested, onRequested, advisor, embedded=false, tier1=
         </div>
       </div>
 
-      {tier1 ? <Tier1Opportunity listingId={t.id} dealType={t.dealType} action={<NdaButton className="er-tier1-action" listingId={t.id} onRequested={onRequested} sector={l.sector} />} /> : status === "requested" ? (
+      {tier1 && <Tier1CustomerProfile l={l} />}
+      {tier1 ? <Tier1Opportunity listingId={t.id} dealType={t.dealType} action={<NdaButton tier1Intro={{ dealType: t.dealType }} className="er-tier1-action" listingId={t.id} onRequested={onRequested} sector={l.sector} />} /> : status === "requested" ? (
         <div className={BOX}>
           <h4 className="mb-2 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">{tr("Shown after the seller approves")}</h4>
           <div className="flex flex-wrap gap-1.5">
