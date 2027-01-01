@@ -1,3 +1,8 @@
+# Manual Client / Team / menu timing test
+- [x] Save opt-in Python Playwright test outside automatic checks; no app-code or package changes.
+- [x] Run no-sign-in preflight: Chromium 159.0.8154.112; stopped before opening the app because no sandbox session exists.
+- [ ] Authenticated 1440×900 timing matrix and restoration check wait on permission to restore the same account session. No selections or account data changed.
+
 # Client and Team member picker responsiveness
 - [x] Lightweight same-rule choice validation and immediate latest-wins picker update.
 - [x] Clear previous-client data and gate page actions during background refresh.
