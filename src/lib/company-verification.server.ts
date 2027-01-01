@@ -3,6 +3,7 @@ import {
   type VerificationRecord,
   type VerificationState,
 } from "./company-verification";
+import { verificationQuoteState } from "./verification-offer";
 import { planAccess } from "./plan-access.server";
 
 export async function verificationScope(
@@ -230,16 +231,13 @@ export async function verificationState(
     ref: hp?.ref_no ?? null,
     logo,
     status,
-    included: quote.method === "Plan" || quote.method === "Free period",
+    ...verificationQuoteState(quote),
     startedAt: v?.started_at ?? null,
     readyBy: v?.ready_by ?? null,
     checkedAt: v?.checked_at ?? null,
     affidavitOn: v?.affidavit_issued_on ?? null,
     buyer,
     plan: plan.plan?.name ?? null,
-    mode: quote.method === "Plan" || quote.method === "Free period" ? "number" : "paid",
-    allowance: quote.total,
-    left: quote.left,
     termEnd: plan.sub?.term_end ?? null,
     price: quote.price == null ? null : Number(quote.price),
     vatPct: 7,

@@ -668,3 +668,8 @@
 - [x] Simplify listing cover, facts, customer section and opportunity band.
 - [x] Move checks into the shared interest intro and retain existing Continue flow.
 - [x] 74 focused tests, TypeScript, new-code lint, formatting and diff checks passed; no browser or sign-in checks.
+
+# Company verification quote display (Jan 1)
+- [x] Preserve unlimited/free/group/amount quote fields and share offer/count wording.
+- [x] Fix buyer box, confirmation, toast and report page without changing access, prices or sizes.
+- [x] 49 quote-display tests, 84 report regressions and 4 rotation tests pass; TypeScript/build, edited-code lint, formatting and diff checks pass. Existing server any-type lint warnings are unchanged. No database, package, sign-in or browser changes.

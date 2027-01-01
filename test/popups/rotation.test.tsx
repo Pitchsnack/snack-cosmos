@@ -159,5 +159,5 @@ it("Favourites installs the host above its conditional Split panel", () => {
   const source = readFileSync("src/routes/_authenticated/marketplace.favourites.tsx", "utf8");
   expect(source).toContain("<VerificationDialogHost><FavouritesPage /></VerificationDialogHost>");
   const box = readFileSync("src/components/company-verification/buyer-box.tsx", "utf8");
-  expect(box).toContain("dialogHost({kind,state,");
+  expect(box.replace(/\s/g, "")).toContain("dialogHost({kind,state,");
 });
