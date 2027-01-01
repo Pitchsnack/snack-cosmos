@@ -1,3 +1,8 @@
+# Client and Team member picker responsiveness
+- [x] Lightweight same-rule choice validation and immediate latest-wins picker update.
+- [x] Clear previous-client data and gate page actions during background refresh.
+- [x] 314 regressions pass (25 new), one existing opt-in skipped; TypeScript/build, focused lint/format and edited-line sidebar checks pass. Workspace picker read-only review: separate membership/role checks and saved context, optimistic label, background refresh; unchanged. No sign-in/browser/screenshots, schema/package/width changes or publishing.
+
 # iPad pop-up rotation and fit
 - [x] Stable page tree and Favourites verification host.
 - [x] Safe vertical constraints, fixed controls and scrolling bodies.

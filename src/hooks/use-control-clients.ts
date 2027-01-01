@@ -1,3 +1,4 @@
+import { useControlChoiceTransition } from "./use-control-choice-transition";
 import { controlClientQueryAffected } from "@/lib/control-client-groups";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -8,6 +9,7 @@ import {
   getControlMyCompanyClients,
 } from "@/lib/control-client-groups.functions";
 export function useControlClients(progressive = false) {
+  const transition = useControlChoiceTransition();
   const { data: session } = useSessionContext();
   const market = useIsMarketplace();
   const enabled = market && !!session?.roles.includes("CONTROL");
@@ -59,7 +61,7 @@ export function useControlClients(progressive = false) {
       : query.data;
   return {
     ...query,
-    data,
+    data: data && transition.data?.pending ? { ...data, choice: transition.data.choice } : data,
     enabled,
     extrasPending: progressive && !extra,
     extrasError: presentation.error,

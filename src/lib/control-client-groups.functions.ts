@@ -28,21 +28,7 @@ export const saveControlClientChoice = createServerFn({ method: "POST" })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
-    const h = await import("./control-client-groups.server");
-    await h.requireControl(context);
-    const dto = await h.loadClientWorkspace(context);
-    if (data.memberId && !dto.members.some((m) => m.id === data.memberId))
-      throw new Error("Choose an active team member");
-    if (
-      data.clientMode === "client" &&
-      !dto.groups.some(
-        (g) =>
-          g.root.kind === data.clientKind &&
-          g.root.id === data.clientId &&
-          (data.memberMode === "everyone" || g.leadId === data.memberId),
-      )
-    )
-      throw new Error("Choose a client in this workspace");
+    await (await import("./control-client-choice.server")).checkControlClientChoice(context, data);
     const { error } = await context.supabase.from("control_workspace_preferences").upsert({
       user_id: context.userId,
       client_mode: data.clientMode,

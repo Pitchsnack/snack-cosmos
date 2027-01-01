@@ -1,7 +1,11 @@
-import { useState } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useControlChoiceTransition } from "@/hooks/use-control-choice-transition";
+import { createChoiceSwitcher, switchFailureText } from "@/lib/control-choice-switch";
+import type { ClientChoice } from "@/lib/control-client-groups";
+import { useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Briefcase, Users, ChevronDown } from "lucide-react";
-import { useControlClients, useRefreshControlClients } from "@/hooks/use-control-clients";
+import { useControlClients } from "@/hooks/use-control-clients";
 import {
   kindCounts,
   memberGroups,
@@ -35,12 +39,25 @@ export function ClientControls() {
     { language } = useTranslation();
   const c = (en: string, th: string) => (language === "th" ? th : en);
   const save = useServerFn(saveControlClientChoice);
-  const refresh = useRefreshControlClients();
+  const qc = useQueryClient();
+  const { key } = useControlChoiceTransition();
+  const { mutateAsync } = useMutation({
+    mutationFn: (choice: ClientChoice) => save({ data: choice }),
+  });
+  const user = key[1],
+    workspace = key[2];
+  const switchChoice = useMemo(
+    () =>
+      createChoiceSwitcher(qc, ["client-choice-transition", user, workspace], (choice) =>
+        mutateAsync(choice),
+      ),
+    [qc, user, workspace, mutateAsync],
+  );
   const [clientOpen, setClientOpen] = useState(false),
     [teamOpen, setTeamOpen] = useState(false),
     [add, setAdd] = useState(false);
   if (!q.enabled) return null;
-  if (q.error)
+  if (q.error && !q.data)
     return (
       <Button variant="ghost" onClick={() => void q.refetch()}>
         {c("Could not load clients. Retry", "ไม่สามารถโหลดลูกค้าได้ ลองอีกครั้ง")}
@@ -53,15 +70,24 @@ export function ClientControls() {
     (g) => g.root.id === d.choice.clientId && g.root.kind === d.choice.clientKind,
   );
   const member = d.members.find((m) => m.id === d.choice.memberId);
-  const pick = async (patch: Partial<typeof d.choice>) => {
-    try {
-      await save({ data: { ...d.choice, ...patch } });
-      await refresh();
-      setClientOpen(false);
-      setTeamOpen(false);
-    } catch (e) {
-      toast.error((e as Error).message);
-    }
+  const pick = (patch: Partial<typeof d.choice>) => {
+    const next = { ...d.choice, ...patch };
+    const name =
+      "memberMode" in patch
+        ? next.memberMode === "everyone"
+          ? c("Everyone", "ทุกคน")
+          : (d.members.find((m) => m.id === next.memberId)?.name ?? c("My clients", "ลูกค้าของฉัน"))
+        : next.clientMode === "none"
+          ? c("No client yet", "ยังไม่มีลูกค้า")
+          : next.clientMode === "all"
+            ? c("All clients", "ลูกค้าทั้งหมด")
+            : (d.groups.find((g) => g.root.kind === next.clientKind && g.root.id === next.clientId)
+                ?.root.name ?? c("Client", "ลูกค้า"));
+    setClientOpen(false);
+    setTeamOpen(false);
+    void switchChoice(next, d.choice, () =>
+      toast.error(switchFailureText(name, language === "th")),
+    );
   };
   return (
     <>

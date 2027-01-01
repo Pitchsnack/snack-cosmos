@@ -1,3 +1,4 @@
+import { ClientPageLoading } from "./control/client-page-loading";
 import { AppPageLayout } from "./app-page-layout";
 import { useState, useEffect, useRef } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
@@ -753,7 +754,7 @@ export function AppSidebar({ children }: { children: React.ReactNode }) {
         />
       }
     >
-      {children}
+      <ClientPageLoading>{children}</ClientPageLoading>
     </AppPageLayout>
   );
 }
