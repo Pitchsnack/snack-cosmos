@@ -685,3 +685,7 @@
 - [x] Preserve unlimited/free/group/amount quote fields and share offer/count wording.
 - [x] Fix buyer box, confirmation, toast and report page without changing access, prices or sizes.
 - [x] 49 quote-display tests, 84 report regressions and 4 rotation tests pass; TypeScript/build, edited-code lint, formatting and diff checks pass. Existing server any-type lint warnings are unchanged. No database, package, sign-in or browser changes.
+
+# Client/menu browser timing (Jan 1)
+- [x] Reusable opt-in test at scripts/browser-timing/check.py; two authorised runs done, selections restored, session discarded.
+- [ ] Unmeasured: Seller menu repeats, Buyer/Advisor menus, role tabs, Marketplace/Admin, Deal Management pages (Overview not ready in 30s). Waits on a new one-run permission from the user; multi-client and team-member cases need more clients/members in the workspace.
