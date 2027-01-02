@@ -1,5 +1,5 @@
-import { REPORT_KEYS, hubNdaActive, buyerReportState, accessibleCount } from './reports-hub';
-import { isCreditReport } from './credit-risk';
+import { reportReadiness } from "./report-readiness";
+import { REPORT_KEYS, hubNdaActive, buyerReportState } from './reports-hub';
 import type { PipelineReportSummary } from './pipeline-performance';
 
 type SummaryTables = { records: any[]; orders: any[]; verifications: any[]; filings: any[]; shares: any[]; access: any[]; requests: any[]; verificationAccess: any[]; quotes: Record<string, any> };
@@ -10,21 +10,9 @@ export function projectPipelineReportSummary(p: any, seller: boolean, t: Summary
     const r = t.records.find(r => r.company_id === p.startup_id && r.report_key === key);
     const orders = t.orders.filter(o => o.startup_id === p.startup_id);
     const o = orders.find(o => o.kind === (key === 'statements' ? 'financials' : key) || (['statements', 'valuation'].includes(key) && o.kind === 'bundle'));
-    let authorised = r?.authorised_at ?? o?.delivered_at ?? null;
-    let generated = r?.generated_at ?? o?.generated_at ?? null;
-    let ready = !!authorised;
-    if (key === 'verification') {
-      const v = t.verifications.find(v => v.company_id === p.startup_id);
-      authorised = ['certified', 'needs_fix'].includes(v?.status) ? v.checked_at : null;
-      generated = authorised; ready = !!authorised;
-    }
-    // Credit risk is ready only once its report is made from the register data, exactly as in hubData.
-    if (key === 'credit') { const made = isCreditReport(r?.content); generated = made ? r.generated_at ?? null : null; ready = made; }
-    if (key === 'statements' && !generated) generated = t.filings.filter(f => f.startup_id === p.startup_id).map(f => f.retrieved_at ?? f.created_at).filter(Boolean).sort().at(-1) ?? null;
-    if (key === 'pnl' && !o && !r) {
-      const f = orders.find(o => ['financials', 'bundle'].includes(o.kind));
-      generated = f?.generated_at ?? null; ready = !!f?.delivered_at;
-    }
+    const state = reportReadiness(key, r, o, t.verifications.find(v => v.company_id === p.startup_id), t.filings.filter(f => f.startup_id === p.startup_id), orders.find(o => ["financials", "bundle"].includes(o.kind)));
+    const generated = state.generated;
+    const ready = state.ready;
     const sh = t.shares.find(s => s.pipeline_id === p.id);
     const shared = !!sh && ((sh.report_keys ?? []).includes(key) || key === 'statements' && sh.financials || key === 'valuation' && sh.valuation);
     const own = t.access.find(a => a.company_id === p.startup_id && a.buyer_id === p.buyer_user_id && a.report_key === key)
@@ -33,13 +21,12 @@ export function projectPipelineReportSummary(p: any, seller: boolean, t: Summary
     const sharedReady = shared && ready;
     const yours = !sharedReady && !!own;
     const openedAt = sharedReady ? sh.report_opened_at?.[key] ?? (key === 'statements' ? p.report_viewed_at : null) : yours ? own.last_opened_at ?? own.opened_at : null;
-    if (!seller && yours && generated) ready = true;
     const quote = t.quotes[key];
     const buyerState = buyerReportState({ shared: sharedReady, yours, asked, ready, inPlan: quote?.method === 'Plan' || quote?.method === 'Free period' });
     return { ready, buyerState, openedAt, generated, asked };
   });
   return {
-    count: seller ? rows.filter(r => r.ready).length : accessibleCount(rows),
+    count: seller ? rows.filter(r => r.ready).length : rows.filter(r => r.ready && ["shared", "yours"].includes(r.buyerState)).length,
     fresh: rows.some(r => r.ready && ['shared', 'yours', 'plan'].includes(r.buyerState) && (!r.openedAt || !!r.generated && r.generated > r.openedAt)),
     waitingCount: rows.filter(r => seller ? r.asked : r.buyerState === 'shared' && !r.openedAt).length,
   };

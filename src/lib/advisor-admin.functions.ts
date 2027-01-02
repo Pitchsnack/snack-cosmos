@@ -362,6 +362,7 @@ export const decideAdvisor = createServerFn({ method: "POST" })
       .object({
         id: z.string().uuid(),
         action: z.enum(["verify", "more_info", "decline", "reopen", "send"]),
+        publishWithoutData: z.boolean().default(false),
         note: z.string().max(2000).optional(),
         fields: z.array(z.enum(ADV_FIELDS)).max(8).optional(),
         reason: z.enum(ADV_REASONS).optional(),
@@ -376,6 +377,9 @@ export const decideAdvisor = createServerFn({ method: "POST" })
     const now = new Date().toISOString();
     let patch: Record<string, unknown> = {};
     if (data.action === "verify") {
+      const { assertPublicationData } = await import("./company-report-generation.server");
+      const withoutData = await assertPublicationData(context, sb, "advisor", f.id, data.publishWithoutData);
+      if (withoutData) data.note = [data.note, "Published without company data"].filter(Boolean).join(" · ");
       patch = {
         advisor_verification: "verified",
         verification_reason: null,

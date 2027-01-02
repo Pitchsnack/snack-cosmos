@@ -18,10 +18,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import {
-  authoriseSeller,
-  finaliseAuthorise,
   listReportEvents,
-  undoAuthorise,
 } from "@/lib/report-orders.functions";
 import { cn } from "@/lib/utils";
 import {
@@ -110,46 +107,14 @@ type GenState = "running" | "failed" | "needs";
 export function PaidReports({ orders }: { orders: ReportOrder[] }) {
   const qc = useQueryClient();
   const genFn2 = useServerFn(generateFromStore);
-  const authFn = useServerFn(authoriseSeller);
-  const undoFn = useServerFn(undoAuthorise);
-  const finFn = useServerFn(finaliseAuthorise);
   const [show, setShow] = useState<"waiting" | "authorised" | "all">("waiting");
   const [gen, setGen] = useState<Record<string, GenState>>({});
   const [focusId, setFocusId] = useState<string | null>(null);
   const [viewing, setViewing] = useState<ReportOrder | null>(null);
-  const timers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
   const refresh = () => {
     qc.invalidateQueries({ queryKey: ["report-orders"] });
     qc.invalidateQueries({ queryKey: ["approvals"] });
   };
-
-  // Catch-up: finalise authorisations whose Undo window passed without the timer firing
-  // (tab closed / navigated away). finaliseAuthorise is idempotent.
-  const swept = useRef<Set<string>>(new Set());
-  useEffect(() => {
-    for (const o of orders) {
-      if (
-        o.status !== "delivered" ||
-        !o.delivered_at ||
-        timers.current[o.id] ||
-        swept.current.has(o.id)
-      )
-        continue;
-      if (Date.now() - new Date(o.delivered_at).getTime() < 7000) continue;
-      swept.current.add(o.id);
-      void finFn({ data: { orderId: o.id } });
-    }
-  }, [orders, finFn]);
-  // On unmount, finalise pending authorisations immediately instead of dropping them.
-  useEffect(
-    () => () => {
-      for (const [id, t] of Object.entries(timers.current)) {
-        clearTimeout(t);
-        void finFn({ data: { orderId: id } });
-      }
-    },
-    [finFn],
-  );
 
   useEffect(() => {
     if (!focusId) return;
@@ -199,46 +164,11 @@ export function PaidReports({ orders }: { orders: ReportOrder[] }) {
       await qc.invalidateQueries({ queryKey: ["report-orders"] });
       setFocusId(o.id);
       toast.success(
-        `Report ready for ${o.startups?.startup_name ?? "this company"}. Authorise the seller when you're happy with it.`,
+        `Finished ordered reports for ${o.startups?.startup_name ?? "this company"} are delivered automatically.`,
       );
     } catch (e) {
       toast.error((e as Error).message);
       setGen((g) => ({ ...g, [o.id]: "failed" }));
-    }
-  };
-
-  const authorise = async (o: ReportOrder) => {
-    try {
-      const { prevStatus } = await authFn({ data: { orderId: o.id } });
-      await qc.invalidateQueries({ queryKey: ["report-orders"] });
-      setFocusId(o.id);
-      const name = o.startups?.startup_name ?? "The seller";
-      timers.current[o.id] = setTimeout(() => {
-        delete timers.current[o.id];
-        void finFn({ data: { orderId: o.id } }).then(refresh);
-      }, 6000);
-      toast.success(
-        `${name} can now see its ${o.kind === "valuation" ? "estimated valuation" : "financial report"}.`,
-        {
-          duration: 6000,
-          action: {
-            label: "Undo",
-            onClick: async () => {
-              clearTimeout(timers.current[o.id]);
-              delete timers.current[o.id];
-              await undoFn({
-                data: {
-                  orderId: o.id,
-                  prevStatus: prevStatus === "generated" ? "generated" : "paid",
-                },
-              });
-              refresh();
-            },
-          },
-        },
-      );
-    } catch (e) {
-      toast.error((e as Error).message);
     }
   };
 
@@ -263,9 +193,9 @@ export function PaidReports({ orders }: { orders: ReportOrder[] }) {
           data-row-action={o.id}
           size="sm"
           className={cn(base, "bg-[#111827] text-white hover:bg-[#111827]/90")}
-          onClick={() => authorise(o)}
+          onClick={() => generate(o)}
         >
-          Authorise seller
+          Generate report
         </Button>
       );
     return (

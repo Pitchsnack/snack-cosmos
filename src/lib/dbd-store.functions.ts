@@ -162,7 +162,7 @@ export const saveManualDbd = createServerFn({ method: "POST" })
       };
     if (!data.form.company.nameTh?.trim() && !data.form.company.nameEn?.trim())
       return { ok: false as const, error: "Add the company name." };
-    const { manualToData, produceSellerReports, withBuyerCompanies } = await import("./dbd-store.server");
+    const { manualToData } = await import("./dbd-store.server");
     const name = await actorName(sb, ctx.userId);
     const { data: res, error } = await sb.rpc("dbd_store_save", {
       _actor: ctx.userId,
@@ -178,12 +178,8 @@ export const saveManualDbd = createServerFn({ method: "POST" })
       _actor_name: name,
     });
     if (error) throw new Error(error.message);
-    await produceSellerReports(
-      context,
-      sb,
-      await withBuyerCompanies(sb, data.reg, (res?.startup_ids ?? []) as string[]),
-      ctx.userId,
-    );
+    const { prepareStoredCompanyReports } = await import("./company-report-generation.server");
+    await prepareStoredCompanyReports(context, sb, data.reg, (res?.startup_ids ?? []) as string[], ctx.userId);
     return { ok: true as const, retrievedAt: res?.retrieved_at as string };
   });
 
@@ -245,7 +241,7 @@ export const generateFromStore = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const ctx = context as Ctx;
     const sb = await extractionAdmin(ctx);
-    const { normReg, produceSellerReports } = await import("./dbd-store.server");
+    const { normReg } = await import("./dbd-store.server");
     const { data: st } = await sb
       .from("startups")
       .select("registered_number")
@@ -273,7 +269,8 @@ export const generateFromStore = createServerFn({ method: "POST" })
         "approvals",
       );
     }
-    await produceSellerReports(context, sb, [data.startupId], ctx.userId);
+    const { prepareStoredCompanyReports } = await import("./company-report-generation.server");
+    await prepareStoredCompanyReports(context, sb, reg, [data.startupId], ctx.userId);
     const { data: fs } = await sb
       .from("financial_statements")
       .select("id")

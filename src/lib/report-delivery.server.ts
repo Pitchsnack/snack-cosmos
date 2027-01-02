@@ -1,0 +1,47 @@
+import { thaiCompanyNumber } from "./company-data-publishing";
+import { HUB_NAMES, type HubKey } from "./reports-hub";
+
+/** Every caller has already checked ownership or NDA. Only stored data is used. */
+export async function makeOrderedReports(context: any, sb: any, company: string) {
+  const { data: row, error } = await sb.from("startups").select("registered_number").eq("id", company).maybeSingle();
+  if (error) throw new Error("Company registration could not be checked");
+  const reg = thaiCompanyNumber(row?.registered_number);
+  if (!reg) throw new Error("No Thai company registration number");
+  const { data: stored, error: storeError } = await sb.from("dbd_company_records").select("registration_number").eq("registration_number", reg).maybeSingle();
+  if (storeError) throw new Error("Stored company data could not be checked");
+  if (!stored) return;
+  const { error: linkError } = await sb.rpc("report_link_stored_company", { _company: company });
+  if (linkError) throw new Error("Stored company data could not be linked");
+  const { prepareStoredCompanyReports } = await import("./company-report-generation.server");
+  await prepareStoredCompanyReports(context, sb, reg, [company], context.userId);
+}
+export async function deliverCompanyOrders(context: any, sb: any, company: string, valuationReady: boolean) {
+  let after: string | null = null;
+  for (;;) {
+    let query = sb.from("report_orders").select("id,kind").eq("startup_id", company).in("status", ["paid", "generated"]).order("id").limit(100);
+    if (after) query = query.gt("id", after);
+    const { data: orders, error } = await query;
+    if (error) throw new Error("Waiting orders could not be checked");
+    if (!orders?.length) break;
+    for (const order of orders) {
+      if (["valuation", "bundle"].includes(order.kind) && !valuationReady) continue;
+      const { data: delivered, error: deliveryError } = await sb.rpc("report_deliver_auto", { _order: order.id });
+      if (deliveryError) throw new Error("The report could not be delivered");
+      if (delivered?.ordered_by) await notifyAutomaticReport(sb, delivered);
+    }
+    after = orders[orders.length - 1]?.id ?? null;
+    if (!after) break;
+  }
+  void context;
+}
+async function notifyAutomaticReport(sb: any, order: any) {
+  const { data: company } = await sb.from("startups").select("startup_name,buyer_company_reg").eq("id", order.startup_id).maybeSingle();
+  const key: HubKey = order.kind === "financials" || order.kind === "bundle" ? "statements" : order.kind;
+  const report = HUB_NAMES[key];
+  const { data: grant } = await sb.from("buyer_report_access").select("pipeline_id").eq("order_id", order.id).limit(1).maybeSingle();
+  const link = grant?.pipeline_id ? "/marketplace/pipeline/all-deals" : `/my-reports?company=${order.startup_id}&report=${key}`;
+  await sb.from("notifications").insert({ user_id: order.ordered_by, notification_type: "approval", title: "Your report is ready", message: `Your ${report} for ${company?.startup_name ?? "your company"} is ready.`, link_url: link });
+  const { sendAlert } = await import("./email-alerts.server");
+  const { data: role } = await sb.rpc("account_role_of", { _uid: order.ordered_by });
+  await sendAlert({ alert: "report_ready", role: role === "buyer" ? "buyer" : "seller", userIds: [order.ordered_by], vars: { company: company?.startup_name ?? "your company", report, companyId: order.startup_id, key }, refKey: order.id });
+}

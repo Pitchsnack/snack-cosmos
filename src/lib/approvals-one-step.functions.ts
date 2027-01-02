@@ -250,6 +250,7 @@ const Decide = z.object({
   kind: z.enum(["seller", "buyer", "advisor"]),
   id: z.string().uuid(),
   action: z.enum(["approve", "request_changes", "decline"]),
+  publishWithoutData: z.boolean().default(false),
   publishedName: z.string().trim().max(120).optional(),
   publishedHeadline: z.string().trim().max(120).optional(),
   publishedHeadlineTh: z.string().trim().max(120).optional(),
@@ -283,6 +284,8 @@ export const decideOneStep = createServerFn({ method: "POST" })
         throw new Error(`Say what the other reason is, so ${first} knows what to fix.`);
 
       if (data.action === "approve") {
+        const { assertPublicationData } = await import("./company-report-generation.server");
+        const bypass = record.investorId ? await assertPublicationData(context, sb, "investor", record.investorId, data.publishWithoutData, p.buyer_relation === "individual") : false;
         const { data: inv } = record.investorId ? await sb.from("investors").select("ticket_band, investor_type").eq("id", record.investorId).maybeSingle() : { data: null };
         const publishedName = buyerListingName(inv?.investor_type, p.ref_no, data.publishedName || p.published_listing_name);
         const publishedHeadline = data.publishedHeadline?.trim() || p.published_headline || null;
@@ -301,7 +304,7 @@ export const decideOneStep = createServerFn({ method: "POST" })
         }
         if (!record.extra) await sb.from("user_verifications").upsert({ user_id: subjectUserId, verified_at: now, verified_by: context.userId });
         await resetApprovalNotice(sb, subjectUserId, "buyer_profile", key, now);
-        await logEvent({ item_type: "buyer_profile", item_id: key, subject_user_id: subjectUserId, action: "approve", actor_id: context.userId, note: null, reasons: [],
+        await logEvent({ item_type: "buyer_profile", item_id: key, subject_user_id: subjectUserId, action: "approve", actor_id: context.userId, note: bypass ? "Published without company data" : null, reasons: [],
           ...(await dbdStamp(record.investorId ? (await sb.from("investors").select("registration_no").eq("id", record.investorId).maybeSingle()).data?.registration_no : null)) });
         await notify(subjectUserId, "Your profile is approved", `Sellers can now find your firm as ${publishedName} in Browse investors, and you can request NDAs.`, "/marketplace/my-company");
         const { sendAlert } = await import("./email-alerts.server");
@@ -349,6 +352,9 @@ export const decideOneStep = createServerFn({ method: "POST" })
         throw new Error(`Say what the other reason is, so ${first} knows what to fix.`);
 
       if (data.action === "approve") {
+        const { assertPublicationData } = await import("./company-report-generation.server");
+        const bypass = await assertPublicationData(context, sb, "startup", hp.startup_id, data.publishWithoutData);
+
         const { data: sub } = await sb.from("listing_submissions").select("snapshot").eq("hidden_profile_id", hp.id).eq("version", hp.version).maybeSingle();
         const cover = hp.pending_cover ?? hp.cover_image_url ?? null;
         const { pickDraft } = await import("@/lib/hidden-profile");
@@ -370,7 +376,7 @@ export const decideOneStep = createServerFn({ method: "POST" })
           await sb.from("startups").update({ visibility: "Tenant", registration_verified_at: now }).eq("id", hp.startup_id);
         }
         await resetApprovalNotice(sb, hp.submitted_by, "listing", hp.id, now);
-        await logEvent({ item_type: "listing", item_id: hp.id, startup_id: hp.startup_id, subject_user_id: hp.submitted_by, version: hp.version, action: "approve", actor_id: context.userId,
+        await logEvent({ item_type: "listing", item_id: hp.id, startup_id: hp.startup_id, subject_user_id: hp.submitted_by, version: hp.version, action: "approve", actor_id: context.userId, note: bypass ? "Published without company data" : null,
           ...(await dbdStamp(hp.startup_id ? (await sb.from("startups").select("registered_number").eq("id", hp.startup_id).maybeSingle()).data?.registered_number : null)) });
         await notify(hp.submitted_by, "Your listing is approved", `Buyers can now find it as ${data.publishedName} (${hp.ref_no}) in Browse listings, and you can connect with buyers.`, "/my-startups");
         const { sendAlert, sellerTeam } = await import("./email-alerts.server");
@@ -412,6 +418,9 @@ export const decideOneStep = createServerFn({ method: "POST" })
       throw new Error(`Say what the other reason is, so ${first} knows what to fix.`);
 
     if (data.action === "approve") {
+      const { assertPublicationData } = await import("./company-report-generation.server");
+      const bypass = await assertPublicationData(context, sb, "advisor", f.id, data.publishWithoutData);
+
       const { error } = await sb.from("advisor_firms").update({
         advisor_verification: "verified", verification_reason: null, verified_at: now, verified_by: context.userId,
         assigned_admin_id: null, more_info_note: null, more_info_fields: [], review_checklist: [],
@@ -421,7 +430,7 @@ export const decideOneStep = createServerFn({ method: "POST" })
       }).eq("id", f.id);
       if (error) throw new Error(error.message);
       await resetApprovalNotice(sb, f.owner_user_id, "advisor", f.id, now);
-      await logEvent({ item_type: "advisor", item_id: f.id, subject_user_id: f.owner_user_id, action: "approve", actor_id: context.userId, ...(await dbdStamp(f.registration_no)) });
+      await logEvent({ item_type: "advisor", item_id: f.id, subject_user_id: f.owner_user_id, action: "approve", actor_id: context.userId, note: bypass ? "Published without company data" : null, ...(await dbdStamp(f.registration_no)) });
       await notify(f.owner_user_id, "Your profile is approved", `Admin verified your firm and published your profile. Sellers and buyers can now find ${f.name} in Browse advisors.`, "/marketplace/my-company");
       if (f.owner_user_id) {
         const { sendAlert } = await import("./email-alerts.server");

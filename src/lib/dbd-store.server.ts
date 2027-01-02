@@ -357,9 +357,10 @@ export async function produceSellerReports(
   startupIds: string[],
   actorId: string,
 ) {
-  const { hubContent } = await import("./reports-hub.server");
+  const { storedFinancialReport } = await import("./reports-hub.server");
   const { valuationCanGenerate } = await import("./reports-hub");
   const now = new Date().toISOString();
+  const outcomes: Record<string, string[]> = {};
   for (const sid of startupIds) {
     const { error: verificationError } = await sb.rpc("make_register_verification", {
       _company: sid,
@@ -370,20 +371,27 @@ export async function produceSellerReports(
       .select("id")
       .eq("startup_id", sid)
       .limit(1);
+    outcomes[sid] = ["verification"];
     if (!fs?.length) continue;
+    const [{ data: income }, { data: position }] = await Promise.all([
+      sb.from("income_statement_items").select("amount").eq("startup_id", sid).not("amount", "is", null).limit(1),
+      sb.from("financial_position_items").select("amount").eq("startup_id", sid).not("amount", "is", null).limit(1),
+    ]);
+    if (!income?.length && !position?.length) continue;
     let valuationReady = false;
     try {
       valuationReady = valuationCanGenerate(
-        await hubContent(context, "admin", sid, undefined, "valuation", true),
+        await storedFinancialReport(sb, sid, "valuation"),
       );
     } catch {
       valuationReady = false;
     }
-    const keys = ["statements", "pnl", "risk", ...(valuationReady ? ["valuation"] : [])];
+    const keys = ["statements", ...(income?.length ? ["pnl"] : []), ...(position?.length ? ["risk"] : []), ...(valuationReady ? ["valuation"] : [])];
     // Credit risk is worked out and stored from the same register data; a missing line leaves its row as it is.
     try {
       const { makeCreditReport } = await import("./credit-risk.server");
-      await makeCreditReport(sb, sid, true);
+      const credit = await makeCreditReport(sb, sid, true);
+      if (!("missing" in credit)) outcomes[sid]?.push("credit");
     } catch (e) {
       console.error("[credit-risk] not made", sid, (e as Error).message);
     }
@@ -398,30 +406,16 @@ export async function produceSellerReports(
     const rows = keys
       .filter((k) => !ready.has(k))
       .map((k) => ({ company_id: sid, report_key: k, status: "generated", generated_at: now }));
-    if (rows.length)
-      await sb.from("company_report_records").upsert(rows, { onConflict: "company_id,report_key" });
-    const { data: moved } = await sb
-      .from("report_orders")
-      .update({ status: "generated", generated_at: now, analyst_id: actorId })
-      .eq("startup_id", sid)
-      .eq("status", "paid")
-      .in(
-        "kind",
-        valuationReady
-          ? ["financials", "valuation", "bundle", "pnl", "risk"]
-          : ["financials", "pnl", "risk"],
-      )
-      .select("id");
-    if (moved?.length)
-      await sb.from("report_order_events").insert(
-        moved.map((r: any) => ({
-          order_id: r.id,
-          event: "generated",
-          actor_id: actorId,
-          note: "Produced from stored DBD data",
-        })),
-      );
+    if (rows.length) {
+      const { error } = await sb.from("company_report_records").upsert(rows, { onConflict: "company_id,report_key" });
+      if (error) throw new Error("Reports could not be stored");
+    }
+    outcomes[sid]?.push(...keys);
+    const { deliverCompanyOrders } = await import("./report-delivery.server");
+    await deliverCompanyOrders(context, sb, sid, valuationReady);
+
   }
+  return outcomes;
 }
 
 /** Report keys already produced for a company (used to file later orders as Generated). */

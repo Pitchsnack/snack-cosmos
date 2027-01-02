@@ -2258,6 +2258,40 @@ export type Database = {
           },
         ]
       }
+      company_report_runs: {
+        Row: {
+          actor_id: string | null
+          error_message: string | null
+          finished_at: string | null
+          outcomes: NonNullable<Json>
+          registration_number: string
+          run_id: string
+          started_at: string
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor_id?: string | null
+          error_message?: string | null
+          finished_at?: string | null
+          outcomes?: NonNullable<Json>
+          registration_number: string
+          run_id?: string
+          started_at?: string
+          status: string
+        }
+        Update: {
+          actor_id?: string | null
+          error_message?: string | null
+          finished_at?: string | null
+          outcomes?: NonNullable<Json>
+          registration_number?: string
+          run_id?: string
+          started_at?: string
+          status?: string
+        }
+        Relationships: []
+      }
       company_verification_checks: {
         Row: {
           id: string
@@ -9612,6 +9646,14 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: number
       }
+      company_report_run_finish: {
+        Args: { _error: string; _outcomes: Json; _reg: string; _run: string }
+        Returns: boolean
+      }
+      company_report_run_start: {
+        Args: { _actor: string; _reg: string }
+        Returns: string
+      }
       company_type_for_relation: { Args: { _rel: string }; Returns: string }
       control_group_assign: {
         Args: {
@@ -9886,6 +9928,11 @@ export type Database = {
           plan_id: string
           term_start: string
         }[]
+      }
+      report_deliver_auto: { Args: { _order: string }; Returns: Json }
+      report_link_stored_company: {
+        Args: { _company: string }
+        Returns: boolean
       }
       report_quarter_start: {
         Args: { _now?: string; _start: string }

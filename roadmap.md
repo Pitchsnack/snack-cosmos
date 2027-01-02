@@ -1,3 +1,10 @@
+# Extract before publishing and instant report orders
+- [ ] Shared publishing boxes, extraction completion/retry, and server bypass check on every publication path.
+- [ ] Control Admin No company data tab, number checks, shared-number removal and buyer company generation.
+- [ ] Approved additive migration: report runs, automatic delivery and three order-function checks; no backfill or current-record changes.
+- [ ] Automatic generation/delivery/opening, pending/unavailable report presentation and removal of Authorise actions.
+- [ ] Add rule/handler/SQL tests and run TypeScript/code checks without packages, sign-in, browser or screenshots.
+
 # Larger report chart and text sizing
 - [x] Correct expanded chart geometry and apply one bounded report-body factor while preserving normal hosts, tabs, header and PDF.
 - [x] Add resize, sizing, normal-view and chart-shape regressions; run code checks without browser/sign-in/screenshots.

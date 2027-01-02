@@ -180,6 +180,8 @@ export const openHubWithPlan = createServerFn({ method: "POST" })
       _plan_key: row.planKey,
     });
     if (error) throw new Error(error.message);
+    const { makeOrderedReports } = await import("./report-delivery.server");
+    if (!["verification", "credit", "shareholders"].includes(data.key)) await makeOrderedReports(context, sb, companyId);
     return r;
   });
 export const askHubReport = createServerFn({ method: "POST" })
@@ -489,6 +491,8 @@ export const syncHubGenerated = createServerFn({ method: "POST" })
       { onConflict: "company_id,report_key" },
     );
     if (error) throw new Error("Report could not be marked generated");
+    const { deliverCompanyOrders } = await import("./report-delivery.server");
+    await deliverCompanyOrders(context, sb, data.companyId, data.key === "valuation");
     return { ok: true };
   });
 export const listHubSummaries = createServerFn({ method: "GET" })

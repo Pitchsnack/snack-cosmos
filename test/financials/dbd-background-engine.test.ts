@@ -15,6 +15,7 @@ vi.mock("../../src/lib/dbd-store.server", () => ({
   outcomeToData: mocks.data,
   produceSellerReports: mocks.produce,
 }));
+vi.mock("../../src/lib/company-report-generation.server", () => ({ prepareStoredCompanyReports: mocks.produce }));
 import { runDbdQueuePage } from "../../src/lib/financials/dbd-background-queue.server";
 const job = {
   id: "job",

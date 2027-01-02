@@ -367,8 +367,11 @@ export const linkStoredDbd = createServerFn({ method: "POST" })
       _sid: data.startupId,
     });
     if (error) return { ok: false as const, error: error.message };
-    const { produceSellerReports } = await import("./dbd-store.server");
-    await produceSellerReports(context, sb, [data.startupId], ctx.userId);
+    const { prepareStoredCompanyReports } = await import("./company-report-generation.server");
+    const { data: company } = await sb.from("startups").select("registered_number").eq("id", data.startupId).maybeSingle();
+    const registration = norm(company?.registered_number);
+    if (!registration) throw new Error("A Thai company registration number is required");
+    await prepareStoredCompanyReports(context, sb, registration, [data.startupId], ctx.userId);
     return { ok: true as const, retrievedAt: res?.retrieved_at as string };
   });
 

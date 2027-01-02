@@ -1,3 +1,5 @@
+import { NoNumberReports } from "./no-number-reports";
+import { orderedReportPending, reportCounts } from "@/lib/report-order-state";
 import type { PipelineReportSummary } from "@/lib/pipeline-performance";
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -21,6 +23,7 @@ import {
   ChevronUp,
   ChevronDown,
   Check,
+  Clock,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -41,8 +44,6 @@ import {
 } from "@/lib/reports-hub.functions";
 import { getMyReportsState, getMyReportCompanies } from "@/lib/my-reports.functions";
 import {
-  authoriseSeller,
-  finaliseAuthorise,
   markReportGenerated,
   createMyReportOrder,
 } from "@/lib/report-orders.functions";
@@ -65,7 +66,6 @@ import {
   sellerInitialHubReport,
 } from "@/lib/reports-hub";
 import { CompanyVerificationPage } from "@/components/company-verification/page";
-import { LockedReportPage } from "@/components/my-business/locked-report-page";
 import { ProfileBox } from "@/components/pipeline/profile-box";
 import { HubReport } from "./hub-report";
 import { resolveFinancialReportLink } from "@/lib/financial-report-view";
@@ -177,13 +177,12 @@ export function ReportsHub({
     queryFn: () =>
       fn({ data: { mode, companyId, pipelineId, ...(bs ? { subject: "buyer" as const } : {}) } }),
     retry: false,
+    refetchInterval: current => current.state.data?.rows.some(row => orderedReportPending(row, mode)) ? 2500 : false,
     staleTime: 30_000,
   });
   const openPlan = useServerFn(openHubWithPlan),
     ask = useServerFn(askHubReport),
     decline = useServerFn(resolveHubRequest),
-    authorise = useServerFn(authoriseSeller),
-    finalise = useServerFn(finaliseAuthorise),
     enrich = useServerFn(autoEnrichFinancials),
     save = useServerFn(saveStartupFinancials),
     generated = useServerFn(syncHubGenerated),
@@ -263,6 +262,7 @@ export function ReportsHub({
       </div>
     );
   if (bs && hub.noRecord) return <BuyerNoRecord hub={hub} c={c} />;
+  if (mode !== "admin" && !/^\d{13}$/.test(String(hub.registration ?? "").replace(/\D/g, ""))) return <div className="reports-hub" data-mode={mode}><header className="hub-header"><h2>{hub.company}</h2></header><NoNumberReports hub={hub} c={c} /></div>;
   const picked = hub.rows.find((r) => r.key === selected) ?? hub.rows[0];
   const row = reportUnavailable(picked, mode)
     ? (hub.rows.find((r) => !reportUnavailable(r, mode)) ?? picked)
@@ -274,6 +274,7 @@ export function ReportsHub({
   const buyer = hub.buyer;
   const person = row.audience.find((a) => a.state === "asked") ?? row.audience[0];
   const label = (r: HubRow) =>
+    orderedReportPending(r, mode) ? c("Ordered", "สั่งแล้ว") :
     reportUnavailable(r, mode)
       ? ""
       : mode === "buyer"
@@ -356,6 +357,7 @@ export function ReportsHub({
   };
   const freeLine = mode === "buyer" ? freeQuarterLine(hub.rows) : null;
   const line = (r: HubRow) => {
+    if (orderedReportPending(r, mode)) return r.key === "valuation" && !r.generatedAt && hub.fiscalYear ? c("Ordered · waiting for comparable companies", "สั่งแล้ว · รอข้อมูลบริษัทเปรียบเทียบ") : c(`Ordered ${date(r.paidAt ?? r.openedAt)} · being prepared`, `สั่งเมื่อ ${date(r.paidAt ?? r.openedAt)} · กำลังจัดทำ`);
     if (reportUnavailable(r, mode)) return c("Not available", "ยังไม่เปิดให้บริการ");
     if (mode === "buyer") {
       if (r.buyerState === "shared") return c("Shared by the seller", "ผู้ขายแชร์ให้");
@@ -374,7 +376,7 @@ export function ReportsHub({
       return r.key === "credit" && r.status !== "ready"
         ? c("Not made yet", "ยังไม่ได้จัดทำ")
         : r.status !== "ready"
-          ? c("Prepared on order · 1 day", "จัดทำเมื่อสั่ง · 1 วัน")
+          ? r.generatedAt ? c("Ready · opens when you order", "พร้อมแล้ว · เปิดได้ทันทีเมื่อสั่ง") : c("Prepared on order", "จัดทำเมื่อสั่ง")
           : r.inPlan
             ? r.freePeriod
               ? c("Free period", "ช่วงฟรี")
@@ -593,12 +595,6 @@ export function ReportsHub({
       () => decline({ data: { pipelineId: a.pipelineId, key: row.key } }),
       c("Request declined.", "ปฏิเสธคำขอแล้ว"),
     );
-  const authoriseRow = () =>
-    run(async () => {
-      if (!row.orderId) throw new Error("A paid seller order is required");
-      await authorise({ data: { orderId: row.orderId } });
-      await finalise({ data: { orderId: row.orderId } });
-    }, `Authorised. ${hub.company} can now see the ${row.name} report and share it with buyers.`);
   const inlineExpand =
     mode !== "admin" &&
     !touchTablet &&
@@ -710,7 +706,7 @@ export function ReportsHub({
             </span>
             {bs && (
               <span>
-                {c(`Reports: ${hub.count} unlocked`, `รายงาน: ปลดล็อกแล้ว ${hub.count} ฉบับ`)}
+                {c(`Reports: ${reportCounts(hub.rows, mode).unlocked} unlocked${reportCounts(hub.rows, mode).preparing ? ` · ${reportCounts(hub.rows, mode).preparing} being prepared` : ""}`, `รายงาน: ปลดล็อกแล้ว ${reportCounts(hub.rows, mode).unlocked} ฉบับ${reportCounts(hub.rows, mode).preparing ? ` · กำลังจัดทำ ${reportCounts(hub.rows, mode).preparing} ฉบับ` : ""}`)}
               </span>
             )}
             {!buyerHead && <code>{hub.registration ?? "—"}</code>}
@@ -819,7 +815,7 @@ export function ReportsHub({
                   </b>
                   <small>{line(r)}</small>
                 </span>
-                <span className="hub-label" data-state={mode === "buyer" ? r.buyerState : r.status}>
+                <span className="hub-label" data-state={orderedReportPending(r, mode) ? "ordered" : mode === "buyer" ? r.buyerState : r.status}>
                   {label(r)}
                 </span>
               </Button>
@@ -1087,20 +1083,10 @@ export function ReportsHub({
                 data-inline-expand={inlineExpand || undefined}
               >
                 {!inlineExpand && expandControl}
+                {orderedReportPending(row, mode) ? <div className="hub-lock"><span className="hub-tile"><Clock size={23} /></span><h2>{name(row.key)}</h2><p>{c(...covered[row.key])}</p><div className="company-data-notice"><b>{c(`Ordered on ${date(row.paidAt ?? row.openedAt)}.`, `สั่งเมื่อ ${date(row.paidAt ?? row.openedAt)}`)}</b><p>{c("We're preparing this report.", "เรากำลังจัดทำรายงานนี้")}</p><p>{c("It opens here when it's ready.", "รายงานจะเปิดที่นี่เมื่อพร้อม")}</p></div></div> : <>
+
                 {mode === "seller" && !perBuyer && row.key === "verification" ? (
                   <CompanyVerificationPage company={hub.companyId} embedded />
-                ) : mode === "seller" &&
-                  !perBuyer &&
-                  ["statements", "valuation", "risk"].includes(row.key) ? (
-                  <LockedReportPage
-                    key={`${hub.companyId}:${row.key}`}
-                    kind={
-                      row.key === "statements" ? "financials" : (row.key as "valuation" | "risk")
-                    }
-                    companyId={hub.companyId}
-                    embedded
-                    onGoFinancials={() => setSelected("statements")}
-                  />
                 ) : canView ? (
                   <>
                     <span
@@ -1143,7 +1129,7 @@ export function ReportsHub({
                               `You asked ${hub.company} to share it on ${date(row.askedAt)}.`,
                               `ท่านขอให้ ${hub.company} แชร์เมื่อ ${date(row.askedAt)}`,
                             )
-                          : `${c(...covered[row.key])} ${row.status !== "ready" ? (row.key === "credit" ? c("Not made yet. It's made from the company register data.", "ยังไม่ได้จัดทำ จัดทำจากข้อมูลทะเบียนบริษัท") : c("Not prepared yet. An analyst prepares it within 1 business day.", "ยังไม่จัดทำ นักวิเคราะห์จะจัดทำภายใน 1 วันทำการ")) : row.key === "credit" ? c("Ready.", "พร้อมแล้ว") : ""} ${planCardText(row, c)}`
+                          : `${c(...covered[row.key])} ${row.status !== "ready" ? (row.key === "credit" ? c("Not made yet. It's made from the company register data.", "ยังไม่ได้จัดทำ จัดทำจากข้อมูลทะเบียนบริษัท") : row.generatedAt ? c("Ready. It opens as soon as you order.", "รายงานพร้อมแล้ว และจะเปิดทันทีเมื่อคุณสั่ง") : c("Not prepared yet. We prepare it after you order.", "ยังไม่ได้จัดทำ เราจะจัดทำรายงานหลังจากคุณสั่ง")) : row.key === "credit" ? c("Ready.", "พร้อมแล้ว") : ""} ${planCardText(row, c)}`
                         : row.key === "credit"
                           ? row.status === "ready"
                             ? c("Ready.", "พร้อมแล้ว")
@@ -1234,15 +1220,6 @@ export function ReportsHub({
                       ) : mode === "admin" ? (
                         row.generatedAt ? (
                           <>
-                            {row.orderId && (
-                              <Button
-                                className="hub-button hub-admin-button"
-                                disabled={busy}
-                                onClick={authoriseRow}
-                              >
-                                {busy ? "Authorising…" : "Authorise seller"}
-                              </Button>
-                            )}
                             <Button
                               variant="outline"
                               className="hub-button"
@@ -1342,6 +1319,7 @@ export function ReportsHub({
                     )}
                   </div>
                 )}
+                </>}
               </section>
             </ReportHeaderExpandContext.Provider>
           </TouchReportContext.Provider>
@@ -1636,30 +1614,7 @@ function BuyerNoRecord({ hub, c }: { hub: HubData; c: (en: string, th: string) =
           {profile}
         </div>
       </header>
-      <section className="hub-no-record" data-kind={hub.noRecord}>
-        <span className="hub-no-record-tile">
-          <Building2 size={26} />
-        </span>
-        <h3>{c("No reports on this buyer", "ไม่มีรายงานของผู้ซื้อรายนี้")}</h3>
-        <p>
-          {hub.noRecord === "individual"
-            ? c(
-                "PitchSnack makes these reports from the company register in Thailand. This buyer is an individual investor, so there is no company record to make them from.",
-                "PitchSnack จัดทำรายงานเหล่านี้จากระบบทะเบียนนิติบุคคลของไทย ผู้ซื้อรายนี้เป็นนักลงทุนรายบุคคล จึงไม่มีข้อมูลบริษัทสำหรับจัดทำรายงาน",
-              )
-            : c(
-                "PitchSnack makes these reports from the company register in Thailand. This buyer's firm is registered outside Thailand, so there is no record to make them from.",
-                "PitchSnack จัดทำรายงานเหล่านี้จากระบบทะเบียนนิติบุคคลของไทย บริษัทของผู้ซื้อรายนี้จดทะเบียนนอกประเทศไทย จึงไม่มีข้อมูลสำหรับจัดทำรายงาน",
-              )}
-        </p>
-        <small>
-          {c(
-            "What the buyer told us is in their Investor profile.",
-            "ข้อมูลที่ผู้ซื้อให้ไว้อยู่ในโปรไฟล์นักลงทุน",
-          )}
-        </small>
-        {profile}
-      </section>
+      <NoNumberReports hub={hub} c={c} />
       {investorOpen && hub.pipelineId && (
         <ProfileBox
           pipelineId={hub.pipelineId}

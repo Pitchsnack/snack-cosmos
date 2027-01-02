@@ -69,7 +69,11 @@ export const createMyReportOrder = createServerFn({ method: "POST" })
       .order("paid_at", { ascending: false })
       .limit(1)
       .maybeSingle();
-    if (existing) return existing;
+    if (existing) {
+      const { makeOrderedReports } = await import("./report-delivery.server");
+      await makeOrderedReports(context, sb, data.startupId);
+      return (await sb.from("report_orders").select("*").eq("id", existing.id).single()).data;
+    }
     const paid = new Date();
     const due = addBusinessDays(paid, DUE_BUSINESS_DAYS);
     const { data: row, error } = await sb.rpc("create_report_order", {
@@ -85,31 +89,10 @@ export const createMyReportOrder = createServerFn({ method: "POST" })
       actor_id: ctx.userId,
       note: `${row.method} · ${row.payment_ref} · due ${fmtD(due)}`,
     });
-    // Already produced from stored DBD data: the order goes straight to Authorise seller.
-    const { producedKeys } = await import("./dbd-store.server");
-    const made = await producedKeys(sb, data.startupId);
-    const needs: Record<string, string[]> = {
-      financials: ["statements"],
-      pnl: ["pnl"],
-      risk: ["risk"],
-      valuation: ["valuation"],
-      bundle: ["statements", "valuation"],
-    };
-    if (needs[data.kind]?.every((k) => made.has(k))) {
-      const at = new Date().toISOString();
-      await sb
-        .from("report_orders")
-        .update({ status: "generated", generated_at: at })
-        .eq("id", row.id)
-        .eq("status", "paid");
-      await sb.from("report_order_events").insert({
-        order_id: row.id,
-        event: "generated",
-        actor_id: ctx.userId,
-        note: "Already produced from stored DBD data · waiting for Authorise seller",
-      });
-      return { ...row, status: "generated", generated_at: at };
-    }
+    const { makeOrderedReports } = await import("./report-delivery.server");
+    await makeOrderedReports(context, sb, data.startupId);
+    const { data: refreshed } = await sb.from("report_orders").select("*").eq("id", row.id).single();
+    if (refreshed?.status === "delivered") return refreshed;
     const { data: admins } = await sb
       .from("user_roles")
       .select("user_id, roles!inner(role_code)")

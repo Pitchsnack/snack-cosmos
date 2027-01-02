@@ -34,10 +34,12 @@ export function DbdStorePanel({
   initial,
   onChanged,
   sourceScreen = "reports_hub",
+  advisor = false,
 }: {
   reg: string | null;
   initial?: DbdStoreState;
   onChanged?: () => void;
+  advisor?: boolean;
   sourceScreen?:
     | "approvals"
     | "reports_hub"
@@ -131,7 +133,7 @@ export function DbdStorePanel({
 
   return (
     <div
-      className="sticky top-0 z-10 mb-2.5 rounded-[10px] border border-border bg-card px-3.5 py-2.5 text-[13px]"
+      className={`sticky top-0 z-10 mb-2.5 rounded-[10px] border border-border bg-card px-3.5 py-2.5 text-[13px] ${s?.status !== "stored" ? "company-data-notice" : ""}`}
       data-dbd-panel
     >
       {busy && (
@@ -237,9 +239,7 @@ export function DbdStorePanel({
           </div>
         ) : (
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-            <span className="flex-1 text-muted-foreground">
-              No DBD data stored for this registration number yet.
-            </span>
+            <span className="flex-1"><b>Company data hasn't been extracted.</b> {advisor ? "Its registration details can't be checked until it is." : "No reports can be made until it is."}</span>
             <Button
               disabled={busy}
               size="sm"

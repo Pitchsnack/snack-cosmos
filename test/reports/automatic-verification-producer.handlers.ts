@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-vi.mock("../../src/lib/reports-hub.server", () => ({ hubContent: vi.fn() }));
+vi.mock("../../src/lib/reports-hub.server", () => ({ storedFinancialReport: vi.fn() }));
 vi.mock("../../src/lib/reports-hub", () => ({ valuationCanGenerate: vi.fn() }));
 import { produceSellerReports } from "../../src/lib/dbd-store.server";
 

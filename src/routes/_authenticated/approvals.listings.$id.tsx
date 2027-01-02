@@ -1,3 +1,4 @@
+import { usePublicationData, PublicationNotice, PublicationActions, type PublicationController } from "@/components/approvals/use-publication-data";
 import {StartupEditPopup} from "@/components/startups/startup-edit-popup";
 import { bizName } from "@/lib/biz-name";
 import { useState } from "react";
@@ -73,6 +74,7 @@ function ListingReview() {
   const [changes, setChanges] = useState(false);
   const [reject, setReject] = useState(false);
   const [approve, setApprove] = useState(false);
+  const publication = usePublicationData("startup", startupId ?? null, () => setApprove(true));
   const [library, setLibrary] = useState(false);
   const [editsOpen, setEditsOpen] = useState(false);
 
@@ -135,7 +137,7 @@ function ListingReview() {
       {changes && <RequestChangesDialog onClose={() => setChanges(false)} pending={decide.isPending} onSend={(r, f, note) => decide.mutate({ id, action: "request_changes", reasons: r, fields: f, note })} />}
       {reject && <RejectDialog onClose={() => setReject(false)} pending={decide.isPending} onSend={(note) => decide.mutate({ id, action: "reject", note })} />}
       {approve && (
-        <ApproveDialog name={hp.code_name} sector={v.sector ?? ""} editsCount={edits.length} notify={ctx.notify} hasImage={!!ctx.pendingCover} pending={decide.isPending} identityRemaining={identityQuery.data?.findings.length ?? 0}
+        <ApproveDialog publication={publication} name={hp.code_name} sector={v.sector ?? ""} editsCount={edits.length} notify={ctx.notify} hasImage={!!ctx.pendingCover} pending={decide.isPending} identityRemaining={identityQuery.data?.findings.length ?? 0}
           onClose={() => setApprove(false)} onConfirm={(o) => decide.mutate({ id, action: "approve", ...o })} />
       )}
       {library && <ImageLibraryDialog id={id} current={hp.public_image_id ?? null} sector={v.sector} onClose={() => setLibrary(false)} onDone={refresh} />}
@@ -216,9 +218,9 @@ function AdminEditsDialog({ edits, names, onClose, onDone }: { edits: any[]; nam
   );
 }
 
-function ApproveDialog({ name, sector, editsCount, notify, hasImage, pending, identityRemaining, onClose, onConfirm }: {
-  name: string; sector: string; editsCount: number; notify: boolean; hasImage: boolean; pending: boolean; identityRemaining: number; onClose: () => void;
-  onConfirm: (o: { category: string; isNew: boolean; featured: boolean }) => void;
+function ApproveDialog({ publication, name, sector, editsCount, notify, hasImage, pending, identityRemaining, onClose, onConfirm }: {
+  publication: PublicationController; name: string; sector: string; editsCount: number; notify: boolean; hasImage: boolean; pending: boolean; identityRemaining: number; onClose: () => void;
+  onConfirm: (o: { category: string; isNew: boolean; featured: boolean; publishWithoutData: boolean }) => void;
 }) {
   const [category, setCategory] = useState(sector);
   const [isNew, setIsNew] = useState(true);
@@ -234,6 +236,7 @@ function ApproveDialog({ name, sector, editsCount, notify, hasImage, pending, id
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="sm:max-w-[540px]">
         <DialogTitle>Approve & publish {name}?</DialogTitle>
+        <PublicationNotice control={publication} />
         <DialogDescription>This is what will happen.</DialogDescription>
         <ol className="list-decimal space-y-1.5 pl-5 text-[13px]">{steps.map((s) => <li key={s}>{s}</li>)}</ol>
         {identityRemaining > 0 && <p className="os-note">Identity check: {identityRemaining} identifying words still need review. You can publish anyway, or go back and fix them.</p>}
@@ -243,10 +246,7 @@ function ApproveDialog({ name, sector, editsCount, notify, hasImage, pending, id
           <label className="flex items-center gap-2 text-[13px]"><Checkbox checked={isNew} onCheckedChange={(x) => setIsNew(!!x)} />"New" badge for 14 days</label>
           <label className="flex items-center gap-2 text-[13px]"><Checkbox checked={featured} onCheckedChange={(x) => setFeatured(!!x)} />Feature on Directory home</label>
         </div>
-        <div className="flex justify-end gap-2">
-          <Button variant="outline" onClick={onClose}>Cancel</Button>
-          <Button disabled={pending} className="bg-emerald-600 text-primary-foreground hover:bg-emerald-700" onClick={() => onConfirm({ category: category.trim(), isNew, featured })}>Approve & publish</Button>
-        </div>
+        <PublicationActions control={publication} pending={pending} onClose={onClose} onPublish={publishWithoutData => onConfirm({ category: category.trim(), isNew, featured, publishWithoutData })} publishLabel="Approve & publish" />
       </DialogContent>
     </Dialog>
   );

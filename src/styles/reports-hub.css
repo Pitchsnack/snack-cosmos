@@ -1960,3 +1960,8 @@ ol.cr-list {
     display: none !important;
   }
 }
+
+.hub-label[data-state="ordered"] { color: #B45309; }
+.dark .hub-label[data-state="ordered"] { color: var(--hub-warning); }
+
+.hub-label[data-state="unavailable"], .hub-row:has([data-state="unavailable"]) b, .hub-row:has([data-state="unavailable"]) small { color: var(--muted-foreground); }

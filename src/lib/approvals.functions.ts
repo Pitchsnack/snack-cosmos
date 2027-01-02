@@ -305,6 +305,7 @@ export const decideListing = createServerFn({ method: "POST" })
     z.object({
       id: z.string().uuid(),
       action: z.enum(["approve", "request_changes", "reject"]),
+      publishWithoutData: z.boolean().default(false),
       note: z.string().max(2000).optional(),
       reasons: z.array(z.string().max(80)).max(10).optional(),
       fields: z.array(z.string().max(60)).max(10).optional(),
@@ -322,7 +323,11 @@ export const decideListing = createServerFn({ method: "POST" })
     const now = new Date().toISOString();
     const base = { decided_at: now, decision_note: data.note ?? null, decision_reasons: data.reasons ?? [], decision_fields: data.fields ?? [] };
     let patch: Record<string, unknown>;
+    let withoutData = false;
     if (data.action === "approve") {
+      const { assertPublicationData } = await import("./company-report-generation.server");
+      withoutData = await assertPublicationData(context, sb, "startup", hp.startup_id, data.publishWithoutData);
+
       const { data: sub } = await sb.from("listing_submissions").select("snapshot").eq("hidden_profile_id", hp.id).eq("version", hp.version).maybeSingle();
       // Admin-chosen public image goes live now, replacing the locked placeholder.
       const cover = hp.pending_cover ?? hp.cover_image_url ?? null;
@@ -349,7 +354,7 @@ export const decideListing = createServerFn({ method: "POST" })
 
     await logEvent({
       item_type: "listing", item_id: hp.id, startup_id: hp.startup_id, subject_user_id: hp.submitted_by, version: hp.version,
-      action: data.action, actor_id: context.userId, note: data.note ?? null, reasons: data.reasons ?? [], fields: data.fields ?? [],
+      action: data.action, actor_id: context.userId, note: withoutData ? "Published without company data" : data.note ?? null, reasons: data.reasons ?? [], fields: data.fields ?? [],
     });
     const msg = {
       approve: ["Listing approved", `${hp.code_name || hp.ref_no} is live in the Marketplace.`],
@@ -437,11 +442,18 @@ export const getBuyerReview = createServerFn({ method: "GET" })
 
 export const decideBuyer = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => z.object({ id: z.string().uuid(), action: z.enum(["verify", "more_info", "decline"]), note: z.string().max(2000).optional() }).parse(d))
+  .inputValidator((d) => z.object({ id: z.string().uuid(), action: z.enum(["verify", "more_info", "decline"]), publishWithoutData: z.boolean().default(false), note: z.string().max(2000).optional() }).parse(d))
   .handler(async ({ data, context }) => {
     await assertAdmin(context as Ctx);
     if (data.action !== "verify" && !data.note?.trim()) throw new Error("Add a note for the buyer");
     const sb = await admin();
+    if (data.action === "verify") {
+      const { data: pending } = await sb.from("investor_profile_verifications").select("investor_id").eq("id", data.id).maybeSingle();
+      if (!pending) throw new Error("Buyer not found");
+      const { assertPublicationData } = await import("./company-report-generation.server");
+      const withoutData = await assertPublicationData(context, sb, "investor", pending.investor_id, data.publishWithoutData);
+      if (withoutData) data.note = [data.note, "Published without company data"].filter(Boolean).join(" · ");
+    }
     const status = { verify: "verified", more_info: "more_info", decline: "declined" }[data.action];
     const { data: bv, error } = await sb.from("investor_profile_verifications")
       .update({ status, decision_note: data.note ?? null, decided_at: new Date().toISOString(), updated_at: new Date().toISOString() })
@@ -468,22 +480,24 @@ export const decideBuyer = createServerFn({ method: "POST" })
 
 export const decideBuyerProfile = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => z.object({ id: z.string().uuid(), action: z.enum(["approve", "request_changes", "decline"]), note: z.string().max(2000).optional() }).parse(d))
+  .inputValidator((d) => z.object({ id: z.string().uuid(), action: z.enum(["approve", "request_changes", "decline"]), publishWithoutData: z.boolean().default(false), note: z.string().max(2000).optional() }).parse(d))
   .handler(async ({ data, context }) => {
     await assertAdmin(context as Ctx);
     if (data.action !== "approve" && !data.note?.trim()) throw new Error("Add a note for the buyer");
     const sb = await admin();
     // Legacy approval links use the primary buyer's user_id.
-    const { data: p } = await sb.from("buyer_profiles").select("user_id, approval_status, live_since").eq("user_id", data.id).eq("is_primary", true).maybeSingle();
+    const { data: p } = await sb.from("buyer_profiles").select("user_id, approval_status, live_since, investor_id, buyer_relation").eq("user_id", data.id).eq("is_primary", true).maybeSingle();
     if (!p) throw new Error("Profile not found");
     if (p.approval_status !== "in_review") throw new Error("This profile is no longer waiting for review");
+    const { assertPublicationData } = await import("./company-report-generation.server");
+    const withoutData = data.action === "approve" && p.investor_id ? await assertPublicationData(context, sb, "investor", p.investor_id, data.publishWithoutData, p.buyer_relation === "individual") : false;
     const now = new Date().toISOString();
     const approval_status = { approve: "approved", request_changes: "changes_requested", decline: "declined" }[data.action];
     const patch: Record<string, unknown> = { approval_status, decided_at: now, decided_by: context.userId, decision_note: data.note ?? null, updated_at: now };
     if (data.action === "approve") { patch.status = "live"; if (!p.live_since) patch.live_since = now; }
     const { error } = await sb.from("buyer_profiles").update(patch).eq("user_id", p.user_id).eq("is_primary", true);
     if (error) throw new Error(error.message);
-    await logEvent({ item_type: "buyer_profile", item_id: p.user_id, subject_user_id: p.user_id, action: data.action === "approve" ? "approve" : data.action, actor_id: context.userId, note: data.note ?? null });
+    await logEvent({ item_type: "buyer_profile", item_id: p.user_id, subject_user_id: p.user_id, action: data.action === "approve" ? "approve" : data.action, actor_id: context.userId, note: withoutData ? "Published without company data" : data.note ?? null });
     const msg = {
       approve: ["Your investor profile is live", "Sellers can now find you in Browse investors."],
       request_changes: ["Changes requested on your investor profile", data.note ?? ""],

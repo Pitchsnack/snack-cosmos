@@ -29,5 +29,7 @@ export async function openBuyerCompanyReport(
     _pay: pay,
   });
   if (error) throw new Error(error.message);
+  const { makeOrderedReports } = await import("./report-delivery.server");
+  if (!["verification", "credit", "shareholders"].includes(key)) await makeOrderedReports(ctx, sb, companyId);
   return data as { reopened: boolean; method?: string; group?: string };
 }

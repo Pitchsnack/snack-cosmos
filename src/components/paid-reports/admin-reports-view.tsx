@@ -175,7 +175,7 @@ export function AdminReportsView({
                     <div className="font-semibold">{full}</div>
                     <div className="text-xs text-muted-foreground">
                       Made from {c.dbd.how === "linked" ? "linked " : ""}DBD data · {dm(c.dbd.at)} ·
-                      The seller sees this same page after you authorise.
+                      Finished ordered reports are delivered automatically.
                     </div>
                   </div>
                   {o && o.status === "generated" && (
@@ -184,7 +184,7 @@ export function AdminReportsView({
                       className="bg-accent text-accent-foreground hover:bg-accent/90"
                       onClick={() => onAuthorise(o)}
                     >
-                      Authorise seller
+                      Generate report
                     </Button>
                   )}
                   <Button size="sm" variant="outline" disabled={!!busy} onClick={onRefresh}>

@@ -33,7 +33,7 @@ import { extractDbd, deleteDbd } from "@/lib/dbd-store.functions";
 import { useDbdJobs } from "@/components/approvals/use-dbd-jobs";
 import { activeDbdJob, dbdJobText } from "@/lib/dbd-job";
 import { isIncompleteText } from "@/lib/dbd-fetch-result";
-import { authoriseSeller, finaliseAuthorise } from "@/lib/report-orders.functions";
+import { generateFromStore } from "@/lib/dbd-store.functions";
 import {
   ORDERABLE,
   PAID_NAMES,
@@ -82,9 +82,9 @@ type Confirm =
 
 const TILES: [PaidTile, string][] = [
   ["needs", "Needs DBD data"],
-  ["ready", "Ready to authorise"],
+  ["ready", "Ready"],
   ["overdue", "Overdue"],
-  ["authorised", "Authorised"],
+  ["authorised", "Delivered"],
   ["no_orders", "Data ready · no orders"],
   ["all", "All companies"],
 ];
@@ -95,8 +95,7 @@ export function PaidReportsPage() {
   const linkFn = useServerFn(linkStoredDbd);
   const extractFn = useServerFn(extractDbd);
   const deleteFn = useServerFn(deleteDbd);
-  const authFn = useServerFn(authoriseSeller);
-  const finFn = useServerFn(finaliseAuthorise);
+  const generateFn = useServerFn(generateFromStore);
   const [tile, setTile] = useState<PaidTile>("needs");
   const [qIn, setQIn] = useState("");
   const [q, setQ] = useState("");
@@ -333,23 +332,11 @@ export function PaidReportsPage() {
     );
   }
   async function doAuthorise(list: PaidCompany[]) {
-    const ids = [...new Set(list.flatMap((c) => readyOrders(c).map((o) => o.id)))];
-    let n = 0;
-    for (const id of ids) {
-      try {
-        await authFn({ data: { orderId: id } });
-        await finFn({ data: { orderId: id } });
-        n++;
-      } catch (e) {
-        toast.error((e as Error).message);
-      }
+    for (const company of list) {
+      try { await generateFn({ data: { startupId: company.startupId, extract: false } }); }
+      catch (e) { toast.error((e as Error).message); }
     }
-    setSel(new Set());
-    refreshAll();
-    if (n)
-      toast.success(
-        n === 1 ? "Seller authorised. They can now see the report." : `${n} reports authorised.`,
-      );
+    setSel(new Set()); refreshAll();
   }
   async function doDelete(c: PaidCompany) {
     if (!c.reg || busy[c.startupId]) return;
@@ -389,7 +376,7 @@ export function PaidReportsPage() {
           <h1 className="mt-1 text-3xl font-semibold tracking-tight">Paid reports</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             Reports clients have paid for, and companies whose reports are ready before anyone
-            orders. Get the company's DBD data, then authorise the seller.
+            orders. Extract the company data; finished ordered reports are delivered automatically.
           </p>
         </div>
 
@@ -473,8 +460,8 @@ export function PaidReportsPage() {
         </div>
 
         <p className="text-[13px] text-muted-foreground">
-          <b className="text-foreground">Sellers see a report only after you authorise them.</b>{" "}
-          Before any DBD fetch, the store is checked by registration number. Stored data is reused,
+          <b className="text-foreground">Finished reports open automatically when ordered.</b>{" "}
+          Before any company register fetch, the store is checked by registration number. Stored data is reused,
           never fetched twice.
         </p>
 
@@ -598,14 +585,6 @@ export function PaidReportsPage() {
               onClick={() => setConfirm({ kind: "refresh", companies: selRefresh })}
             >
               Refresh from DBD ({selRefresh.length})
-            </Button>
-            <Button
-              size="sm"
-              disabled={!selAuthN}
-              onClick={() => setConfirm({ kind: "authorise", companies: selAuth })}
-              className="bg-accent text-accent-foreground hover:bg-accent/90"
-            >
-              Authorise {selAuthN} reports
             </Button>
             <button
               type="button"
@@ -844,7 +823,7 @@ function NextButton({
         className="h-8 bg-accent text-accent-foreground hover:bg-accent/90"
         onClick={stop(onAuthorise)}
       >
-        {(s.n ?? 0) > 1 ? `Authorise ${s.n}` : "Authorise"}
+        {(s.n ?? 0) > 1 ? `Generate ${s.n}` : "Generate report"}
       </Button>
     );
   return (
@@ -965,7 +944,7 @@ function CompanyRow({
   );
 }
 
-const STEPS = ["Paid", "DBD data", "Ready", "Authorised", "Shared"];
+const STEPS = ["Paid", "DBD data", "Ready", "Delivered", "Shared"];
 function Tracker({ o, data }: { o: PaidOrder; data: boolean }) {
   const done = [true, data, data && o.status !== "paid", o.status === "delivered", o.shares > 0];
   const cur = done.indexOf(false);
@@ -1160,7 +1139,7 @@ function SidePanel({
             <h3 className="font-semibold">No reports ordered yet</h3>
             <p className="text-sm text-muted-foreground">
               All 7 reports are ready from the stored DBD data. Open them to check them now. When
-              the company orders one, it shows here with <strong>Authorise seller</strong>.
+              the company orders one, the finished report is delivered automatically.
             </p>
             {c.awaitingUserApproval && (
               <p className="text-sm text-muted-foreground">Waiting in User approval › Sellers.</p>
@@ -1203,14 +1182,14 @@ function SidePanel({
                   className="h-8 bg-accent text-accent-foreground hover:bg-accent/90"
                   onClick={() => onAuthorise(o)}
                 >
-                  Authorise seller
+                  Generate report
                 </Button>
               ) : (
                 <Tooltip>
                   <TooltipTrigger asChild>
                     <span tabIndex={0}>
                       <Button size="sm" disabled className="h-8">
-                        Authorise seller
+                        Generate report
                       </Button>
                     </span>
                   </TooltipTrigger>
@@ -1332,19 +1311,19 @@ function ConfirmBox({
       ).values(),
     ];
     if (confirm.companies.length > 1) {
-      title = `Authorise ${orders.length} reports for ${confirm.companies.length} companies?`;
+      title = `Generate ${orders.length} reports for ${confirm.companies.length} companies?`;
       body =
         "Each seller will see their reports in My reports and can share them with buyers. Companies still without DBD data are skipped.";
-      go = `Authorise ${orders.length} reports`;
+      go = `Generate ${orders.length} reports`;
     } else {
       const c = confirm.companies[0];
-      title = `Authorise ${c.name}?`;
+      title = `Generate reports for ${c.name}?`;
       const names = readyOrders(c).map((o) => PAID_NAMES[o.key]);
       body =
         orders.length === 1
           ? `${c.name} will see the ${names[0]} (${orders[0].ref}) in My reports and can share it with buyers.`
           : `${c.name} will see ${names.slice(0, -1).join(", ")} and ${names[names.length - 1]} in My reports and can share them with buyers.`;
-      go = orders.length === 1 ? "Authorise seller" : `Authorise ${orders.length} reports`;
+      go = orders.length === 1 ? "Generate report" : `Generate ${orders.length} reports`;
     }
   } else if (confirm?.kind === "refresh") {
     const c = confirm.companies[0];

@@ -19,6 +19,7 @@ import { useAdvisorQueue } from "@/components/reports/advisor-approvals";
 import { businessDays } from "@/components/advisor/advisor-verification";
 import { OneStepApprovals, useOneStepApprovals } from "@/components/approvals/one-step-approvals";
 import { ContactRequests, useContactRequests } from "@/components/approvals/contact-requests";
+import { NoCompanyData, useNoCompanyData } from "@/components/approvals/no-company-data";
 import { requestText } from "@/i18n/requests";
 
 export const Route = createFileRoute("/_authenticated/approvals/")({
@@ -32,7 +33,7 @@ export const Route = createFileRoute("/_authenticated/approvals/")({
       {name:'twitter:card',content:'summary'},
     ],
   }),
-  validateSearch: z.object({ tab: z.enum(["listings", "buyers", "advisors", "requests", "reports", "invitations", "contacts", "history"]).optional(), adv: z.string().optional(),company:z.string().uuid().optional() }),
+  validateSearch: z.object({ tab: z.enum(["listings", "buyers", "advisors", "requests", "reports", "invitations", "contacts", "history", "no-data"]).optional(), adv: z.string().optional(),company:z.string().uuid().optional() }),
   beforeLoad: ({ search }) => { if ((search as any).tab === "reports") throw redirect({ to: "/admin/paid-reports" }); },
   component: ApprovalsPage,
 });
@@ -92,6 +93,7 @@ function ApprovalsPage() {
   const advPending = advQ.pending.length;
   const advOldest = Math.max(0, ...advQ.pending.map((f) => businessDays(f.v.requestedAt)));
   const oneStep = useOneStepApprovals();
+  const noCompanyData = useNoCompanyData();
   const requests = useContactRequests();
   const newRequests = requests.data?.filter(r => r.status === "new").length ?? 0;
 
@@ -107,7 +109,7 @@ function ApprovalsPage() {
       </div>
 
       <div role="tablist" className="flex flex-wrap gap-1 border-b border-border">
-        {([["listings", "Sellers", oneStep.data?.sellers.length ?? 0], ["buyers", "Buyers", oneStep.data?.buyers.length ?? 0], ["advisors", "Advisors", oneStep.data?.advisors.length ?? 0], ["requests", "Requests", newRequests], ["invitations", "Invitations", null], ["history", "History", null]] as const).map(([k, label, n]) => (
+        {([["listings", "Sellers", oneStep.data?.sellers.length ?? 0], ["buyers", "Buyers", oneStep.data?.buyers.length ?? 0], ["advisors", "Advisors", oneStep.data?.advisors.length ?? 0], ["requests", "Requests", newRequests], ["invitations", "Invitations", null], ["history", "History", null], ["no-data", "No company data", noCompanyData.data?.total ?? 0]] as const).map(([k, label, n]) => (
           <Button variant="unstyled" size="unstyled" key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => navigate({ search: { tab: k } })}
             className={cn("-mb-px flex items-center gap-1.5 border-b-2 px-3.5 py-2.5 text-[13px] font-semibold", tab === k ? "border-accent text-foreground" : "border-transparent text-muted-foreground hover:text-foreground")}>
             {k === "requests" ? requestText(label, language) : t(label)}{n !== null && <span className={cn("rounded-full px-[7px] py-px text-[10.5px] font-bold", tab === k ? "bg-help-soft text-help-ink" : "bg-muted text-muted-foreground")}>{n}</span>}
@@ -125,7 +127,7 @@ function ApprovalsPage() {
         <ContactRequests />
       ) : (tab === "invitations" || tab === "contacts") ? (
         <InvitationsTab />
-      ) : error ? <p className="text-sm text-destructive">{(error as Error).message}</p> : isLoading ? <p className="text-sm text-muted-foreground">Loading…</p> : (
+      ) : tab === "no-data" ? <NoCompanyData /> : error ? <p className="text-sm text-destructive">{(error as Error).message}</p> : isLoading ? <p className="text-sm text-muted-foreground">Loading…</p> : (
         <div className="overflow-x-auto border border-border bg-card rounded-lg"><table className="os-history"><thead><tr>{["When", "Decision", "Listing / Buyer / Advisor", "By"].map(label => <th key={label}>{t(label)}</th>)}</tr></thead><tbody>{(oneStep.data?.history ?? []).filter((e: any) => ["approve", "reject", "decline", "request_changes"].includes(e.action)).map((e: any) => {
           const kind = e.item_type === "listing" ? "seller" : e.item_type === "advisor" ? "advisor" : "buyer";
           const info = kind === "seller" ? (data as any)?.startupInfo?.[e.startup_id] : kind === "buyer" ? (data as any)?.buyerInfo?.[e.item_id] : null;

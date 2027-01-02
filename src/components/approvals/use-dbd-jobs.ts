@@ -37,6 +37,9 @@ export function useDbdJobs(registrations: (string | null | undefined)[]) {
         "company-verification",
         "reg-review",
         "approvals",
+        "publication-data",
+        "one-step-approvals",
+        "no-company-data",
       ])
         void qc.invalidateQueries({ queryKey: [key] });
     }
