@@ -68,7 +68,7 @@ export function FavViewCard({
   };
   return (
     <div
-      className={cn("@container", tabs && "standard-nda-tabs", tier1 && "er-tier1-tabs")}
+      className={cn("@container standard-card-frame", tabs && "standard-nda-tabs", tier1 && "er-tier1-tabs")}
       data-open={open || undefined}
     >
       <div
@@ -76,7 +76,7 @@ export function FavViewCard({
         data-card-tabs
         aria-label={`${t("Views of")} ${name}`}
         onKeyDown={onKey}
-        className="standard-watch-tabs relative z-10 h-[58px]"
+        className="standard-watch-tabs relative z-10"
       >
         {tabs && (
           <FolderTab

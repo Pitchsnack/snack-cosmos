@@ -290,7 +290,7 @@ function MyStartupsPageInner() {
 
       {isLoading && items.length === 0 ? (
         <div className="standard-card-grid" aria-hidden="true">
-          {Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-[451.19px] rounded-[14px]" />)}
+          {Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-[452px] rounded-[14px]" />)}
         </div>
       ) : items.length === 0 ? (
         <div className="rounded-lg border border-dashed border-border bg-card py-16 text-center text-sm text-muted-foreground shadow-card">
@@ -315,9 +315,8 @@ function MyStartupsPageInner() {
         </div>
       ) : (
         <CompanyScrollLayout mode="split" resetKey={scrollReset} selectedKey={selected}
-          className={favOnly ? "gap-4 lg:grid-cols-[minmax(260px,20rem)_1fr]" : undefined}
           listLabel={t("Your businesses")} panelLabel={items.find(i => i.id === selected)?.startup_name || t("My Company")}
-          listClassName="space-y-1.5"
+          listClassName="space-y-1.5 standard-card-list"
           list={items.map(it => <div key={it.id} data-company-selected={selected === it.id}>
             <SellerOwnerCardData s={it} row={hiddenByStartup.get(it.id)} selected={selected === it.id} onSelect={() => opener.open(it.id)} />
           </div>) }

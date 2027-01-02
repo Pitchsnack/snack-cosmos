@@ -85,7 +85,8 @@ const css = readFileSync(new URL("../../src/styles/standard-browse-card.css", im
 
 describe("My Company and Browse render the same card and List row", () => {
   it("uses the exact shared closed height and Browse grid gap", () => {
-    expect(css).toContain(".standard-card:not(.standard-card-open) { height:451.19px; }");
+    expect(css).toContain("--standard-card-closed-height: 452px;");
+    expect(css).toContain(".standard-card:not(.standard-card-open) { height:var(--standard-card-closed-height); }");
     expect(css).toContain("gap: 20px");
     expect(css).toContain(".standard-card-foot .standard-card-toggle:only-child { width:100%; }");
   });

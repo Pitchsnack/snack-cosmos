@@ -253,13 +253,12 @@ describe("Control My Company profile details", () => {
   it("the placeholder has the fixed card size under its folder tabs", async () => {
     state.listStartups.mockImplementation(never);
     await render("seller");
-    const height = /\.standard-card:not\(\.standard-card-open\)\s*\{\s*height:\s*([\d.]+px)/.exec(
-      readFileSync("src/styles/control-clients.css", "utf8"),
-    )?.[1];
-    expect(height).toBe("452px");
+    const shared = readFileSync("src/styles/standard-browse-card.css", "utf8");
+    expect(shared).toContain("--standard-card-closed-height: 452px;");
+    expect(shared).toContain("--standard-card-tab-height: 60px;");
     const [tabs, body] = [...(placeholders()[0]?.children ?? [])];
-    expect(tabs?.className).toContain("h-[60px]");
-    expect(body?.className).toContain(`h-[${height}]`);
+    expect(tabs?.className).toContain("standard-card-tabs");
+    expect(body?.className).toContain("h-[452px]");
   });
 
   it("each tab asks only for its own details", async () => {

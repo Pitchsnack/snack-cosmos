@@ -267,8 +267,8 @@ export function BusinessCard({ s, view, onView, onSelect }: { s: StartupListItem
   const selected = view != null;
   const tier1 = !!useEligibilityMark(row?.ref_no);
   return (
-    <div className={tier1 ? "er-tier1-tabs" : undefined}>
-      <div role="tablist" data-card-tabs className="relative z-10 h-[58px]">
+    <div className={cn("standard-card-frame", tier1 && "er-tier1-tabs")}>
+      <div role="tablist" data-card-tabs className="standard-card-tabs relative z-10">
         <FolderTab side="left" active={v === "public"} icon={<Eye className="h-4 w-4 shrink-0" />} title={tr("Listing view")} sub={tr("Buyer preview")} open={selected} tone="indigo" onClick={() => pick("public")} />
         <FolderTab side="right" active={v === "private"} icon={<Lock className="h-4 w-4 shrink-0" />} title={tr("Exclusive view")} sub={tr("Shared after NDA")} open={selected} tone="green" onClick={() => pick("private")} />
       </div>
@@ -521,7 +521,7 @@ export function MyBusinessProfiles({ items: allItems, openId, resetKey = "" }: {
       {popup}
       <CompanyScrollLayout listLabel={tr("Your businesses")} panelLabel={current?.startup_name || tr("My Company")}
         selectedKey={`${sel?.id ?? ""}:${sel?.view ?? ""}`} resetKey={resetKey}
-        listClassName="space-y-5"
+        listClassName="space-y-5 standard-card-list"
         list={items.map((s) => <div key={s.id} data-company-selected={sel?.id === s.id}>
           <SellerCardSlot s={s} skipDraft={!!adminReview} view={sel?.id === s.id ? sel.view : null} onView={(v) => pick(s.id, v)} />
         </div>)} panel={!isMobile ? right : null} />

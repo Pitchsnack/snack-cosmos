@@ -1201,8 +1201,8 @@ export function BrowseAdvisorsPage({
           <div
             className={
               splitFixed
-                ? "grid min-h-0 flex-1 grid-cols-[372px_minmax(0,1fr)] gap-5"
-                : "grid items-start gap-5 min-[1100px]:grid-cols-[372px_minmax(0,1fr)]"
+                ? "standard-card-split-grid grid min-h-0 flex-1 gap-5"
+                : "standard-card-split-grid grid items-start gap-5"
             }
           >
             <div className="browse-page-column">

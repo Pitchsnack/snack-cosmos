@@ -18,10 +18,11 @@ MEASURE="""()=>{
  const card=wrap.querySelector('.standard-card')||wrap;
  const tabs=[...wrap.querySelectorAll('[role="tab"]')].map(t=>{const e=t.querySelector('span > span:first-child')||t;
   return {text:e.textContent.trim(),need:e.scrollWidth,room:e.clientWidth}});
- const cs=getComputedStyle(left);
+ const cs=getComputedStyle(left),tabRow=wrap.querySelector('[data-card-tabs]');
  return {template:getComputedStyle(layout).gridTemplateColumns,left:left.getBoundingClientRect().width,
   right:right.getBoundingClientRect().width,inner:left.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight),
-  card:card.getBoundingClientRect().width,tabs}}"""
+  card:card.getBoundingClientRect().width,cardHeight:card.getBoundingClientRect().height,
+  wrapHeight:wrap.getBoundingClientRect().height,tabHeight:tabRow?.getBoundingClientRect().height??0,tabs}}"""
 async def main():
  async with async_playwright() as p:
   browser=await p.chromium.launch(headless=True)
@@ -61,6 +62,9 @@ async def main():
      g=await page.evaluate(MEASURE)
      assert abs(g['left']-COLUMN)<=0.5,(mode,width,'card column must be 416px',g)
      assert abs(g['card']-CARD)<=0.5,(mode,width,'card must be 375px',g)
+     assert abs(g['cardHeight']-452)<=0.5,(mode,width,'closed card must be 452px',g)
+     assert abs(g['tabHeight']-60)<=0.5,(mode,width,'standalone tabs must be 60px',g)
+     assert abs(g['wrapHeight']-512)<=0.5,(mode,width,'tabbed card must total 512px',g)
      assert g['right']>g['left'],(mode,width,'panel takes the rest',g)
      assert g['card']>=g['inner']-1,(mode,width,'card squeezed inside its column',g)
      labels=[t['text'] for t in g['tabs']]

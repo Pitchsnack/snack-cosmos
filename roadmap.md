@@ -1,3 +1,8 @@
+# Locked shared card size
+- [ ] Measure every shared-card page and view before and after at 1280, 1440 and 1669px in English and Thai.
+- [ ] Move the shared closed/tabbed heights and Split/Profiles width into one shared stylesheet; leave Public Discovery's different Grid columns unchanged and report them.
+- [ ] Add rendered size-lock checks for card variants, tabs, selection, grouping and one-card rows; run the code checks and commit.
+
 # Control black-card crown and no-client wording
 - [x] Control-only black-card client actions use the 34px crown pill; full pills remain elsewhere, and client-name tags use the specified dark colours without changing their box height.
 - [x] Remove the no-client tag from Control cards, use the freed description space, and change Control wording to “No client” / “ไม่มีลูกค้า” without changing grouping, access or saved data.

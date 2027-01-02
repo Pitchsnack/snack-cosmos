@@ -190,6 +190,7 @@ function FavCard({
       listingId={f.id}
       side="buyer"
       name={p?.companyName ?? f.listing.codeName ?? f.listing.refNo ?? ""}
+      ndaTabs
       hasPrivate={!!p}
       view={view}
       open={open}

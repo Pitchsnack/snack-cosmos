@@ -162,7 +162,7 @@ export function AdvisorMyCompany({ initialOpen }: { initialOpen?: string } = {})
             {adding ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <Plus className="mr-1.5 h-4 w-4" />}{setupText("Add Firm Profile")}
           </Button>
         ) : (
-          <CompanyScrollLayout listLabel={tr("Your firm profiles")} panelLabel={sel?.name || tr("My Company")} selectedKey={sel?.id} listClassName="space-y-4"
+          <CompanyScrollLayout listLabel={tr("Your firm profiles")} panelLabel={sel?.name || tr("My Company")} selectedKey={sel?.id} listClassName="space-y-4 standard-card-list"
             list={firms.map(f => <div key={f.id} data-company-selected={sel?.id === f.id}><FirmCard f={f} ownerStatus={advisorOwnerStatus(f)} selected={sel?.id === f.id} onClick={() => setOpenId(f.id)} /></div>)}
             panel={sel && <FirmPanel f={sel} views={views?.[sel.id] ?? 0} onDeletedDraft={() => setOpenId(null)} />} />
         )}
@@ -234,7 +234,7 @@ export function AdvisorMyCompany({ initialOpen }: { initialOpen?: string } = {})
         <p className="py-10 text-center text-sm text-muted-foreground">{setupText("No firm profiles match these filters.")}</p>
       ) : mode === "profiles" || mode === "split" ? (
         <CompanyScrollLayout mode={mode} resetKey={resetKey} selectedKey={open?.id} listLabel={tr("Your firm profiles")} panelLabel={open?.name || tr("My Company")}
-          listClassName="space-y-4"
+          listClassName="space-y-4 standard-card-list"
           list={list.map(f => <div key={f.id} data-company-selected={open?.id === f.id}><FirmCard f={f} ownerStatus={advisorOwnerStatus(f)} selected={open?.id === f.id} onClick={() => opener.open(f.id)} /></div>)}
           panel={open && <FirmPanel f={open} views={views?.[open.id] ?? 0} onDeletedDraft={() => setOpenId(null)} />} />
       ) : mode === "grid" ? (

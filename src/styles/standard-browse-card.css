@@ -10,11 +10,28 @@
   --standard-logo-shadow: 0 0 0 3px #FFFFFF, 0 6px 16px -6px rgba(16,24,40,.35);
 }
 .dark { --standard-ink: var(--foreground); --standard-copy: var(--foreground); --standard-muted: var(--muted-foreground); --standard-edge: var(--border); --standard-line: var(--border); --standard-box: var(--secondary); --standard-fit: color-mix(in srgb, var(--accent) 14%, var(--card)); --standard-fit-ink: var(--accent); --standard-chip: var(--muted); }
-.standard-card-grid { display: grid; grid-template-columns: minmax(0,1fr); gap: 20px; align-items: start; }
-@media (min-width:701px) { .standard-card-grid { grid-template-columns: repeat(2,minmax(0,1fr)); } }
-@media (min-width:1240px) { .standard-card-grid { grid-template-columns: repeat(3,minmax(0,1fr)); } }
+:root {
+  --standard-card-width: 375px;
+  --standard-card-closed-height: 452px;
+  --standard-card-tab-height: 60px;
+  --standard-card-bordered-tab-height: 58px;
+  --standard-card-split-column: 400px;
+  --standard-card-grid-columns: minmax(0,1fr);
+}
+@media (min-width:701px) { :root { --standard-card-grid-columns: repeat(2,minmax(0,1fr)); } }
+@media (min-width:1240px) { :root { --standard-card-grid-columns: repeat(3,minmax(0,1fr)); } }
+.standard-card-grid { display: grid; grid-template-columns: var(--standard-card-grid-columns); gap: 20px; align-items: start; }
+.standard-card-frame { min-width: 0; }
+.company-scroll-list .standard-card,
+.browse-page-column .standard-card { width: var(--standard-card-width); max-width: 100%; }
+.company-scroll-list .standard-card-frame,
+.browse-page-column .standard-card-frame { width: var(--standard-card-width); max-width: 100%; }
+.discovery-split-cards .discovery-listing { width: var(--standard-card-width); max-width: 100%; }
+.standard-card-tabs { height: var(--standard-card-tab-height); }
+.standard-nda-tabs .standard-watch-tabs { height: var(--standard-card-bordered-tab-height); }
+@media (min-width:1100px) { .standard-card-split-grid { grid-template-columns: var(--standard-card-split-column) minmax(0,1fr); } }
 .standard-card { display:flex; flex-direction:column; min-width:0; overflow:hidden; border:1px solid var(--standard-edge); border-radius:14px; background:var(--card); color:var(--standard-ink); box-shadow:var(--standard-shadow); text-align:left; }
-.standard-card:not(.standard-card-open) { height:451.19px; }
+.standard-card:not(.standard-card-open) { height:var(--standard-card-closed-height); }
 .standard-card-selected { border-color:var(--accent); }
 .standard-card-cover { height:116px; flex:none; position:relative; }
 .standard-card-cover > div { height:100%; }

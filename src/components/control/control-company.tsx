@@ -337,9 +337,9 @@ export function ControlCompany({ kind }: { kind: ClientKind }) {
                 onOpen={opener.open}
               />
             ) : (
-              <>
+              <div className="standard-card-frame">
                 {
-                  <div role="tablist" data-card-tabs className="relative z-10 h-[58px]">
+                  <div role="tablist" data-card-tabs className="standard-card-tabs relative z-10">
                     <FolderTab
                       side="left"
                       active={viewFor(p.id) === "public"}
@@ -367,7 +367,7 @@ export function ControlCompany({ kind }: { kind: ClientKind }) {
                   ownerStatus={advisorOwnerStatus(f)}
                   onClick={() => opener.open(p.id)}
                 />
-              </>
+              </div>
             )
           ) : null}
         </StandardCardOwnerExtras.Provider>

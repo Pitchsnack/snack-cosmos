@@ -14,10 +14,11 @@ describe("Control toolbar integration boundaries", () => {
     expect(css).toContain("background: var(--control-toolbar-navy)");
     expect(css).toContain("height: 38px");
     expect(css).toContain('.control-company-views [aria-selected="true"]');
-    expect(css).toContain(".control-company .standard-card:not(.standard-card-open)");
-    expect(css).toContain("height: 452px");
-    expect(css).toContain(".control-company [data-card-tabs]");
-    expect(css).toContain("height: 60px");
+    const shared = readFileSync("src/styles/standard-browse-card.css", "utf8");
+    expect(shared).toContain("--standard-card-closed-height: 452px;");
+    expect(shared).toContain("--standard-card-tab-height: 60px;");
+    expect(css).not.toContain(".control-company .standard-card:not(.standard-card-open)");
+    expect(css).not.toContain(".control-company [data-card-tabs]");
   });
   it("keeps wrapping and three-column limits scoped to Control", () => {
     const css = readFileSync("src/styles/control-clients.css", "utf8");

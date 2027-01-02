@@ -43,7 +43,7 @@ export function ProfilePending({
   if (shape === "card")
     return (
       <div data-profile-placeholder="card" aria-hidden>
-        <div className="relative h-[60px]" data-card-tabs>
+        <div className="standard-card-tabs relative" data-card-tabs>
           <Skeleton className="absolute bottom-0 left-0 h-[60px] w-[56%] rounded-b-none rounded-t-[12px]" />
         </div>
         <Skeleton className="h-[452px] rounded-[14px] rounded-tl-none" />

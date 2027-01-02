@@ -298,6 +298,7 @@ export function BuyerMyCompany() {
         <h1 className="text-3xl font-semibold tracking-tight">{setupText("My Company")}</h1>
         <SetupRequestNotice />
         <CompanyScrollLayout listLabel={tr("Your investor profiles")} panelLabel={org.name || tr("My Company")} selectedKey={`${selectedExtra ?? p.user_id}:${view}`} resetKey={buyerScrollReset}
+          listClassName="standard-card-list"
           list={<div className="space-y-5">{extraList}<div data-company-selected={!selectedExtra} onClick={() => opener.open(PRIMARY)}><BuyerFolderCard p={p} org={org} view={view} onView={setView} /></div></div>} panel={extraPanel ?? rightPanel} />
         {edit && <EditDialog section={edit} p={p} org={org} onClose={() => setEdit(null)} />}
       </div>
@@ -365,10 +366,12 @@ export function BuyerMyCompany() {
         <div className="rounded-lg border border-border bg-card py-16 text-center text-sm text-muted-foreground shadow-card">{setupText("No companies match your filters")}</div>
       ) : layout === "profiles" ? (
         <CompanyScrollLayout listLabel={tr("Your investor profiles")} panelLabel={org.name || tr("My Company")} selectedKey={`${selectedExtra ?? p.user_id}:${view}`} resetKey={buyerScrollReset}
+          listClassName="standard-card-list"
           list={<div className="space-y-5">{extraList}<div data-company-selected={!selectedExtra} onClick={() => opener.open(PRIMARY)}><BuyerFolderCard p={p} org={org} view={view} onView={setView} /></div></div>} panel={extraPanel ?? rightPanel} />
       ) : layout === "split" ? (
         <CompanyScrollLayout mode="split"
           listLabel={tr("Your investor profiles")} panelLabel={org.name || tr("My Company")} selectedKey={`${selectedExtra ?? p.user_id}:${view}`} resetKey={buyerScrollReset}
+          listClassName="standard-card-list"
           list={<div className="space-y-5">{extraList}<div data-company-selected={!selectedExtra} onClick={() => opener.open(PRIMARY)}><BuyerDirectoryItem p={p} org={org} d={inv.data} mode="split" selected onClick={() => setView("public")} /></div></div>}
           panel={extraPanel ?? primaryPanel} />
       ) : layout === "grid" ? (
@@ -429,8 +432,8 @@ function useOwnCard(p: BuyerProfile, org: BuyerOrg, supplied?: Data) {
 /** Seller-style folder-tab card (Listing view / Exclusive view) for the investor profile. */
 export function BuyerFolderCard({ p, org, d, view, onView, privateBody, onSelect }: { p: BuyerProfile; org: BuyerOrg; d?: Data; view: View; onView: (v: View) => void; privateBody?: React.ReactNode; onSelect?: () => void }) {
   return (
-    <div>
-      <div role="tablist" data-card-tabs className="relative z-10 h-[58px]">
+    <div className="standard-card-frame">
+      <div role="tablist" data-card-tabs className="standard-card-tabs relative z-10">
         <FolderTab side="left" active={view === "public"} icon={<Eye className="h-4 w-4 shrink-0" />} title={setupText("Listing view")} sub={setupText("Seller preview")} open tone="indigo" onClick={() => onView("public")} />
         <FolderTab side="right" active={view === "private"} icon={<Lock className="h-4 w-4 shrink-0" />} title={setupText("Exclusive view")} sub={setupText("Shared after NDA")} open tone="green" onClick={() => onView("private")} />
       </div>
