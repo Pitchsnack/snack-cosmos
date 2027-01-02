@@ -220,6 +220,8 @@ describe('Pipeline and Browse cover parity', () => {
 
 describe('getProfileBox logos', () => {
   it('returns the signed linked-investor URL to the seller, never its raw path', async () => {
+    setup({ investor_id: 'inv-1' });
+    fake.tables.buyer_profiles = [{ ...fake.tables.buyer_profiles?.[0], is_primary: true }];
     const box = await getProfileBox({ data: { id: dealId, as: 'seller' } });
     expect(box.kind).toBe('private');
     if (box.kind !== 'private') throw new Error('Expected private profile');
