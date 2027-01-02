@@ -39,7 +39,7 @@ export function FavViewCard({
   publicBody: React.ReactNode;
   /** Legacy caller option; all cards now use a real folder-tab row. */
   reserveTabs?: boolean;
-  /** Seller watchlist and the two Browse pages: both tabs on every card; Exclusive view greyed out and inert until the NDA is approved. */
+  /** Browse and watchlist cards: both tabs on every card; Exclusive view greyed out and inert until the NDA is approved. */
   ndaTabs?: boolean;
 }) {
   const { t } = useTranslation();

@@ -60,7 +60,9 @@ async def main():
                   card('opened', {viewed: '2026-12-31'}),
                   tabbed('tabbed'),
                   h(StandardCardOwnerExtras.Provider, {value: {footer: h('button', {type: 'button', className: 'control-assign-button', 'data-client-action': 'fixture'}, 'Assign to client')}},
-                    card('black', {sealed: {label: 'Investor pre-screening'}, description: 'A sealed investor pre-screening card with a client action.'})))),
+                    card('black', {sealed: {label: 'Investor pre-screening'}, description: 'A sealed investor pre-screening card with a client action.'})),
+                  h(StandardCardOwnerExtras.Provider, {value: {footer: h('button', {type: 'button', className: 'control-assign-button', 'data-client-action': 'fixture-remove'}, 'Remove from portfolio')}},
+                    card('remove', {sealed: {label: 'Investor pre-screening'}, description: 'A sealed investor pre-screening card with a remove action.'})))),
               h('section', {id: 'fixture-split'},
                 h('h2', null, 'Split'),
                 h(CompanyScrollLayout, {mode: 'split', listLabel: 'Cards', panelLabel: 'Details', listClassName: 'standard-card-list',
@@ -108,9 +110,12 @@ async def main():
                         assert values['layout']['columns'].startswith('416px '), values
                         assert all(abs(host['w'] - 375) < 0.1 for host in hosts), values
                         assert all(abs(host['h'] - (512 if host['h'] > 452 else 452)) < 0.1 for host in hosts), values
-        black = fixture.locator('#fixture-grid article[data-standard-card]').filter(has_text='Investor pre-screening')
+        black = fixture.locator('#fixture-grid article[data-standard-card]').filter(has_text='Assign to client')
         await expect(black.locator('.er-prescreening-crown')).to_be_visible()
         await expect(black.locator('[data-client-action="fixture"]')).to_be_visible()
+        remove = fixture.locator('#fixture-grid article[data-standard-card]').filter(has_text='Remove from portfolio')
+        await expect(remove.locator('.er-prescreening-crown')).to_be_visible()
+        await expect(remove.locator('[data-client-action="fixture-remove"]')).to_be_visible()
         await fixture.get_by_role('button', name='EN', exact=True).click()
         plain = fixture.locator('#fixture-grid article[data-standard-card]').first
         await plain.get_by_role('button', name='Show more', exact=True).click()

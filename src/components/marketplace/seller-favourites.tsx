@@ -449,8 +449,8 @@ export function SellerFavourites() {
         <div
           className={
             wide
-              ? "grid min-h-0 flex-1 grid-cols-[400px_minmax(0,1fr)] gap-[18px]"
-              : "grid items-start gap-[18px]"
+              ? "standard-card-split-grid grid min-h-0 flex-1 gap-[18px]"
+              : "standard-card-split-grid grid items-start gap-[18px]"
           }
         >
           <div className="browse-page-column">

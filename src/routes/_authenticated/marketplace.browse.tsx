@@ -511,8 +511,8 @@ function BrowseListingsPage({
         <div
           className={
             splitFixed
-              ? "!shrink grid min-h-0 flex-1 grid-cols-[400px_minmax(0,1fr)] gap-[18px]"
-              : "grid items-start gap-[18px] min-[1100px]:grid-cols-[400px_minmax(0,1fr)]"
+              ? "standard-card-split-grid !shrink grid min-h-0 flex-1 gap-[18px]"
+              : "standard-card-split-grid grid items-start gap-[18px]"
           }
         >
           <div className="browse-page-column">

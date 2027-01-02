@@ -640,7 +640,7 @@ export function InvestorBrowse() {
       ) : view === "split" ? (
         <div
           className={cn(
-            "grid items-start gap-[18px] min-[1100px]:grid-cols-[400px_minmax(0,1fr)]",
+            "standard-card-split-grid grid items-start gap-[18px]",
             splitFixed && "min-h-0 flex-1 items-stretch",
           )}
         >

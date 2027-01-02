@@ -23,9 +23,9 @@
 .standard-card-grid { display: grid; grid-template-columns: var(--standard-card-grid-columns); gap: 20px; align-items: start; }
 .standard-card-frame { min-width: 0; }
 .company-scroll-list .standard-card,
-.browse-page-column .standard-card { width: var(--standard-card-width); max-width: 100%; }
+.standard-card-split-grid .standard-card { width: var(--standard-card-width); max-width: 100%; }
 .company-scroll-list .standard-card-frame,
-.browse-page-column .standard-card-frame { width: var(--standard-card-width); max-width: 100%; }
+.standard-card-split-grid .standard-card-frame { width: var(--standard-card-width); max-width: 100%; }
 .discovery-split-cards .discovery-listing { width: var(--standard-card-width); max-width: 100%; }
 .standard-card-tabs { height: var(--standard-card-tab-height); }
 .standard-nda-tabs .standard-watch-tabs { height: var(--standard-card-bordered-tab-height); }
