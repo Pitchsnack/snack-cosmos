@@ -284,7 +284,7 @@ export function ReportsHub({
             ? "✓ Seller sees it"
             : r.orderId
               ? r.generatedAt
-                ? "Authorise"
+                ? "Ready"
                 : "Generate"
               : r.generatedAt
                 ? "Ready"
@@ -373,6 +373,7 @@ export function ReportsHub({
           `The seller declined · ${date(r.declinedAt)}`,
           `ผู้ขายปฏิเสธ · ${date(r.declinedAt)}`,
         );
+      if (!["verification", "credit", "shareholders"].includes(r.key) && (r.generatedAt || r.status === "ready")) return c("Ready · opens when you order", "พร้อมแล้ว · เปิดได้ทันทีเมื่อสั่ง");
       return r.key === "credit" && r.status !== "ready"
         ? c("Not made yet", "ยังไม่ได้จัดทำ")
         : r.status !== "ready"
@@ -387,7 +388,7 @@ export function ReportsHub({
       return r.status === "ready" ? c("Ready", "พร้อมแล้ว") : c("Not made yet", "ยังไม่ได้จัดทำ");
     if (mode === "admin")
       return r.status === "ready"
-        ? `Authorised ${date(r.authorisedAt)} · ${r.audience.filter((a) => a.state !== "asked").length} buyers${r.audience.some((a) => a.state === "asked") ? ` · ${r.audience.filter((a) => a.state === "asked").length} request(s)` : ""}`
+        ? `Delivered ${date(r.authorisedAt)} · ${r.audience.filter((a) => a.state !== "asked").length} buyers${r.audience.some((a) => a.state === "asked") ? ` · ${r.audience.filter((a) => a.state === "asked").length} request(s)` : ""}`
         : r.orderId
           ? r.generatedAt
             ? `Generated ${date(r.generatedAt)} · paid ${price(r.paidAmount)}`
@@ -423,7 +424,7 @@ export function ReportsHub({
       : r.status === "in_progress"
         ? c(`Ready on ${date(r.readyBy)}`, `พร้อม ${date(r.readyBy)}`)
         : mode === "seller" && r.generatedAt && !r.orderId
-          ? c("Ready to order", "พร้อมสั่งซื้อ")
+          ? c("Ready · opens when you order", "พร้อมแล้ว · เปิดได้ทันทีเมื่อสั่ง")
           : c("Not ordered yet", "ยังไม่ได้สั่ง");
   };
   const covered: Record<HubKey, [string, string]> = {
@@ -1129,7 +1130,7 @@ export function ReportsHub({
                               `You asked ${hub.company} to share it on ${date(row.askedAt)}.`,
                               `ท่านขอให้ ${hub.company} แชร์เมื่อ ${date(row.askedAt)}`,
                             )
-                          : `${c(...covered[row.key])} ${row.status !== "ready" ? (row.key === "credit" ? c("Not made yet. It's made from the company register data.", "ยังไม่ได้จัดทำ จัดทำจากข้อมูลทะเบียนบริษัท") : row.generatedAt ? c("Ready. It opens as soon as you order.", "รายงานพร้อมแล้ว และจะเปิดทันทีเมื่อคุณสั่ง") : c("Not prepared yet. We prepare it after you order.", "ยังไม่ได้จัดทำ เราจะจัดทำรายงานหลังจากคุณสั่ง")) : row.key === "credit" ? c("Ready.", "พร้อมแล้ว") : ""} ${planCardText(row, c)}`
+                          : `${c(...covered[row.key])} ${row.status !== "ready" ? (row.key === "credit" ? c("Not made yet. It's made from the company register data.", "ยังไม่ได้จัดทำ จัดทำจากข้อมูลทะเบียนบริษัท") : row.generatedAt ? c("Ready. It opens as soon as you order.", "รายงานพร้อมแล้ว และจะเปิดทันทีเมื่อคุณสั่ง") : c("Not prepared yet. We prepare it after you order.", "ยังไม่ได้จัดทำ เราจะจัดทำรายงานหลังจากคุณสั่ง")) : row.key === "credit" ? c("Ready.", "พร้อมแล้ว") : c("Ready. It opens as soon as you order.", "รายงานพร้อมแล้ว และจะเปิดทันทีเมื่อคุณสั่ง")} ${planCardText(row, c)}`
                         : row.key === "credit"
                           ? row.status === "ready"
                             ? c("Ready.", "พร้อมแล้ว")
@@ -1141,10 +1142,10 @@ export function ReportsHub({
                             ? row.status === "in_progress" && !row.generatedAt && !row.orderId
                               ? "A PitchSnack analyst is preparing this report."
                               : row.generatedAt
-                                ? `Generated from DBD on ${date(row.generatedAt)}. ${row.orderId ? `The seller paid ${price(row.paidAmount)} on ${date(row.paidAt)} and can't see it until you authorise them.` : "Not ordered yet."}`
+                                ? `Generated from DBD on ${date(row.generatedAt)}. ${row.orderId ? `The seller paid ${price(row.paidAmount)} on ${date(row.paidAt)} and the finished report is delivered automatically.` : "Not ordered yet."}`
                                 : row.orderId
                                   ? `The seller paid ${price(row.paidAmount)} on ${date(row.paidAt)}.`
-                                  : "Nobody has ordered it yet. You can generate it before the seller asks; the seller sees it only once they've paid and you authorise them."
+                                  : "Nobody has ordered it yet. You can generate it before the seller asks; it stays private until ordered, then is delivered automatically."
                             : perBuyer
                               ? person?.state === "asked"
                                 ? c(
@@ -1196,12 +1197,8 @@ export function ReportsHub({
                               ? c("Opening…", "กำลังเปิด…")
                               : row.inPlan
                                 ? row.group === "control"
-                                  ? row.status === "ready"
-                                    ? c("Open for free", "เปิดฟรี")
-                                    : c("Order for free", "สั่งฟรี")
-                                  : row.status === "ready"
-                                    ? c("Open with your plan", "เปิดด้วยแพ็กเกจ")
-                                    : c("Order with your plan", "สั่งด้วยแพ็กเกจ")
+                                  ? c("Order for free", "สั่งฟรี")
+                                  : c("Order with your plan", "สั่งด้วยแพ็กเกจ")
                                 : c(`Buy for ${price(row.price)}`, `ซื้อ ${price(row.price)}`)}
                           </Button>
                           {!bs &&
@@ -1337,7 +1334,7 @@ export function ReportsHub({
                 "ผู้ขายเห็นว่าท่านเปิดรายงานใด รายงานจัดทำโดย PitchSnack จากข้อมูลที่บริษัทยื่นต่อหน่วยงานรัฐ เอกสารของผู้ขายเองยังอยู่ในห้องข้อมูล",
               )
             : mode === "admin"
-              ? "Only Admin sees this. Admin generates and authorises reports; only the seller shares them with buyers."
+              ? "Only Admin sees this. Admin generates reports; finished ordered reports are delivered automatically. Only the seller shares them with buyers."
               : c(
                   "Sharing is free for the buyer and doesn't use their plan. You can stop sharing at any time; reports the buyer bought stay theirs.",
                   "การแชร์ไม่มีค่าใช้จ่ายสำหรับผู้ซื้อ และไม่ใช้สิทธิ์ในแพ็กเกจ ท่านหยุดแชร์ได้ทุกเมื่อ รายงานที่ผู้ซื้อซื้อเองยังเป็นของผู้ซื้อ",
@@ -1420,7 +1417,7 @@ export function ReportsHub({
                 {name(row.key)} · {price(row.inPlan ? 0 : (row.orderAmount ?? row.price))}
               </DialogPrimitive.Title>
               <p className="my-5 text-sm text-muted-foreground">
-                {(mode === "seller" || bs) && row.key !== "verification"
+                {(mode === "seller" || mode === "buyer") && !["verification", "credit", "shareholders"].includes(row.key)
                   ? c(
                       "Online payments are not available. Confirming records a manual order as paid for Admin review, using the existing checkout. No money is collected.",
                       "ยังไม่เปิดรับชำระเงินออนไลน์ การยืนยันจะบันทึกคำสั่งซื้อแบบเดิมเป็นชำระแล้วเพื่อให้ผู้ดูแลตรวจสอบ โดยไม่มีการเรียกเก็บเงินจริง",
@@ -1440,7 +1437,7 @@ export function ReportsHub({
                   </Link>
                 </Button>
               )}
-              {bs && row.price !== null && row.key !== "verification" && (
+              {(bs || mode === "buyer") && row.price !== null && !["verification", "credit", "shareholders"].includes(row.key) && (
                 <Button
                   className="hub-button hub-seller-button mt-3"
                   disabled={busy}
@@ -1451,7 +1448,7 @@ export function ReportsHub({
                           data: {
                             pipelineId: hub.pipelineId ?? "",
                             key: row.key,
-                            subject: "buyer",
+                            ...(bs ? { subject: "buyer" as const } : {}),
                             pay: true,
                           },
                         });

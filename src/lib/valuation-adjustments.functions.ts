@@ -182,6 +182,8 @@ export const saveValuationSettings = createServerFn({ method: "POST" })
       { fiscalYear: data.fiscalYear, stake: row.stake, taxRate: Number(row.tax_rate) },
     );
 
+    const { retryWaitingValuations } = await import("./report-delivery.server");
+    await retryWaitingValuations(context, data.startupId);
     return {
       stake: row.stake as Stake,
       taxRate: Number(row.tax_rate),
@@ -263,6 +265,8 @@ export const saveValuationAdjustment = createServerFn({ method: "POST" })
         ...row,
         fiscalYear: data.fiscalYear,
       });
+      const { retryWaitingValuations } = await import("./report-delivery.server");
+      await retryWaitingValuations(context, data.startupId);
       return rowToAdjustment(row);
     }
 
@@ -276,6 +280,8 @@ export const saveValuationAdjustment = createServerFn({ method: "POST" })
       ...row,
       fiscalYear: data.fiscalYear,
     });
+    const { retryWaitingValuations } = await import("./report-delivery.server");
+    await retryWaitingValuations(context, data.startupId);
     return rowToAdjustment(row);
   });
 
@@ -305,5 +311,7 @@ export const deleteValuationAdjustment = createServerFn({ method: "POST" })
       before,
       null,
     );
+    const { retryWaitingValuations } = await import("./report-delivery.server");
+    await retryWaitingValuations(context, before.startup_id);
     return { ok: true };
   });

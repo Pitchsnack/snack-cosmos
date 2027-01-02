@@ -19,6 +19,8 @@ vi.mock("@/lib/dbd-store.functions", () => ({
   getDbdStore: vi.fn(),
   getDbdJobs: vi.fn(async () => []),
   saveManualDbd: vi.fn(),
+  generateFromStore: vi.fn(),
+  retryStoredRegisterReports: vi.fn(),
 }));
 vi.mock("@/lib/report-orders.functions", () => ({
   authoriseSeller: vi.fn(),

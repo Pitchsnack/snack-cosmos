@@ -29,3 +29,5 @@
 - Eligibility review: eligibility_reviews/_messages/_reads and client_eligibility_criteria have RLS on with no client policies; eligibility-review.functions.ts is the only way in and eligibility-review.server.ts shapes one view per viewer (Control all, client passed pill+note, buyer own status). No NDA request exists until eligibility_review_decide passes the buyer, so the seller's existing readers need no filter and must never read the review tables. startups.eligibility_review_enabled changes only through eligibility_review_set (Control + Managed by PitchSnack, trigger-guarded, audited).
 
 - Client/Team pick travels with each Marketplace request (global attachClientPick: header sent by the tab, checked server-side before handlers); loadClientWorkspace answers for the named pick or refuses, and uses the saved pick only when none is named, so two tabs never share a selection.
+
+- Publication warnings share company-data-publishing; stored-only report runs and atomic automatic delivery retain approval/order permissions and never start register fetches.

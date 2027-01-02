@@ -109,7 +109,7 @@ function ApprovalsPage() {
       </div>
 
       <div role="tablist" className="flex flex-wrap gap-1 border-b border-border">
-        {([["listings", "Sellers", oneStep.data?.sellers.length ?? 0], ["buyers", "Buyers", oneStep.data?.buyers.length ?? 0], ["advisors", "Advisors", oneStep.data?.advisors.length ?? 0], ["requests", "Requests", newRequests], ["invitations", "Invitations", null], ["history", "History", null], ["no-data", "No company data", noCompanyData.data?.total ?? 0]] as const).map(([k, label, n]) => (
+        {([["listings", "Sellers", oneStep.data?.sellers.length ?? 0], ["buyers", "Buyers", oneStep.data?.buyers.length ?? 0], ["advisors", "Advisors", oneStep.data?.advisors.length ?? 0], ["requests", "Requests", newRequests], ["invitations", "Invitations", null], ["history", "History", null], ...(noCompanyData.data ? [["no-data", "No company data", noCompanyData.data.total] as const] : [])] as const).map(([k, label, n]) => (
           <Button variant="unstyled" size="unstyled" key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => navigate({ search: { tab: k } })}
             className={cn("-mb-px flex items-center gap-1.5 border-b-2 px-3.5 py-2.5 text-[13px] font-semibold", tab === k ? "border-accent text-foreground" : "border-transparent text-muted-foreground hover:text-foreground")}>
             {k === "requests" ? requestText(label, language) : t(label)}{n !== null && <span className={cn("rounded-full px-[7px] py-px text-[10.5px] font-bold", tab === k ? "bg-help-soft text-help-ink" : "bg-muted text-muted-foreground")}>{n}</span>}

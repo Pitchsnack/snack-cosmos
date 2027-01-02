@@ -177,6 +177,7 @@ export type HubData = {
   /** Buyer report only: the buyer has no 13-digit company record to make reports from. */
   noRecord?: "firm" | "individual" | null;
   buyerHasReadyReport?: boolean;
+  noRecordQuotes?: Partial<Record<HubKey, { inPlan: boolean; price: number | null }>>;
   mode: HubMode;
   companyId: string;
   pipelineId: string | null;

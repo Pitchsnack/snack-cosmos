@@ -137,6 +137,8 @@ export const saveStartupPeers = createServerFn({ method: "POST" })
       .update({ peer_basis: "chosen" })
       .eq("id", data.startupId);
     if (upd.error) throw new Error(upd.error.message);
+    const { retryWaitingValuations } = await import("./report-delivery.server");
+    await retryWaitingValuations(context, data.startupId);
     return { ok: true, count: data.listedCompanyIds.length };
   });
 
@@ -155,5 +157,7 @@ export const setStartupPeerBasis = createServerFn({ method: "POST" })
       .update({ peer_basis: data.basis })
       .eq("id", data.startupId);
     if (error) throw new Error(error.message);
+    const { retryWaitingValuations } = await import("./report-delivery.server");
+    await retryWaitingValuations(context, data.startupId);
     return { ok: true };
   });

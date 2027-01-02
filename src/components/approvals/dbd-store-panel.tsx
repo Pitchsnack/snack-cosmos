@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { RegisterConfirm } from "./register-confirm";
 import { useRegisterDialogLayer } from "./use-register-dialog-layer";
-import { deleteDbd, extractDbd, getDbdStore, saveManualDbd } from "@/lib/dbd-store.functions";
+import { deleteDbd, extractDbd, getDbdStore, saveManualDbd, retryStoredRegisterReports } from "@/lib/dbd-store.functions";
 import { useDbdJobs } from "./use-dbd-jobs";
 import { activeDbdJob, dbdJobText } from "@/lib/dbd-job";
 import { isIncompleteText, storedOn } from "@/lib/dbd-fetch-result";
@@ -51,6 +51,7 @@ export function DbdStorePanel({
   const getFn = useServerFn(getDbdStore);
   const extractFn = useServerFn(extractDbd);
   const deleteFn = useServerFn(deleteDbd);
+  const retryReportsFn = useServerFn(retryStoredRegisterReports);
   const jobs = useDbdJobs([reg]);
   const job = reg ? jobs.latest.get(reg) : undefined;
   const key = ["dbd-store", reg];
@@ -112,6 +113,7 @@ export function DbdStorePanel({
       done();
     },
   });
+  const retryReports = useMutation({ mutationFn: () => retryReportsFn({ data: { reg: reg ?? "" } }), onSuccess: () => { setFeedback({ text: "Company reports updated.", failed: false }); done(); void jobs.refreshJobs(); }, onError: (e: Error) => setFeedback({ text: e.message, failed: true }) });
   const del = useMutation({
     mutationFn: () => deleteFn({ data: { reg: reg ?? "" } }),
     onMutate: () => setFeedback(null),
@@ -129,7 +131,7 @@ export function DbdStorePanel({
       </p>
     );
   const s = q.data?.state ?? initial;
-  const busy = extract.isPending || del.isPending || activeDbdJob(job);
+  const busy = extract.isPending || del.isPending || retryReports.isPending || activeDbdJob(job);
 
   return (
     <div
@@ -290,7 +292,7 @@ export function DbdStorePanel({
                 onClick={() =>
                   feedback?.action === "delete"
                     ? setConfirm("delete")
-                    : s?.source === "manual"
+                    : job?.report_error ? retryReports.mutate() : s?.source === "manual"
                       ? setConfirm("replace_manual")
                       : extract.mutate({ refresh: s?.status === "stored" })
                 }

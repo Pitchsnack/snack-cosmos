@@ -108,7 +108,7 @@ export async function runDbdQueuePage(sb: QueueClient) {
     try {
       await prepareStoredCompanyReports(
         { supabase: sb, userId: job.started_by },
-        sb,
+        sb as unknown as import("@supabase/supabase-js").SupabaseClient,
         job.registration_number,
         finished.saved.startup_ids ?? [],
         job.started_by,

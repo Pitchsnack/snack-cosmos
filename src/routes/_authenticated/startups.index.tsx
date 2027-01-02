@@ -1,3 +1,4 @@
+import { RegAdminBox } from "@/components/approvals/reg-admin-box";
 import { useTranslation } from "@/i18n/language";
 import { DIRECTORY_CARD_COLUMN_GRID } from "@/components/my-business/card-column";
 import {CreatedDirectoryRow} from "@/components/common/created-directory-row";
@@ -65,6 +66,7 @@ const searchSchema = z.object({
   sort: z.enum(SORT).optional(),
   view: z.enum(VIEW).optional(),
   selected: z.string().optional(),
+  checkNumber: z.string().optional(),
   panel: z.string().optional(),
   page: z.coerce.number().int().min(1).optional(),
 
@@ -485,6 +487,7 @@ function StartupsPageInner() {
                 })}
           </div>
           <div className="min-w-0 self-start rounded-lg border border-border bg-card p-6 shadow-sm lg:sticky lg:top-4">
+            {isControl && selected && s.checkNumber === selected && <RegAdminBox kind="seller" id={selected} />}
             
             {selected ? (
               <EntryProfileTabs id={selected} tab={tab} onTabChange={setTab} editing={editing} onEditingChange={setEditing} />

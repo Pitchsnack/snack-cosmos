@@ -12,7 +12,7 @@ export function projectPipelineReportSummary(p: any, seller: boolean, t: Summary
     const o = orders.find(o => o.kind === (key === 'statements' ? 'financials' : key) || (['statements', 'valuation'].includes(key) && o.kind === 'bundle'));
     const state = reportReadiness(key, r, o, t.verifications.find(v => v.company_id === p.startup_id), t.filings.filter(f => f.startup_id === p.startup_id), orders.find(o => ["financials", "bundle"].includes(o.kind)));
     const generated = state.generated;
-    const ready = state.ready;
+    let ready = state.ready;
     const sh = t.shares.find(s => s.pipeline_id === p.id);
     const shared = !!sh && ((sh.report_keys ?? []).includes(key) || key === 'statements' && sh.financials || key === 'valuation' && sh.valuation);
     const own = t.access.find(a => a.company_id === p.startup_id && a.buyer_id === p.buyer_user_id && a.report_key === key)
@@ -21,6 +21,7 @@ export function projectPipelineReportSummary(p: any, seller: boolean, t: Summary
     const sharedReady = shared && ready;
     const yours = !sharedReady && !!own;
     const openedAt = sharedReady ? sh.report_opened_at?.[key] ?? (key === 'statements' ? p.report_viewed_at : null) : yours ? own.last_opened_at ?? own.opened_at : null;
+    if (!seller && yours && !own.order_id && generated) ready = true;
     const quote = t.quotes[key];
     const buyerState = buyerReportState({ shared: sharedReady, yours, asked, ready, inPlan: quote?.method === 'Plan' || quote?.method === 'Free period' });
     return { ready, buyerState, openedAt, generated, asked };
@@ -68,7 +69,7 @@ export async function pipelineReportSummaries(ctx: any, as: 'seller' | 'buyer'):
     () => read(sb.from('company_verifications').select('company_id,status,checked_at').in('company_id', companies)),
     () => read(sb.from('financial_statements').select('startup_id,retrieved_at,created_at').in('startup_id', companies)),
     () => read(sb.from('report_shares').select('pipeline_id,report_keys,financials,valuation,report_opened_at').in('pipeline_id', pipelines).is('revoked_at', null)),
-    () => read(sb.from('buyer_report_access').select('company_id,buyer_id,report_key,opened_at,last_opened_at').in('company_id', companies)),
+    () => read(sb.from('buyer_report_access').select('company_id,buyer_id,report_key,opened_at,last_opened_at,order_id').in('company_id', companies)),
     () => read(sb.from('report_share_requests').select('company_id,buyer_id,report_key,status').in('company_id', companies)),
     () => read(sb.from('verification_access').select('company_id,buyer_account_id,via,opened_at,open_until').in('company_id', companies)),
   ]);

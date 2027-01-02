@@ -187,6 +187,8 @@ export const saveListedCompany = createServerFn({ method: "POST" })
         }
       }
 
+      const { retryWaitingValuations } = await import("./report-delivery.server");
+      await retryWaitingValuations(context);
       return { id: data.id };
     }
 
@@ -196,6 +198,8 @@ export const saveListedCompany = createServerFn({ method: "POST" })
       .select("id")
       .single();
     if (error) throw new Error(error.message);
+    const { retryWaitingValuations } = await import("./report-delivery.server");
+    await retryWaitingValuations(context);
     return { id: created.id as string };
   });
 
@@ -278,6 +282,8 @@ export const importListedCompanies = createServerFn({ method: "POST" })
       return { key, label, withValue, excluded };
     });
 
+    const { retryWaitingValuations } = await import("./report-delivery.server");
+    await retryWaitingValuations(context);
     return { created, updated, ids, baseline, ratioSummary };
   });
 

@@ -431,6 +431,21 @@ describe("Buyer report on a seller's deal card", () => {
     mock.buyerHub.mockImplementation(async () => buyerCompanyHub());
   });
 
+  it("an ordered unfinished P&L shows Ordered, hides ordering and opens when ready", async () => {
+    let ready = false;
+    mock.buyerHub.mockImplementation(async () => buyerCompanyHub({ rows: REPORT_KEYS.map(key => key === "pnl" ? row(key, { buyerState: "yours", status: ready ? "ready" : "in_progress", openedAt: "2027-01-02T07:42:00Z", paidAt: "2027-01-02T07:42:00Z", orderId: "RO-1052", generatedAt: ready ? "2027-01-02T08:00:00Z" : null }) : row(key)) }));
+    await render(<ReportsHub mode="seller" subject="buyer" pipelineId="deal-b" initialReport="pnl" />);
+    expect(document.querySelector('.hub-row[aria-selected="true"] .hub-label')?.textContent).toBe("Ordered");
+    expect(document.querySelector(".hub-report")?.textContent).toContain("We're preparing this report.");
+    expect(document.querySelector(".hub-report")?.textContent).not.toContain("Order for free");
+    expect(document.querySelector(".hub-meta")?.textContent).toContain("0 unlocked · 1 being prepared");
+    ready = true;
+    await act(async () => { await qc.invalidateQueries({ queryKey: ["reports-hub"] }); });
+    await flush();
+    expect(document.querySelector('.hub-report [data-report="pnl"]')).not.toBeNull();
+    expect(document.querySelector(".hub-report")?.textContent).not.toContain("We're preparing");
+  });
+
   it("shows an orange Seller report and a blue Buyer report, and no Reports button", async () => {
     await render(<PipelineReportsButton pipelineId="deal-b" seller summaryOnly />);
     const labels = [...mount.querySelectorAll("button")].map((b) => b.textContent?.trim());
@@ -486,14 +501,14 @@ describe("Buyer report on a seller's deal card", () => {
     expect(label("shareholders")).toContain("Not available");
   });
 
-  it("a buyer firm with no company record gets the No reports card", async () => {
+  it("a buyer firm with no company record gets unavailable rows and a disabled order", async () => {
     mock.buyerHub.mockImplementation(async () => buyerCompanyHub({ noRecord: "firm", rows: [] }));
     await render(
       <ReportsHubWindow mode="seller" subject="buyer" pipelineId="deal-b" onClose={() => {}} />,
     );
-    expect(document.body.textContent).toContain("No reports on this buyer");
-    expect(document.body.textContent).toContain("This buyer's firm is registered outside Thailand");
-    expect(document.querySelectorAll(".hub-row")).toHaveLength(0);
+    expect(document.body.textContent).toContain("This company has no Thai registration number.");
+    expect(document.querySelectorAll(".hub-row")).toHaveLength(7);
+    expect([...document.querySelectorAll<HTMLButtonElement>("button")].find(button => button.textContent === "Order for free")?.disabled).toBe(true);
   });
 
   it("an individual investor gets the individual text", async () => {
@@ -503,7 +518,7 @@ describe("Buyer report on a seller's deal card", () => {
     await render(
       <ReportsHubWindow mode="seller" subject="buyer" pipelineId="deal-b" onClose={() => {}} />,
     );
-    expect(document.body.textContent).toContain("This buyer is an individual investor");
+    expect(document.body.textContent).toContain("This is an individual, not a company.");
   });
 });
 

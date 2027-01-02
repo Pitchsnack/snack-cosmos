@@ -178,6 +178,7 @@ export const openHubWithPlan = createServerFn({ method: "POST" })
       _pipeline: data.pipelineId,
       _report: data.key,
       _plan_key: row.planKey,
+      ...(data.pay ? { _pay: true } : {}),
     });
     if (error) throw new Error(error.message);
     const { makeOrderedReports } = await import("./report-delivery.server");

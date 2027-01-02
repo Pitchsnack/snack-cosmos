@@ -18,6 +18,7 @@ vi.mock("@/lib/dbd-store.functions", () => ({
   extractDbd: server.extract,
   deleteDbd: server.remove,
   saveManualDbd: server.manual,
+  retryStoredRegisterReports: vi.fn(),
 }));
 import { DbdStorePanel } from "../../src/components/approvals/dbd-store-panel";
 import { RegisterConfirm } from "../../src/components/approvals/register-confirm";

@@ -290,6 +290,8 @@ export const savePeerSet = createServerFn({ method: "POST" })
       new_value: { key: peerSetLabel(data.sector, model), peers: ids } as never,
     });
 
+    const { retryWaitingValuations } = await import("./report-delivery.server");
+    await retryWaitingValuations(context);
     return { ok: true, lastRefreshedAt: now };
   });
 

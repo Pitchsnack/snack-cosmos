@@ -41,7 +41,7 @@ function BuyerReview() {
     onError: (e) => toast.error((e as Error).message),
   });
   const [confirm, setConfirm] = useState(false);
-  const publication = usePublicationData("investor", (data as any)?.bv?.investor_id ?? null, () => setConfirm(true));
+  const publication = usePublicationData("investor", data?.bv?.investor_id ?? null, () => setConfirm(true));
   const [ask, setAsk] = useState<null | "more_info" | "decline">(null);
   const [note, setNote] = useState("");
   const [checks, setChecks] = useState<string[]>([]);

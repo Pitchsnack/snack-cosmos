@@ -9942,15 +9942,26 @@ export type Database = {
         Args: { _key: string; _side?: string; _uid: string }
         Returns: Json
       }
-      reports_open_plan: {
-        Args: {
-          _buyer: string
-          _pipeline: string
-          _plan_key: string
-          _report: string
-        }
-        Returns: Json
-      }
+      reports_open_plan:
+        | {
+            Args: {
+              _buyer: string
+              _pipeline: string
+              _plan_key: string
+              _report: string
+            }
+            Returns: Json
+          }
+        | {
+            Args: {
+              _buyer: string
+              _pay: boolean
+              _pipeline: string
+              _plan_key: string
+              _report: string
+            }
+            Returns: Json
+          }
       reports_pipeline_nda: {
         Args: { _buyer: string; _pipeline: string }
         Returns: boolean

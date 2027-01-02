@@ -9,7 +9,7 @@ function query(table: string) {
 }
 vi.mock('@/integrations/supabase/client.server', () => ({ supabaseAdmin: { from: query, rpc: async () => ({ data: { method: 'Paid' } }) } }));
 import { pipelineReportSummaries, projectPipelineReportSummary } from '../../src/lib/pipeline-report-summary.server';
-import { hubData } from '../../src/lib/reports-hub.server';
+import { hubData, hubContent } from '../../src/lib/reports-hub.server';
 const MADE = { version: 1, source: 'register', years: [] };
 
 const p = { id: 'a', startup_id: 'mine', buyer_user_id: 'me', nda_approved_at: '2026-11-01', nda_expires_at: '2027-11-01', status: 'active', report_viewed_at: null };
@@ -21,6 +21,15 @@ describe('read-only report summary access and precedence', () => {
     expect(Object.keys(result)).toEqual(['a', 'b']);
     expect(fake.role).toHaveBeenCalledWith('me', ['buyer']);
     expect(result['a']).toEqual({ count: 0, fresh: false, waitingCount: 0 });
+  });
+  it('the server keeps a made but unordered report private', async () => {
+    fake.tables = {
+      startups: [{ id: 'mine', startup_name: 'Company', registered_number: '0105552000951' }],
+      deal_pipelines: [p],
+      company_report_records: [{ company_id: 'mine', report_key: 'pnl', status: 'generated', generated_at: '2027-01-02' }],
+    };
+    const ctx = { userId: 'me', supabase: { from: query, rpc: async () => ({ data: false }) } };
+    await expect(hubContent(ctx, 'buyer', 'mine', 'a', 'pnl')).rejects.toThrow('Open or order this report first');
   });
   it('seller summaries are restricted to the active workspace and existing owner check', async () => {
     fake.tables = { deal_pipelines: [p, { ...p, id: 'foreign', startup_id: 'foreign' }] };
@@ -49,11 +58,11 @@ describe('read-only report summary access and precedence', () => {
     expect(projectPipelineReportSummary(p, false, t).count).toBe(0);
     expect(projectPipelineReportSummary(p, true, t).count).toBe(0);
   });
-  it('preserves plan count only for ready reports, without granting report content', () => {
+  it('does not count an unordered ready report as unlocked even when the plan includes it', () => {
     const t: any = tables(); t.quotes.credit = { method: 'Plan' };
     expect(projectPipelineReportSummary(p, false, t).count).toBe(0);
     t.records = [{ company_id: 'mine', report_key: 'credit', authorised_at: '2026-11-02', content: MADE }];
-    expect(projectPipelineReportSummary(p, false, t)).toEqual({ count: 1, fresh: true, waitingCount: 0 });
+    expect(projectPipelineReportSummary(p, false, t)).toEqual({ count: 0, fresh: true, waitingCount: 0 });
   });
   it('matches the existing full hub count, fresh flag and waiting rows for both sides', async () => {
     fake.tables = {

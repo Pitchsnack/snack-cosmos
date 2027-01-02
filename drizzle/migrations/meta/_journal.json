@@ -1373,6 +1373,20 @@
       "when": 1798887067710,
       "tag": "0195_link_stored_report_data",
       "breakpoints": true
+    },
+    {
+      "idx": 196,
+      "version": "7",
+      "when": 1798888158741,
+      "tag": "0196_manual_paid_buyer_report_orders",
+      "breakpoints": true
+    },
+    {
+      "idx": 197,
+      "version": "7",
+      "when": 1798888275107,
+      "tag": "0197_atomic_automatic_report_notification",
+      "breakpoints": true
     }
   ]
 }
