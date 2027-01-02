@@ -321,7 +321,7 @@ describe("Control My Company profile details", () => {
     async (kind, fn, ok, count) => {
       fn().mockRejectedValue(new Error("down"));
       await render(kind);
-      await until(() => !!failedLine());
+      await until(() => !!failedLine() && placeholders().length === 0);
       expect(failedLine()?.textContent).toContain("Some profiles couldn't be loaded.");
       expect(placeholders()).toHaveLength(0);
       expect(missing()).toHaveLength(count);
