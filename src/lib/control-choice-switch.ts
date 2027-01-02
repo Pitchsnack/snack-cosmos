@@ -4,6 +4,7 @@ import {
   type ClientChoice,
   type ClientWorkspace,
 } from "./control-client-groups";
+import { setTabPick } from "./control-pick";
 
 export type ChoiceTransition = {
   choice: ClientChoice;
@@ -38,6 +39,9 @@ export function createChoiceSwitcher(
   return (choice: ClientChoice, previous: ClientChoice, onError: () => void) => {
     confirmed ??= previous;
     const current = ++revision;
+    const user = typeof key[1] === "string" ? key[1] : null;
+    // From this moment every request this tab sends names the new pick; late answers for the old one are dropped.
+    setTabPick(choice, user);
     qc.setQueryData<ChoiceTransition>(key, { choice, pending: true, revision: current });
     const cancelled = qc.cancelQueries({ predicate: (q) => choiceQueryAffected(q.queryKey) });
     const run = queue.then(async () => {
@@ -48,6 +52,7 @@ export function createChoiceSwitcher(
         confirmed = choice;
       } catch {
         if (current !== revision) return;
+        setTabPick(confirmed!, user);
         qc.setQueryData<ChoiceTransition>(key, {
           choice: confirmed!,
           pending: true,

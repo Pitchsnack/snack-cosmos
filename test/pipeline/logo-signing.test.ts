@@ -42,6 +42,7 @@ vi.mock('@/integrations/supabase/client.server', () => ({ supabaseAdmin: {
 vi.mock('@/lib/workspace-scope.server', () => ({ scopeStartupIds: async (_user: string, ids: string[]) => ids }));
 vi.mock('@/lib/report-shares.server', () => ({
   deliveredKinds: async () => ({ financials: false, valuation: false }),
+  deliveredKindsByCompany: async (_sb: unknown, ids: string[]) => Object.fromEntries(ids.map(id => [id, { financials: false, valuation: false }])),
   ndaActive: (p: any) => !!p?.nda_approved_at && p.status !== 'declined' && (!p.nda_expires_at || Date.parse(p.nda_expires_at) > Date.now()),
 }));
 vi.mock('@/lib/profile-verification.server', () => ({ verificationsByUsers: async (_sb: any, ids: string[]) => new Map(ids.map(user_id => [user_id, { user_id, buyer_type: 'Corporate buyer', status: 'verified' }])) }));

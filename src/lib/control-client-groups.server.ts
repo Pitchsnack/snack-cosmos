@@ -12,6 +12,7 @@ import {
   profileKey,
   selectedProfiles,
 } from "./control-client-groups";
+import { PICK_REJECTED } from "./control-pick";
 type Context = { userId: string; supabase: any };
 async function admin() {
   return (await import("@/integrations/supabase/client.server")).supabaseAdmin as any;
@@ -226,7 +227,15 @@ export async function loadClientWorkspace(
   const isAdmin = u.data?.account_role === "admin";
   const matches = m.filter((x: any) => x.work_email.toLowerCase() === u.data?.email?.toLowerCase());
   const saved = p.data;
-  const choice: ClientChoice = saved?.initialized
+  // A request that names its own pick is answered for that pick or refused, never for the saved one.
+  const pickRequest = await import("./control-pick.server");
+  const requested = await pickRequest.requestedPick();
+  const refuse = () => {
+    throw new Error(PICK_REJECTED);
+  };
+  const choice: ClientChoice = requested
+    ? { ...requested }
+    : saved?.initialized
     ? {
         clientMode: saved.client_mode,
         clientKind: saved.client_kind,
@@ -239,7 +248,10 @@ export async function loadClientWorkspace(
         memberMode: isAdmin ? "everyone" : "member",
         memberId: matches.length === 1 ? matches[0].id : null,
       };
-  if (choice.memberId && !m.some((x: any) => x.id === choice.memberId)) choice.memberId = null;
+  if (choice.memberId && !m.some((x: any) => x.id === choice.memberId)) {
+    if (requested) refuse();
+    choice.memberId = null;
+  }
   const visibleProfiles = profiles.filter(
     (x) => !workspace || x.kind === "advisor" || x.workspaceId === workspace,
   );
@@ -259,10 +271,12 @@ export async function loadClientWorkspace(
       (g) => g.root.id === choice.clientId && g.root.kind === choice.clientKind,
     )
   ) {
+    if (requested) refuse();
     choice.clientMode = "all";
     choice.clientKind = null;
     choice.clientId = null;
   }
+  if (!requested) await pickRequest.noteUsedPick(choice);
   const members = m.map((x: any) => ({
     id: x.id,
     name: x.name,

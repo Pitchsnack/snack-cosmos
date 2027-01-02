@@ -18,9 +18,10 @@ function query(table: string) {
   };
   return q;
 }
-vi.mock('@/integrations/supabase/client.server', () => ({ supabaseAdmin: { from: query, storage: { from: vi.fn() } } }));
+vi.mock('@/integrations/supabase/client.server', () => ({ supabaseAdmin: { from: query, rpc: async () => ({ data: false, error: null }), storage: { from: vi.fn() } } }));
 vi.mock('@/lib/workspace-scope.server', () => ({ scopeStartupIds: async (_user: string, ids: string[]) => ids.filter(id => id === 'mine') }));
-vi.mock('@/lib/report-shares.server', () => ({ deliveredKinds: async () => ({ financials: false, valuation: false }), ndaActive: () => false }));
+vi.mock('@/lib/report-shares.server', () => ({ deliveredKinds: async () => ({ financials: false, valuation: false }),
+  deliveredKindsByCompany: async (_sb: unknown, ids: string[]) => Object.fromEntries(ids.map(id => [id, { financials: false, valuation: false }])), ndaActive: () => false }));
 vi.mock('@/lib/profile-verification.server', () => ({ verificationsByUsers: async () => new Map() }));
 vi.mock('@/lib/pipeline-logo.server', () => ({ signPipelineLogos: vi.fn(async () => ({})), pipelineLogoUrl: () => null }));
 import { listPipeline } from '../../src/lib/pipeline.functions';

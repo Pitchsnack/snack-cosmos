@@ -1,6 +1,7 @@
 import { useEffect, useState, useCallback } from "react";
 import { useRouterState } from "@tanstack/react-router";
 import { useSessionContext } from "@/hooks/use-session-context";
+import { isMarketplacePath } from "@/lib/marketplace-path";
 
 export type Persona = "buyer" | "seller" | "advisor";
 const EVT = "ps-persona-change";
@@ -12,22 +13,7 @@ function key(userId: string | undefined) {
 
 export function useIsMarketplace() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  return (
-    pathname === "/marketplace" ||
-    pathname.startsWith("/marketplace/") ||
-    pathname === "/my-startups" ||
-    pathname.startsWith("/my-startups/") ||
-    pathname === "/my-page" ||
-    pathname === "/my-financials" ||
-    pathname === "/my-valuation" ||
-    pathname === "/my-risk" ||
-    pathname === "/my-verification" ||
-    pathname === "/my-reports" ||
-    pathname.startsWith("/my-reports/") ||
-    pathname === "/advisor/pipeline" ||
-    pathname === "/advisor/contacts" ||
-    pathname === "/advisor/messages"
-  );
+  return isMarketplacePath(pathname);
 }
 
 /**

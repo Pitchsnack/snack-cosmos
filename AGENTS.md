@@ -84,3 +84,5 @@
 
 - Buyer side: buyer_profiles id PK, one primary/user; deals prefer investor_id; Control extras use investor_ownership.
 
+
+- Client/Team pick travels with each Marketplace request (global attachClientPick: header sent by the tab, checked server-side before handlers); loadClientWorkspace answers for the named pick or refuses, and uses the saved pick only when none is named, so two tabs never share a selection.

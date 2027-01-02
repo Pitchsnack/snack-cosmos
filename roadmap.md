@@ -1,3 +1,7 @@
+# Speed step 2: safe client picking, then speed
+- [x] Part 1 (safety, saved separately): every Marketplace request names its own Client and Team member; the server checks it before every handler and answers for it or refuses; late answers for an older pick are dropped. No database change.
+- [ ] Part 2 (speed): open page first, no wait for the full client list, 30-second per-pick reuse, isolation checks.
+
 # Speed step 1
 - [x] Remove Overview opening invalidation and deduplicate return refresh.
 - [x] Visible-only 15-second menu unread count with batched exact totals.

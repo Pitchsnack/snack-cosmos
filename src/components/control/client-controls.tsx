@@ -1,8 +1,14 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useControlChoiceTransition } from "@/hooks/use-control-choice-transition";
-import { createChoiceSwitcher, switchFailureText } from "@/lib/control-choice-switch";
+import {
+  choiceQueryAffected,
+  createChoiceSwitcher,
+  switchFailureText,
+  type ChoiceTransition,
+} from "@/lib/control-choice-switch";
+import { PICK_REJECTED_EVENT, setTabPick, syncTabPickScope, tabPick } from "@/lib/control-pick";
 import type { ClientChoice } from "@/lib/control-client-groups";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Briefcase, Users, ChevronDown } from "lucide-react";
 import { useControlClients } from "@/hooks/use-control-clients";
@@ -56,6 +62,28 @@ export function ClientControls() {
   const [clientOpen, setClientOpen] = useState(false),
     [teamOpen, setTeamOpen] = useState(false),
     [add, setAdd] = useState(false);
+  const shown = q.data?.choice;
+  const userId = typeof user === "string" ? user : null;
+  // This tab's requests name the pick the top bar shows, for this account and workspace only.
+  useEffect(() => {
+    if (!q.enabled) return;
+    syncTabPickScope(`${userId}:${workspace ?? ""}`);
+    if (shown && !tabPick()) {
+      setTabPick(shown, userId);
+      syncTabPickScope(`${userId}:${workspace ?? ""}`);
+    }
+  }, [q.enabled, shown, userId, workspace]);
+  // The server refused this tab's pick (client or member no longer available): fall back to the saved pick.
+  useEffect(() => {
+    const refused = () => {
+      if (qc.getQueryData<ChoiceTransition>(["client-choice-transition", user, workspace])?.pending)
+        return;
+      setTabPick(null);
+      void qc.resetQueries({ predicate: (query) => choiceQueryAffected(query.queryKey) });
+    };
+    window.addEventListener(PICK_REJECTED_EVENT, refused);
+    return () => window.removeEventListener(PICK_REJECTED_EVENT, refused);
+  }, [qc, user, workspace]);
   if (!q.enabled) return null;
   if (q.error && !q.data)
     return (
