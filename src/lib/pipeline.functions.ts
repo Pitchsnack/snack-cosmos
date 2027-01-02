@@ -283,7 +283,7 @@ export const listPipeline = createServerFn({ method: "GET" })
     const stIds = [...new Set(rows.map((r) => r.startup_id))];
     const buyerIds = [...new Set(rows.map((r) => r.buyer_user_id))];
     const pipeIds = rows.map((r) => r.id);
-    const { deliveredKinds, ndaActive } = await import("./report-shares.server");
+    const { deliveredKindsByCompany, ndaActive } = await import("./report-shares.server");
     const empty = { data: [] as any[] };
     // Independent lookups run in parallel.
     const [{ data: hps }, { data: sts }, { data: owners }, { data: bvs }, { data: shares }, { data: buyerProfiles }, dkList] = await Promise.all([
@@ -293,7 +293,7 @@ export const listPipeline = createServerFn({ method: "GET" })
       buyerIds.length ? (await import("./profile-verification.server")).verificationsByUsers(sb, buyerIds, "user_id, company_name, buyer_type, status").then((mp: Map<string, any>) => ({ data: [...mp.values()] })) : empty,
       pipeIds.length ? sb.from("report_shares").select("pipeline_id,financials,valuation,shared_at,revoked_at").in("pipeline_id", pipeIds).order("shared_at", { ascending: false }) : empty,
       buyerIds.length ? sb.from("buyer_profiles").select("user_id, investor_id, is_primary, logo_url, ref_no, country").in("user_id", buyerIds) : empty,
-      Promise.all(stIds.map((id) => deliveredKinds(sb, id))),
+      deliveredKindsByCompany(sb, stIds),
     ]);
     const hpMap = Object.fromEntries((hps ?? []).map((h: any) => [h.id, h]));
     const stMap = Object.fromEntries((sts ?? []).map((s: any) => [s.id, s]));
@@ -398,8 +398,7 @@ export const listPipeline = createServerFn({ method: "GET" })
         logoUrl: revealed ? pipelineLogoUrl(logoPath(r), signedLogos) : null,
       }, asking, parties, names);
     });
-    const dk: Record<string, Awaited<ReturnType<typeof deliveredKinds>>> = {};
-    stIds.forEach((id, i) => { dk[id] = dkList[i]; });
+    const dk = dkList;
     items.forEach((it, i) => {
       const r = rows[i];
       const hp = hpMap[r.hidden_profile_id];

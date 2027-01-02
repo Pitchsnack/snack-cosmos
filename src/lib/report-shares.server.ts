@@ -17,6 +17,38 @@ export async function deliveredKinds(sb: any, startupId: string) {
   return out;
 }
 
+/** List-only delivery flags; private report dates keep their existing single-company path. */
+export async function deliveredKindsByCompany(
+  sb: Parameters<typeof deliveredKinds>[0],
+  startupIds: string[],
+) {
+  const { readListBatches } = await import("./list-batch.server");
+  const rows = await readListBatches(
+    startupIds,
+    (ids) =>
+      sb
+        .from("report_orders")
+        .select("id,startup_id,kind", { count: "exact" })
+        .in("startup_id", ids)
+        .eq("status", "delivered"),
+    "Delivered reports could not be loaded",
+  );
+  const out: Record<string, { financials: boolean; valuation: boolean }> = {};
+  for (const id of startupIds)
+    out[id] = { financials: false, valuation: false };
+  for (const o of rows) {
+    const d = out[o.startup_id];
+    if (!d) continue;
+    if (o.kind === "financials" || o.kind === "bundle") {
+      d.financials = true;
+    }
+    if (o.kind === "valuation" || o.kind === "bundle") {
+      d.valuation = true;
+    }
+  }
+  return out;
+}
+
 export function ndaActive(p: any) {
   if (!p?.nda_approved_at || p.status === "declined") return false;
   return !p.nda_expires_at || new Date(p.nda_expires_at).getTime() > Date.now();

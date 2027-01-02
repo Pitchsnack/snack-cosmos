@@ -1,3 +1,12 @@
+# Speed step 1
+- [x] Remove Overview opening invalidation and deduplicate return refresh.
+- [x] Visible-only 15-second menu unread count with batched exact totals.
+- [x] Batch NDA history, delivered reports and client unread membership; preserve verification_owner if no equivalent batch exists.
+- [x] Correct Overview timing click without running the timing/browser test.
+- [x] Run regression and automatic code checks; report static before/after request counts and exceptions.
+
+- Verification: 166 regressions pass; automatic TypeScript/build, new-file and edited-line lint, formatting and diff checks pass. No sign-in, browser/timing execution, screenshots, schema, package or presentation changes. verification_owner remains the existing single-company permission RPC; a bulk equivalent needs Rita’s approval.
+
 # Manual Client / Team / menu timing test
 - [x] Save opt-in Python Playwright test outside automatic checks; no app-code or package changes.
 - [x] Run no-sign-in preflight: Chromium 159.0.8154.112; stopped before opening the app because no sandbox session exists.

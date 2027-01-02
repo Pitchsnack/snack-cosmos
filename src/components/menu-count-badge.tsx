@@ -1,7 +1,9 @@
 import { adminWaitingCount } from "@/lib/buy-orders.functions";
 import { useApplicationsToCheck } from "@/components/businesses-wanted/bw-applications";
 import { adminHelpCount } from "@/lib/admin-help.functions";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
+import { observePageReturn } from "@/lib/page-return";
 import { useRouterState } from "@tanstack/react-router";
 import { messagesBadgeCount } from "@/lib/messages.functions";
 import { useServerFn } from "@tanstack/react-start";
@@ -98,12 +100,37 @@ export function AdvisorPipelineCountBadge({ collapsed = false }: { collapsed?: b
   return <CountPill count={n} collapsed={collapsed} />;
 }
 
-/** Marketplace › Messages — total unread messages; refreshed every few seconds. */
+/** Marketplace › Messages — visible-only polling; actions invalidate the existing messages key. */
 export function MessagesCountBadge({ collapsed = false }: { collapsed?: boolean }) {
   const { persona } = usePersona();
   const fn = useServerFn(messagesBadgeCount);
+  const qc = useQueryClient();
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    const sync = () => setVisible(document.visibilityState === "visible");
+    sync();
+    document.addEventListener("visibilitychange", sync);
+    const stop = observePageReturn(window, document, () => {
+      void qc.invalidateQueries(
+        { queryKey: ["messages", "count", persona] },
+        { cancelRefetch: false },
+      );
+    });
+    return () => {
+      stop();
+      document.removeEventListener("visibilitychange", sync);
+    };
+  }, [qc, persona]);
   const active = useRouterState({ select: (s) => s.location.pathname === "/marketplace/messages" || s.location.pathname === "/advisor/messages" });
-  const { data } = useQuery({ queryKey: ["messages", "count", persona], queryFn: () => fn({ data: { as: persona } }), staleTime: 60_000, refetchOnWindowFocus: true, refetchInterval: 2500, refetchIntervalInBackground: true });
+  const { data } = useQuery({
+    queryKey: ["messages", "count", persona],
+    queryFn: () => fn({ data: { as: persona } }),
+    enabled: visible,
+    staleTime: 60_000,
+    refetchOnWindowFocus: false,
+    refetchInterval: 15_000,
+    refetchIntervalInBackground: false,
+  });
   const n = data ?? 0;
   const bump = useBump(n);
   if (!n) return null;

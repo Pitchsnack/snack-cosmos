@@ -197,6 +197,9 @@ class Check:
 
     async def nav(self, path, measured=False, round_no=0, opened=False):
         p=self.page
+        if measured and path=='/marketplace/pipeline/overview' and urlsplit(p.url).path==path:
+            await self.nav('/marketplace/pipeline/all-deals')
+            return await self.nav(path,measured,round_no)
         # Locate only actual navigation controls; never click data-changing actions.
         links=p.get_by_role('link').filter(visible=True)
         matches=[]
@@ -217,7 +220,12 @@ class Check:
             names={'My Company':'บริษัทของฉัน','Deal Management':'การจัดการดีล'}
             button=p.get_by_role('button',name=re.compile('^('+parent+'|'+names[parent]+')'+r'(?:\s+\d+)?$')).filter(visible=True)
             await expect(button).to_have_count(1)
-            if await button.get_attribute('aria-expanded')!='true': await button.click()
+            if await button.get_attribute('aria-expanded')!='true':
+                # A non-current Deal Management parent opens Overview itself.
+                # Measure that opening click, never a subsequent link to the already-open page.
+                if path=='/marketplace/pipeline/overview' and measured and not urlsplit(p.url).path.startswith('/marketplace/pipeline'):
+                    return await self.measure(button,'Menu','Overview',round_no)
+                await button.click()
             return await self.nav(path,measured,round_no,True)
         # Several visible links to an identical destination are equivalent menu actions.
         target=matches[0]

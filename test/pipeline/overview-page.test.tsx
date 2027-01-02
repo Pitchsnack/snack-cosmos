@@ -21,6 +21,7 @@ const state = vi.hoisted(() => ({
   nav: [] as unknown[],
   workspace: "Control" as string | null,
   roles: [] as string[],
+  loads: [] as string[],
 }));
 
 vi.mock("@/i18n/language", () => ({
@@ -42,10 +43,21 @@ vi.mock("@/hooks/use-pipeline-workspace", () => ({
   }),
 }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
-vi.mock("@/lib/messages.functions", () => ({ threadSummaries: async () => state.threads }));
+vi.mock("@/lib/messages.functions", () => ({
+  threadSummaries: async () => {
+    state.loads.push("threads");
+    return state.threads;
+  },
+}));
 vi.mock("@/lib/pipeline-overview.functions", () => ({
-  getOverviewInterest: async () => state.interest,
-  listAlertRemovals: async () => [...state.removed],
+  getOverviewInterest: async () => {
+    state.loads.push("interest");
+    return state.interest;
+  },
+  listAlertRemovals: async () => {
+    state.loads.push("removals");
+    return [...state.removed];
+  },
   setAlertRemovals: async ({ data }: { data: { keys: string[]; removed: boolean } }) => {
     state.saves.push({ keys: data.keys, removed: data.removed });
     state.removed = data.removed
@@ -226,6 +238,7 @@ beforeEach(() => {
     nav: [],
     workspace: "Control",
     roles: [],
+    loads: [],
   });
 });
 afterEach(async () => {
@@ -237,6 +250,18 @@ afterEach(async () => {
 
 describe("Overview with several clients", () => {
   beforeEach(several);
+  it("opens without invalidating its own queries and loads each local request once", async () => {
+    const invalidations = vi.spyOn(QueryClient.prototype, "invalidateQueries");
+    await mount();
+    expect(invalidations).not.toHaveBeenCalled();
+    expect(state.loads.sort()).toEqual(["interest", "removals", "threads"]);
+    await act(async () => {
+      window.dispatchEvent(new Event("blur"));
+      window.dispatchEvent(new Event("focus"));
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    expect(invalidations).toHaveBeenCalledTimes(5);
+  });
   it("names the workspace, its clients and the open deals, and has the five panels in order", async () => {
     await mount();
     expect(host.querySelector(".ov-head p")?.textContent).toBe(

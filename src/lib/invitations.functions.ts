@@ -194,6 +194,11 @@ export const listMyInvitations = createServerFn({ method: "GET" })
     const nameBy = new Map<string, string>((sts ?? []).map((s: any) => [s.id, s.startup_name]));
     const orgNames = new Map<string, string | null>();
     for (const id of new Set(rows.map((r) => (r.inv.investor_id ?? r.pipe?.investor_id ?? "") as string))) orgNames.set(id, await myOrgName(context.userId, id || null));
+    const { ndaHistories, ndaHistory } = await import("./nda-history.server");
+    const historyBy = await ndaHistories(
+      sb,
+      rows.map((r) => r.pipe),
+    );
     return Promise.all(rows.map(async ({ inv, pipe, status }): Promise<BuyerInvitation> => {
       const buyerOrg = orgNames.get((inv.investor_id ?? pipe?.investor_id ?? "") as string) ?? null;
       if(pipe?.nda_approved_at&&(pipe.status==="ended"||pipe.status==="revoked"||(pipe.nda_expires_at&&Date.parse(pipe.nda_expires_at)<=Date.now())))status="closed";
@@ -210,7 +215,7 @@ export const listMyInvitations = createServerFn({ method: "GET" })
         inviteCount: inv.id===pipe?.id ? 1 : inv.invite_count ?? 1, firstDeclinedAt: inv.first_declined_at ?? null, buyerOrg,
         clientId: inv.investor_id ?? pipe?.investor_id ?? null,
         teaser: t,
-        ...(await ndaHistory(sb,inv,pipe)),
+          ...ndaHistory(inv, pipe, historyBy[pipe?.id] ?? []),
       };
     }));
   });
@@ -353,6 +358,8 @@ async function sellerRows(userId: string): Promise<SellerInvitation[]> {
   const seen = new Set<string>();
   const out: SellerInvitation[] = [];
   const pending: Array<[SellerInvitation, string]> = [];
+  const { ndaHistories, ndaHistory } = await import("./nda-history.server");
+  const historyBy = await ndaHistories(sb, [...latest.values()]);
   for (const inv of invitations as any[]) {
     const key = `${inv.hidden_profile_id}:${inv.investor_id}`;
     if (seen.has(key)) continue;
@@ -380,7 +387,7 @@ async function sellerRows(userId: string): Promise<SellerInvitation[]> {
       clientId: inv.startup_id ?? hp?.startup_id ?? null,
       investor: status === "closed" && ["profile_unpublished","listing_not_live"].includes(closedReason??"") ? null : publicInvestor,
       investorName: null,
-      ...(await ndaHistory(sb,inv,pipe)),
+      ...ndaHistory(inv, pipe, historyBy[pipe?.id] ?? []),
     };
     if (status === "approved") { approvedInv.add(inv.investor_id); pending.push([row, inv.investor_id]); }
     out.push(row);
@@ -548,16 +555,6 @@ export const nextBuyerApproval = createServerFn({ method: "POST" })
     return null;
   });
 
-async function ndaHistory(sb:any,inv:any,pipe:any):Promise<NdaHistoryFields>{
- const {data:events,error}=pipe?.id?await sb.from("deal_pipeline_events").select("event,created_at").eq("pipeline_id",pipe.id).in("event",["nda_requested","nda_approved","nda_declined","nda_withdrawn"]).order("created_at"):{data:[],error:null};
- if(error)throw new Error("NDA history could not be loaded.");
- const history=(events??[]).map((e:any)=>({event:e.event as string,at:e.created_at as string}));
- if(pipe?.nda_requested_at&&!history.some((e:NdaHistoryEvent)=>e.event==='nda_requested'))history.push({event:'nda_requested',at:pipe.nda_requested_at});
- if(pipe?.nda_approved_at&&!history.some((e:NdaHistoryEvent)=>e.event==='nda_approved'))history.push({event:'nda_approved',at:pipe.nda_approved_at});
- history.sort((a:NdaHistoryEvent,b:NdaHistoryEvent)=>Date.parse(a.at)-Date.parse(b.at));
- const withdrawal=history.filter((e:NdaHistoryEvent)=>e.event==="nda_withdrawn").at(-1);
- return {history,withdrawnAt:inv.withdrawn_at??(pipe?.status==="withdrawn"?withdrawal?.at??pipe.updated_at:null),withdrawnSide:inv.withdrawn_at?"seller":pipe?.status==="withdrawn"?"buyer":null,expiresAt:pipe?.nda_expires_at??null};
-}
 export const withdrawInvitation=createServerFn({method:"POST"}).middleware([requireSupabaseAuth]).inputValidator(d=>z.object({id:z.string().uuid()}).parse(d)).handler(async({data,context})=>{
  await (await import("./plan-access.server")).requireRole(context.userId,["seller"]);
  const sb=await admin();const {data:inv}=await sb.from("listing_invitations").select("startup_id").eq("id",data.id).maybeSingle();

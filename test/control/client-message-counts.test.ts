@@ -1,12 +1,7 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- small in-memory service-query fixtures */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import type { ClientProfile } from "@/lib/control-client-groups";
 const state = vi.hoisted(() => ({ allowed: true }));
-vi.mock("@/lib/message-threads.server", () => ({
-  daMember: async () => (state.allowed ? {} : null),
-}));
-vi.mock("@/lib/advisor-enquiries.server", () => ({
-  enquiryMember: async () => (state.allowed ? {} : null),
-}));
 import { extraClientUnread } from "@/lib/control-client-message-counts.server";
 const p = (kind: ClientProfile["kind"], id: string): ClientProfile => ({
   id,
@@ -27,6 +22,10 @@ const p = (kind: ClientProfile["kind"], id: string): ClientProfile => ({
 });
 const tables: Record<string, any[]> = {
   deal_pipelines: [{ id: "deal", startup_id: "business", investor_id: "fund" }],
+  advisor_firms: [{ id: "firm", owner_user_id: "me" }],
+  startup_users: [],
+  startup_ownership: [],
+  buyer_profiles: [],
   deal_advisors: [{ id: "advisor-deal", deal_id: "deal", firm_profile_id: "firm" }],
   advisor_conversations: [
     { id: "enquiry", firm_profile_id: "firm", client_side: "buyer", client_org_id: "fund" },
@@ -38,10 +37,16 @@ const tables: Record<string, any[]> = {
   ],
   marketplace_message_reads: [],
 };
-function sb(reads: any[] = []) {
+function sb(reads: any[] = [], overrides: Record<string, any[]> = {}) {
   return {
     from: (table: string) => {
-      let rows = table === "marketplace_message_reads" ? reads : (tables[table] ?? []);
+      let rows =
+        table === "marketplace_message_reads" ? reads : (overrides[table] ?? tables[table] ?? []);
+      if (
+        !state.allowed &&
+        ["advisor_firms", "startup_users", "startup_ownership", "buyer_profiles"].includes(table)
+      )
+        rows = [];
       const q: any = {
         select: () => q,
         in: (key: string, ids: unknown[]) => {
@@ -89,5 +94,24 @@ describe("client unread totals for advisor and enquiry threads", () => {
   it("does not count threads that Messages membership rejects", async () => {
     state.allowed = false;
     expect(await extraClientUnread(sb(), "me", [p("buyer", "fund")])).toEqual({});
+  });
+  for (const table of ["startup_users", "startup_ownership"])
+    it(`preserves seller membership through ${table}`, async () => {
+      const overrides = {
+        advisor_firms: [{ id: "firm", owner_user_id: "other" }],
+        [table]: [{ startup_id: "business", user_id: "me", owning_agent_user_id: "me" }],
+      };
+      expect(await extraClientUnread(sb([], overrides), "me", [p("seller", "business")])).toEqual({
+        "buyer:fund": 1,
+      });
+    });
+  it("keeps buyer enquiry membership separate from deal buyer identity", async () => {
+    const overrides = {
+      advisor_firms: [{ id: "firm", owner_user_id: "other" }],
+      buyer_profiles: [{ id: "profile", investor_id: "fund", user_id: "me" }],
+    };
+    expect(await extraClientUnread(sb([], overrides), "me", [p("buyer", "fund")])).toEqual({
+      "buyer:fund": 1,
+    });
   });
 });

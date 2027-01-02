@@ -1,8 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- service rows are reduced to authorised counts, never returned */
 import type { ClientProfile } from "./control-client-groups";
 import { rootKey } from "./control-client-groups";
-import { daMember } from "./message-threads.server";
-import { enquiryMember } from "./advisor-enquiries.server";
+import { readListBatches } from "./list-batch.server";
 /** Non-deal thread totals reuse Messages membership; no message body enters the client DTO. */
 export async function extraClientUnread(
   sb: any,
@@ -30,13 +29,17 @@ export async function extraClientUnread(
     advisors = ids("advisor");
   const [sd, bd, ad, se, be, ae] = await Promise.all([
     sellers.length
-      ? read("deal_pipelines", "id,startup_id,investor_id", (q) => q.in("startup_id", sellers))
+      ? read("deal_pipelines", "id,startup_id,investor_id,buyer_user_id", (q) =>
+          q.in("startup_id", sellers),
+        )
       : [],
     buyers.length
-      ? read("deal_pipelines", "id,startup_id,investor_id", (q) => q.in("investor_id", buyers))
+      ? read("deal_pipelines", "id,startup_id,investor_id,buyer_user_id", (q) =>
+          q.in("investor_id", buyers),
+        )
       : [],
     advisors.length
-      ? read("deal_advisors", "id,deal_id,firm_profile_id", (q) =>
+      ? read("deal_advisors", "id,deal_id,firm_profile_id,advisor_user_id", (q) =>
           q.in("firm_profile_id", advisors),
         )
       : [],
@@ -58,14 +61,50 @@ export async function extraClientUnread(
   ]);
   const dealIds = [...new Set([...sd, ...bd].map((d) => d.id))];
   const related = dealIds.length
-    ? await read("deal_advisors", "id,deal_id,firm_profile_id", (q) => q.in("deal_id", dealIds))
+    ? await read("deal_advisors", "id,deal_id,firm_profile_id,advisor_user_id", (q) =>
+        q.in("deal_id", dealIds),
+      )
     : [];
   const das = [...new Map([...ad, ...related].map((d) => [d.id, d])).values()];
   const missing = [...new Set(ad.map((d) => d.deal_id).filter((id) => !dealIds.includes(id)))];
   const extra = missing.length
-    ? await read("deal_pipelines", "id,startup_id,investor_id", (q) => q.in("id", missing))
+    ? await read("deal_pipelines", "id,startup_id,investor_id,buyer_user_id", (q) =>
+        q.in("id", missing),
+      )
     : [];
   const deals = new Map([...sd, ...bd, ...extra].map((d) => [d.id, d]));
+  const conversations = [...new Map([...se, ...be, ...ae].map((c) => [c.id, c])).values()];
+  // Same predicates as daMember/sideUsers and enquiryMember/orgUsers, without per-thread reads.
+  const firmIds = [...das, ...conversations].map((r) => r.firm_profile_id);
+  const sellerIds = [...deals.values()]
+    .map((d) => d.startup_id)
+    .concat(conversations.filter((c) => c.client_side === "seller").map((c) => c.client_org_id));
+  const buyerIds = conversations
+    .filter((c) => c.client_side === "buyer")
+    .map((c) => c.client_org_id);
+  const batch = (table: string, columns: string, field: string, values: string[], order = "id") =>
+    readListBatches(
+      values,
+      (ids) => sb.from(table).select(columns, { count: "exact" }).in(field, ids),
+      "Could not load client message counts",
+      order,
+    );
+  const [firms, members, owners, buyerMembers] = await Promise.all([
+    batch("advisor_firms", "id,owner_user_id", "id", firmIds),
+    batch("startup_users", "startup_id,user_id", "startup_id", sellerIds, "startup_id,user_id"),
+    batch(
+      "startup_ownership",
+      "startup_id,owning_agent_user_id",
+      "startup_id",
+      sellerIds,
+      "startup_id,owning_agent_user_id",
+    ),
+    batch("buyer_profiles", "id,investor_id,user_id", "investor_id", buyerIds),
+  ]);
+  const firmOwners = new Map(firms.map((f) => [f.id, f.owner_user_id]));
+  const sellerMember = (id: string) =>
+    members.some((m) => m.startup_id === id && m.user_id === userId) ||
+    owners.some((o) => o.startup_id === id && o.owning_agent_user_id === userId);
   const threads = new Map<string, Set<string>>();
   const add = (key: string, refs: { kind: string; id: string }[]) => {
     const groups = new Set(
@@ -81,16 +120,26 @@ export async function extraClientUnread(
     if (!deal) continue;
     for (const side of ["seller", "buyer"]) {
       const key = `c:${da.id}:${side}`;
-      if (!(await daMember(sb, userId, key))) continue;
+      const isAdvisor = (firmOwners.get(da.firm_profile_id) ?? da.advisor_user_id) === userId;
+      if (
+        !isAdvisor &&
+        !(side === "buyer" ? deal.buyer_user_id === userId : sellerMember(deal.startup_id))
+      )
+        continue;
       add(key, [
         { kind: "advisor", id: da.firm_profile_id },
         { kind: side, id: side === "seller" ? deal.startup_id : deal.investor_id },
       ]);
     }
   }
-  for (const conv of new Map([...se, ...be, ...ae].map((c) => [c.id, c])).values()) {
+  for (const conv of conversations) {
     const key = `e:${conv.id}`;
-    if (!(await enquiryMember(sb, userId, key))) continue;
+    const isFirm = firmOwners.get(conv.firm_profile_id) === userId;
+    const isClient =
+      conv.client_side === "seller"
+        ? sellerMember(conv.client_org_id)
+        : buyerMembers.some((b) => b.investor_id === conv.client_org_id && b.user_id === userId);
+    if (!isFirm && !isClient) continue;
     add(key, [
       { kind: "advisor", id: conv.firm_profile_id },
       { kind: conv.client_side, id: conv.client_org_id },

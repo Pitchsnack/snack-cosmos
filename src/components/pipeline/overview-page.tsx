@@ -6,6 +6,7 @@ import { ChevronDown, ChevronRight, X } from "lucide-react";
 import { Dialog, DialogClose, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { useTranslation } from "@/i18n/language";
 import { usePipelineWorkspace } from "@/hooks/use-pipeline-workspace";
+import { observePageReturn } from "@/lib/page-return";
 import { useSessionContext } from "@/hooks/use-session-context";
 import { signedPipelineOpen } from "@/lib/pipeline-pages";
 import { threadSummaries, type ThreadSummary } from "@/lib/messages.functions";
@@ -90,7 +91,7 @@ function Panel({
 
 /** Pipeline › Overview, for the Seller and Buyer tabs and any number of clients. */
 export function PipelineOverviewPage() {
-  const w = usePipelineWorkspace();
+  const w = usePipelineWorkspace({ overview: true });
   const { seller, persona } = w;
   const { language } = useTranslation();
   const th = language === "th";
@@ -110,6 +111,7 @@ export function PipelineOverviewPage() {
     queryFn: () => tFn({ data: { as } }),
     enabled,
     retry: false,
+    refetchOnWindowFocus: false,
   });
   const interest = useQuery({
     queryKey: ["pipeline-overview", "interest", as, period],
@@ -117,6 +119,7 @@ export function PipelineOverviewPage() {
     enabled,
     retry: false,
     staleTime: 30_000,
+    refetchOnWindowFocus: false,
   });
   const week = useQuery({
     queryKey: ["pipeline-overview", "interest", as, 7],
@@ -124,30 +127,30 @@ export function PipelineOverviewPage() {
     enabled,
     retry: false,
     staleTime: 30_000,
+    refetchOnWindowFocus: false,
   });
   const removals = useQuery({
     queryKey: ["pipeline-overview", "removed", as],
     queryFn: () => rFn({ data: { as } }),
     enabled,
     retry: false,
+    refetchOnWindowFocus: false,
   });
 
-  // Fresh on load and whenever the page is looked at again.
+  // Query owns initial missing/stale loads; only a real return forces a refresh.
   useEffect(() => {
     const refresh = () => {
-      if (document.visibilityState !== "visible") return;
-      void qc.invalidateQueries({ queryKey: ["pipeline"] });
-      void qc.invalidateQueries({ queryKey: ["invitations"] });
-      void qc.invalidateQueries({ queryKey: ["messages", "threads"] });
-      void qc.invalidateQueries({ queryKey: ["pipeline-overview"] });
+      for (const queryKey of [
+        ["pipeline"],
+        ["invitations"],
+        ["reports-hub", "pipeline-summary"],
+        ["messages", "threads"],
+        ["pipeline-overview"],
+      ]) {
+        void qc.invalidateQueries({ queryKey }, { cancelRefetch: false });
+      }
     };
-    refresh();
-    window.addEventListener("focus", refresh);
-    document.addEventListener("visibilitychange", refresh);
-    return () => {
-      window.removeEventListener("focus", refresh);
-      document.removeEventListener("visibilitychange", refresh);
-    };
+    return observePageReturn(window, document, refresh);
   }, [qc]);
 
   const rows = useMemo(() => w.deals.data ?? [], [w.deals.data]);

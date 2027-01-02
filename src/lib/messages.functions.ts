@@ -164,15 +164,7 @@ export const messagesBadgeCount = createServerFn({ method: "GET" })
   .handler(async ({ data, context }): Promise<number> => {
     const sb = await admin();
     const { keys } = await myKeys(sb, context.userId, data.as);
-    const { data: reads } = await sb.from("marketplace_message_reads").select("thread_key, read_at").eq("user_id", context.userId).in("thread_key", keys);
-    const readAt: Record<string, string> = Object.fromEntries((reads ?? []).map((r: any) => [r.thread_key, r.read_at]));
-    const counts = await Promise.all(keys.map(async (key) => {
-      let q = sb.from("marketplace_messages").select("id", { count: "exact", head: true }).eq("thread_key", key).neq("sender_id", context.userId);
-      if (readAt[key]) q = q.gt("created_at", readAt[key]);
-      const { count } = await q;
-      return count ?? 0;
-    }));
-    return counts.reduce((a, b) => a + b, 0);
+    return (await import("./messages-count.server")).countUnreadMessages(sb, context.userId, keys);
   });
 
 export const threadMessages = createServerFn({ method: "GET" })
