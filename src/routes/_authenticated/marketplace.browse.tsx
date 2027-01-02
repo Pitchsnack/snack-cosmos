@@ -518,10 +518,11 @@ function BrowseListingsPage({
           <div className="browse-page-column">
             <div
               ref={listRef}
+              tabIndex={0}
               data-page-list
               className={
                 splitFixed
-                  ? "min-h-0 space-y-3 overflow-y-scroll pr-2 [scrollbar-gutter:stable]"
+                  ? "min-h-0 space-y-3 split-card-scroll"
                   : "space-y-3"
               }
             >

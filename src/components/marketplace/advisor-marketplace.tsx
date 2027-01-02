@@ -343,6 +343,8 @@ function AdvisorMarket({ mode }: { mode: "browse" | "favourites" }) {
   const opener = useBrowseCardOpener<string>({ view, wide, onSelect: setSelected });
   const modalItem = opener.popupId ? (items.find((x) => x.key === opener.popupId) ?? null) : null;
   const onListKey = (e: React.KeyboardEvent) => {
+    // A focused column scrolls natively; focused cards retain their navigation.
+    if (e.target === e.currentTarget) return;
     if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
     e.preventDefault();
     const idx = Math.max(
@@ -774,11 +776,11 @@ function AdvisorMarket({ mode }: { mode: "browse" | "favourites" }) {
             <div
               ref={listRef}
               data-page-list
-              tabIndex={-1}
+              tabIndex={0}
               onKeyDown={onListKey}
               className={cn(
                 "space-y-[18px] outline-none",
-                splitFixed && "min-h-0 overflow-y-scroll pr-2 [scrollbar-gutter:stable]",
+                splitFixed && "min-h-0 split-card-scroll",
               )}
             >
               {items.map((x) => (

@@ -1,5 +1,5 @@
 import { useTranslation } from "@/i18n/language";
-import { CARD_COLUMN_GRID } from "@/components/my-business/card-column";
+import { DIRECTORY_CARD_COLUMN_GRID } from "@/components/my-business/card-column";
 import {CreatedDirectoryRow} from "@/components/common/created-directory-row";
 import { useEffect, useMemo, useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
@@ -382,13 +382,13 @@ function InvestorsPageInner() {
       ) : (
         <div
           className={cn(
-            "grid",
+            "directory-card-split grid",
             favOnly
-              ? "gap-4 lg:grid-cols-[minmax(260px,20rem)_1fr]"
-              : CARD_COLUMN_GRID,
+              ? "gap-4 lg:grid-cols-[316px_minmax(0,1fr)]"
+              : DIRECTORY_CARD_COLUMN_GRID,
           )}
         >
-          <div className="h-[calc(100vh-18rem)] space-y-1.5 overflow-y-auto pr-1">
+          <div tabIndex={0} className="split-card-scroll h-[calc(100vh-18rem)] space-y-1.5 pr-1 lg:pr-0">
             {items.map((it) =>
               cardsMode === "hidden" ? (
                 <PublicInvestorCard

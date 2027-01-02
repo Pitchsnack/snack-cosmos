@@ -1,3 +1,9 @@
+# Hidden Split card scrollbars
+- [x] Read the brief and measure accessible Control and Admin Split layouts before editing.
+- [x] Apply one shared hidden card scrollbar with focusable columns, card-width tracks, 16px gaps and exterior shadow clearance; preserve panel styles, card sizes and narrow layouts.
+- [x] Run rendered before/after, keyboard/wheel, size-lock and code checks; report inaccessible pages and remaining limits.
+- Verification: Control 229 passed/1 skipped; My Company 126 passed; Browse pagination/parity 264 passed; card actions 141 passed; rendered shared sizes 18 passed, Control columns 9 passed, scrolling fixture 12 passed plus dark/mobile. Main Browse/watchlist and Control Seller grouped/ungrouped, Control Buyer/Advisor Split/Profiles, Businesses Wanted and three Admin directories measured at 1280/1440/1669 in EN/TH. Tenant owner My Company cannot be opened without an available tenant workspace; physical touch, Firefox/Safari and per-page dark-mode checks remain unverified. No database/data/access changes.
+
 # Locked shared card size
 - [ ] Measure every shared-card page and view before and after at 1280, 1440 and 1669px in English and Thai; tenant My Company still needs a tenant session.
 - [x] Move the shared closed/tabbed heights and Split/Profiles width into one shared stylesheet; leave Public Discovery's different Grid columns unchanged and report them.

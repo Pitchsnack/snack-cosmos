@@ -17,13 +17,12 @@ describe("My Company selected card shadow", () => {
     );
   });
 
-  it("keeps at least 14px of inner clearance on every side of the scrolling list", () => {
-    expect(css).toMatch(/\.company-scroll-list\s*\{[^}]*padding: 14px;/s);
+  it("keeps shadow clearance outside the card-width column", () => {
+    expect(css).toMatch(/\.company-scroll-list\s*\{[^}]*padding-block: 14px;/s);
+    const shared = readFileSync("src/styles/standard-browse-card.css", "utf8");
+    expect(shared).toContain("width: calc(100% + 28px); margin-inline: -14px; padding-inline: 14px;");
     const control = readFileSync("src/styles/control-clients.css", "utf8");
-    expect(control).toMatch(/\.control-company \.company-scroll-list\s*\{\s*padding: 14px;\s*\}/);
-    expect(control).not.toMatch(
-      /\.control-company \.company-scroll-list\s*\{[^}]*padding-(?:top|left): 0;/s,
-    );
+    expect(control).not.toContain("padding-inline: 13px");
   });
 
   it("does not animate the shadow when reduced motion is requested", () => {

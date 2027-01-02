@@ -292,6 +292,8 @@ function FavouritesPage() {
     />
   );
   const onListKey = (e: React.KeyboardEvent) => {
+    // A focused column scrolls natively; focused cards retain their navigation.
+    if (e.target === e.currentTarget) return;
     if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
     e.preventDefault();
     const index = Math.max(
@@ -444,11 +446,11 @@ function FavouritesPage() {
             <div
               ref={paging.listRef}
               data-page-list
-              tabIndex={-1}
+              tabIndex={0}
               onKeyDown={onListKey}
               className={
                 wide
-                  ? "min-h-0 flex-1 space-y-5 overflow-y-auto pr-2 outline-none"
+                  ? "min-h-0 flex-1 space-y-5 split-card-scroll outline-none"
                   : "space-y-5 outline-none"
               }
             >

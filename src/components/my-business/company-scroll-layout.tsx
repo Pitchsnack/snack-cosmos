@@ -96,7 +96,7 @@ export function CompanyScrollLayout({
         tabIndex={0}
         role="region"
         aria-label={listLabel}
-        className={cn("company-scroll-list min-w-0", listClassName)}
+        className={cn("company-scroll-list split-card-scroll min-w-0", listClassName)}
         onKeyDown={(event) => {
           if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
           requestAnimationFrame(() => {

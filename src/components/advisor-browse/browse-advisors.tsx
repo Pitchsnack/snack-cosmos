@@ -797,6 +797,8 @@ export function BrowseAdvisorsPage({
     }
   }, [popFirm?.id, canAct]);
   const onListKey = (e: React.KeyboardEvent) => {
+    // A focused column scrolls natively; focused cards retain their navigation.
+    if (e.target === e.currentTarget) return;
     if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
     e.preventDefault();
     const i = pageItems.findIndex((f) => f.id === current?.id);
@@ -1209,11 +1211,11 @@ export function BrowseAdvisorsPage({
               <div
                 ref={listRef}
                 data-page-list
-                tabIndex={-1}
+                tabIndex={0}
                 onKeyDown={onListKey}
                 className={cn(
                   "space-y-[18px] outline-none",
-                  splitFixed && "min-h-0 overflow-y-auto pr-2 [scrollbar-gutter:stable]",
+                  splitFixed && "min-h-0 split-card-scroll",
                 )}
               >
                 {pageItems.map((f) => (

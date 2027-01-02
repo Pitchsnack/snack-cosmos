@@ -369,6 +369,7 @@ export function BusinessesWantedPage({ bo }: { bo?: string }) {
           listRef={paging.listRef}
           footer={pager(true)}
           onListKeyDown={(e) => {
+            if (e.target === e.currentTarget) return;
             if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
             e.preventDefault();
             const index = Math.max(

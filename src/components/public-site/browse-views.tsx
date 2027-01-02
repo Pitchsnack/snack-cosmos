@@ -103,9 +103,9 @@ export const BrowseSplit = forwardRef<
         <div
           ref={listRef}
           data-page-list
-          tabIndex={-1}
+          tabIndex={0}
           onKeyDown={onListKeyDown}
-          className="discovery-split-cards"
+          className="discovery-split-cards split-card-scroll"
         >
           {cards}
         </div>

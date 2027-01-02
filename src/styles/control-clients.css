@@ -729,7 +729,10 @@
   margin-bottom: 12px;
 }
 @media (min-width: 1024px) {
-  .control-split-list,
+  .control-split-list {
+    height: clamp(560px, 65vh, 900px);
+    overscroll-behavior: contain;
+  }
   .control-split-panel {
     height: clamp(560px, 65vh, 900px);
     overflow-y: scroll;
@@ -740,7 +743,10 @@
     padding-right: 8px;
   }
   /* Grouped sections keep their own columns while the outer page remains scrollable. */
-  .control-company .control-split-body .control-split-list,
+  .control-company .control-split-body .control-split-list {
+    height: clamp(560px, 65vh, 900px);
+    max-height: clamp(560px, 65vh, 900px);
+  }
   .control-company .control-split-body .control-split-panel {
     height: clamp(560px, 65vh, 900px);
     max-height: clamp(560px, 65vh, 900px);
@@ -819,11 +825,6 @@
   }
   .control-company-filters > [role="combobox"] {
     padding-inline: 10px;
-  }
-  .control-company .company-scroll-list {
-    padding: 14px;
-    /* Keep the shared 416px column while its card measures 375px. */
-    padding-inline: 13px;
   }
   .control-two-columns {
     min-height: 0;

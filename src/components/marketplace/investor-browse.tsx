@@ -518,6 +518,8 @@ export function InvestorBrowse() {
   useRecordCardView("investor", modal?.id);
 
   const onListKey = (e: React.KeyboardEvent) => {
+    // A focused column scrolls natively; focused cards retain their navigation.
+    if (e.target === e.currentTarget) return;
     if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
     e.preventDefault();
     const idx = Math.max(
@@ -648,11 +650,11 @@ export function InvestorBrowse() {
             <div
               ref={listRef}
               data-page-list
-              tabIndex={-1}
+              tabIndex={0}
               onKeyDown={onListKey}
               className={cn(
                 "space-y-3 outline-none",
-                splitFixed && "min-h-0 overflow-y-scroll pr-2 [scrollbar-gutter:stable]",
+                splitFixed && "min-h-0 split-card-scroll",
               )}
             >
               {items.length === 0

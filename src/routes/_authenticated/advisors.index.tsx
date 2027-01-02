@@ -1,6 +1,6 @@
 import { POPUP_HEAD, POPUP_LEFT, POPUP_ACTS, PopupClose } from "@/components/marketplace/popup-close";
 import { licenceName } from "@/lib/advisor-licences";
-import { CARD_COLUMN_GRID } from "@/components/my-business/card-column";
+import { DIRECTORY_CARD_COLUMN_GRID } from "@/components/my-business/card-column";
 import { FirmCard, FirmCover } from "@/components/advisor/advisor-firm-card";
 import type { AdvisorFirm } from "@/lib/advisor-firm";
 import { useOwnershipDir } from "@/components/handover/ownership";
@@ -215,8 +215,8 @@ function AdvisorsDirectory() {
           </table>
         </div>
       ) : (
-        <div className={`grid ${CARD_COLUMN_GRID}`}>
-          <div className="h-[calc(100vh-18rem)] space-y-1.5 overflow-y-auto pr-1">
+        <div className={`directory-card-split grid ${DIRECTORY_CARD_COLUMN_GRID}`}>
+          <div tabIndex={0} className="split-card-scroll h-[calc(100vh-18rem)] space-y-1.5 pr-1 lg:pr-0">
             {items.map((f) => <CreatedDirectoryRow key={f.id} active={createdId === f.id} onEdit={()=>setEditing(f.id)}><SplitCard f={f} selected={selected?.id === f.id} fav={favs.has(f.id)} onFav={() => toggleFav(f.id)} onSelect={() => opener.open(f.id)} /><div className="px-2 pt-1"><Under f={f} /></div></CreatedDirectoryRow>)}
           </div>
           <div className="min-w-0 self-start rounded-lg border border-border bg-card p-6 shadow-sm lg:sticky lg:top-4">

@@ -43,7 +43,7 @@ describe("Control toolbar integration boundaries", () => {
   it("locks the two-column card width to the one shared rule", () => {
     const shared = readFileSync("src/components/my-business/card-column.ts", "utf8");
     expect(shared).toContain(
-      'CARD_COLUMN_GRID = "gap-4 lg:grid-cols-[minmax(320px,26rem)_minmax(0,1fr)]"',
+      'CARD_COLUMN_GRID = "gap-4 lg:grid-cols-[var(--standard-card-width)_minmax(0,1fr)]"',
     );
     const layout = readFileSync("src/components/my-business/company-scroll-layout.tsx", "utf8");
     expect(layout).toContain('cn("company-scroll-layout grid", CARD_COLUMN_GRID, className)');
@@ -57,7 +57,7 @@ describe("Control toolbar integration boundaries", () => {
     const host = readFileSync("src/components/control/control-company.tsx", "utf8");
     expect(host).not.toMatch(/grid-cols-\[minmax\(/);
     expect(host).not.toContain("columns={CONTROL_CARD_COLUMN_GRID}");
-    expect(css).toContain("padding-inline: 13px");
+    expect(css).not.toContain("padding-inline: 13px");
   });
   it("locks only ungrouped two-column views to the viewport", () => {
     const host = readFileSync("src/components/control/control-company.tsx", "utf8");

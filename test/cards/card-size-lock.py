@@ -10,7 +10,7 @@ expect.set_options(timeout=15000)
 
 async def main():
     async with async_playwright() as p:
-        browser = await p.chromium.launch(executable_path='/usr/bin/chromium', headless=True, args=['--no-sandbox'])
+        browser = await p.chromium.launch(headless=True)
         context = await signed_in_context(browser)
         page = await context.new_page()
         errors = []
@@ -107,7 +107,7 @@ async def main():
                         assert 'standard-card-selected' in values['classes'][2], values
                         assert 'standard-card-viewed' in values['classes'][3], values
                     else:
-                        assert values['layout']['columns'].startswith('416px '), values
+                        assert values['layout']['columns'].startswith('375px '), values
                         assert all(abs(host['w'] - 375) < 0.1 for host in hosts), values
                         assert all(abs(host['h'] - (512 if host['h'] > 452 else 452)) < 0.1 for host in hosts), values
         black = fixture.locator('#fixture-grid article[data-standard-card]').filter(has_text='Assign to client')

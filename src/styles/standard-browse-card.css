@@ -15,7 +15,7 @@
   --standard-card-closed-height: 452px;
   --standard-card-tab-height: 60px;
   --standard-card-bordered-tab-height: 58px;
-  --standard-card-split-column: 400px;
+  --standard-card-split-column: var(--standard-card-width);
   --standard-card-grid-columns: minmax(0,1fr);
 }
 @media (min-width:701px) { :root { --standard-card-grid-columns: repeat(2,minmax(0,1fr)); } }
@@ -29,7 +29,13 @@
 .discovery-split-cards .discovery-listing { width: var(--standard-card-width); max-width: 100%; }
 .standard-card-tabs { height: var(--standard-card-tab-height); }
 .standard-nda-tabs .standard-watch-tabs { height: var(--standard-card-bordered-tab-height); }
-@media (min-width:1100px) { .standard-card-split-grid { grid-template-columns: var(--standard-card-split-column) minmax(0,1fr); } }
+@media (min-width:1100px) { .standard-card-split-grid { grid-template-columns: var(--standard-card-split-column) minmax(0,1fr); column-gap: 16px; } }
+/* One scrolling rule; clearance lives outside the visible card-width track. */
+.split-card-scroll { overflow-y: auto; scrollbar-width: none; scrollbar-gutter: auto; }
+.split-card-scroll::-webkit-scrollbar { display: none; }
+@media (min-width:1024px) {
+  .split-card-scroll { width: calc(100% + 28px); margin-inline: -14px; padding-inline: 14px; }
+}
 .standard-card { display:flex; flex-direction:column; min-width:0; overflow:hidden; border:1px solid var(--standard-edge); border-radius:14px; background:var(--card); color:var(--standard-ink); box-shadow:var(--standard-shadow); text-align:left; }
 .standard-card:not(.standard-card-open) { height:var(--standard-card-closed-height); }
 .standard-card-selected { border-color:var(--accent); }

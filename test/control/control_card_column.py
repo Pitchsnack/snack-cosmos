@@ -9,7 +9,7 @@ from playwright.async_api import async_playwright,expect
 from lovable_playwright_defaults import signed_in_context
 OUT=Path('/tmp/browser/card-column/screenshots');OUT.mkdir(parents=True,exist_ok=True)
 expect.set_options(timeout=15000)
-COLUMN=416
+COLUMN=375
 CARD=375
 MEASURE="""()=>{
  const layout=document.querySelector('.control-company .company-scroll-layout');
@@ -19,7 +19,7 @@ MEASURE="""()=>{
  const tabs=[...wrap.querySelectorAll('[role="tab"]')].map(t=>{const e=t.querySelector('span > span:first-child')||t;
   return {text:e.textContent.trim(),need:e.scrollWidth,room:e.clientWidth}});
  const cs=getComputedStyle(left),tabRow=wrap.querySelector('[data-card-tabs]');
- return {template:getComputedStyle(layout).gridTemplateColumns,left:left.getBoundingClientRect().width,
+ return {template:getComputedStyle(layout).gridTemplateColumns,left:parseFloat(getComputedStyle(layout).gridTemplateColumns),
   right:right.getBoundingClientRect().width,inner:left.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight),
   card:card.getBoundingClientRect().width,cardHeight:card.getBoundingClientRect().height,
   wrapHeight:wrap.getBoundingClientRect().height,tabHeight:tabRow?.getBoundingClientRect().height??0,tabs}}"""
@@ -60,7 +60,7 @@ async def main():
      await sidebar_open()
      await expect(card.get_by_role('tab',name=re.compile('^Exclusive view'))).to_be_visible()
      g=await page.evaluate(MEASURE)
-     assert abs(g['left']-COLUMN)<=0.5,(mode,width,'card column must be 416px',g)
+     assert abs(g['left']-COLUMN)<=0.5,(mode,width,'card column must be 375px',g)
      assert abs(g['card']-CARD)<=0.5,(mode,width,'card must be 375px',g)
      assert abs(g['cardHeight']-452)<=0.5,(mode,width,'closed card must be 452px',g)
      assert abs(g['tabHeight']-60)<=0.5,(mode,width,'standalone tabs must be 60px',g)
