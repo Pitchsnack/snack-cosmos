@@ -1,11 +1,13 @@
 import { createMiddleware } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
+import { noteDataAction } from "./control-choice-switch";
 import { isMarketplacePath } from "./marketplace-path";
 import {
   decodePick,
   PICK_HEADER,
   PICK_REJECTED,
   PICK_REJECTED_EVENT,
+  PICK_SAVE_HEADER,
   pickFetch,
   pickHeaders,
   samePick,
@@ -30,7 +32,9 @@ export const attachClientPick = createMiddleware({ type: "function" })
       setTabPick(null);
       current = null;
     }
-    const given = new Headers((options as { headers?: HeadersInit }).headers).get(PICK_HEADER);
+    const own = new Headers((options as { headers?: HeadersInit }).headers);
+    const given = own.get(PICK_HEADER);
+    const action = options.method !== "GET" && !own.has(PICK_SAVE_HEADER);
     const sent = given ? decodePick(given) : (current?.choice ?? null);
     try {
       return await next({
@@ -45,6 +49,9 @@ export const attachClientPick = createMiddleware({ type: "function" })
       )
         window.dispatchEvent(new Event(PICK_REJECTED_EVENT));
       throw error;
+    } finally {
+      // Sharing, sending, approving or editing makes kept data for every pick out of date.
+      if (action) noteDataAction();
     }
   })
   .server(async ({ next }) => {

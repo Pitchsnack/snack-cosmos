@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useControlChoiceTransition } from "@/hooks/use-control-choice-transition";
 import { useTranslation } from "@/i18n/language";
@@ -9,7 +9,8 @@ export function ClientPageLoading({ children }: { children: ReactNode }) {
   const { data, key } = useControlChoiceTransition();
   const { language } = useTranslation();
   const qc = useQueryClient();
-  if (!data?.pending) return <>{children}</>;
+  // A new pick rebuilds the page, so pop-ups and selections of the previous client never stay open.
+  if (!data?.pending) return <Fragment key={data?.view ?? 0}>{children}</Fragment>;
   return (
     <div role="status" aria-live="polite" aria-busy="true" className="space-y-4 py-6">
       <p>{language === "th" ? "กำลังโหลดข้อมูลลูกค้า…" : "Loading client data…"}</p>

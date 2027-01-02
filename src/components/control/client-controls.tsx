@@ -6,7 +6,13 @@ import {
   switchFailureText,
   type ChoiceTransition,
 } from "@/lib/control-choice-switch";
-import { PICK_REJECTED_EVENT, setTabPick, syncTabPickScope, tabPick } from "@/lib/control-pick";
+import {
+  PICK_REJECTED_EVENT,
+  PICK_SAVE_HEADER,
+  setTabPick,
+  syncTabPickScope,
+  tabPick,
+} from "@/lib/control-pick";
 import type { ClientChoice } from "@/lib/control-client-groups";
 import { useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
@@ -48,7 +54,8 @@ export function ClientControls() {
   const qc = useQueryClient();
   const { key } = useControlChoiceTransition();
   const { mutateAsync } = useMutation({
-    mutationFn: (choice: ClientChoice) => save({ data: choice }),
+    mutationFn: (choice: ClientChoice) =>
+      save({ data: choice, headers: { [PICK_SAVE_HEADER]: "1" } }),
   });
   const user = key[1],
     workspace = key[2];

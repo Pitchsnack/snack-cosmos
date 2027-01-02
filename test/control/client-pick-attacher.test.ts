@@ -5,6 +5,7 @@ import {
   PICK_HEADER,
   PICK_REJECTED,
   PICK_REJECTED_EVENT,
+  PICK_SAVE_HEADER,
   setTabPick,
   tabPick,
 } from "@/lib/control-pick";
@@ -32,6 +33,7 @@ const run = (
     client: (o: {
       next: (ctx?: Sent) => Promise<unknown>;
       headers?: HeadersInit;
+      method?: string;
     }) => Promise<unknown>;
   }
 ).client;
@@ -97,5 +99,15 @@ describe("every Marketplace request carries the tab's Client and Team member", (
       }),
     ).rejects.toThrow(PICK_REJECTED);
     expect(events).toEqual([PICK_REJECTED_EVENT]);
+  });
+  it("an action marks every pick's kept data out of date; reads and the pick save do not", async () => {
+    const note = vi.spyOn(await import("@/lib/control-choice-switch"), "noteDataAction");
+    const next = vi.fn(async (_ctx?: Sent) => "ok");
+    await run({ next, method: "GET" });
+    await run({ next, method: "POST", headers: { [PICK_SAVE_HEADER]: "1" } });
+    expect(note).not.toHaveBeenCalled();
+    await run({ next, method: "POST" });
+    expect(note).toHaveBeenCalledOnce();
+    note.mockRestore();
   });
 });

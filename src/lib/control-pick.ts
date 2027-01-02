@@ -5,6 +5,8 @@ import type { ClientChoice } from "./control-client-groups";
 export const PICK_HEADER = "x-ps-client-pick";
 /** The saved pick the server fell back to when a request named none. */
 export const PICK_USED_HEADER = "x-ps-client-pick-used";
+/** Marks the pick save itself, which changes no page data. */
+export const PICK_SAVE_HEADER = "x-ps-client-pick-save";
 export const PICK_REJECTED = "CLIENT_PICK_REJECTED";
 export const PICK_REJECTED_EVENT = "ps-client-pick-rejected";
 
