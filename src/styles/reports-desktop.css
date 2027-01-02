@@ -11,15 +11,20 @@
     overflow-wrap: anywhere;
   }
   .rs-wrap[data-desktop-flow="true"] .rs {
-    overflow: visible;
+    overflow-x: clip;
   }
   .rs-wrap[data-desktop-flow="true"] .rs-fit {
     min-width: 0;
+    max-width: 100%;
   }
   .reports-hub:not([data-mode="admin"]):not([data-touch-reports="true"]) .hub-report {
     font-size: 15px;
   }
-  .reports-hub:not([data-mode="admin"]):not([data-touch-reports="true"]) .hub-report h2 {
+  .reports-hub:not([data-mode="admin"]):not([data-touch-reports="true"])
+    .hub-report
+    :is(.report-title-row, .cv-report-title)
+    h2,
+  .reports-hub:not([data-mode="admin"]):not([data-touch-reports="true"]) .hub-report .cr > h2 {
     font-size: 26px;
     font-weight: 700;
     color: var(--cv-navy);
@@ -139,6 +144,164 @@
     height: 40px;
   }
 }
+/* The normal desktop overview follows its report area, not the viewport. */
+.financial-overview .income-chart-responsive {
+  display: none;
+}
+@media screen and (min-width: 1000px) {
+  .rs-wrap[data-desktop-flow="true"] .rs-body:not([data-report-expanded="true"]) {
+    max-width: 100%;
+  }
+  .rs-wrap[data-desktop-flow="true"]
+    .rs-body:not([data-report-expanded="true"])
+    .financial-overview-cards {
+    grid-template-columns: minmax(0, 1fr);
+    height: auto;
+  }
+  .rs-wrap[data-desktop-flow="true"]
+    .rs-body:not([data-report-expanded="true"])
+    .financial-overview
+    section {
+    min-width: 0;
+  }
+  .rs-wrap[data-desktop-flow="true"]
+    .rs-body:not([data-report-expanded="true"])
+    .financial-overview
+    section
+    > h2 {
+    font-size: 14px;
+    white-space: normal;
+    flex-wrap: wrap;
+    overflow-wrap: normal;
+    word-break: normal;
+  }
+  .rs-wrap[data-desktop-flow="true"]
+    .rs-body:not([data-report-expanded="true"])
+    .income-chart-normal {
+    max-height: none;
+  }
+  .rs-wrap[data-desktop-flow="true"]
+    .rs-body:not([data-report-expanded="true"])
+    .income-chart-responsive {
+    display: block;
+    width: 100%;
+    min-width: 0;
+  }
+  .rs-wrap[data-desktop-flow="true"]
+    .rs-body:not([data-report-expanded="true"])
+    .income-chart-legacy {
+    display: none;
+  }
+  .rs-wrap[data-desktop-flow="true"]
+    .rs-body:not([data-report-expanded="true"])
+    .ratio-snapshot-card {
+    container-type: inline-size;
+    container-name: ratio-card;
+  }
+  .rs-wrap[data-desktop-flow="true"]
+    .rs-body:not([data-report-expanded="true"])
+    .ratio-snapshot-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .rs-wrap[data-desktop-flow="true"]
+    .rs-body:not([data-report-expanded="true"])
+    .ratio-tile {
+    min-width: 0;
+  }
+  .rs-wrap[data-desktop-flow="true"]
+    .rs-body:not([data-report-expanded="true"])
+    .ratio-tile-copy {
+    display: flex;
+    flex: 1;
+    align-items: baseline;
+    gap: 8px;
+    min-width: 0;
+  }
+  .rs-wrap[data-desktop-flow="true"]
+    .rs-body:not([data-report-expanded="true"])
+    .ratio-tile-label {
+    flex: 1 1 auto;
+    min-width: 0;
+    white-space: normal;
+    overflow-wrap: normal;
+    word-break: normal;
+  }
+  .rs-wrap[data-desktop-flow="true"]
+    .rs-body:not([data-report-expanded="true"])
+    .ratio-tile-value {
+    flex: none;
+    margin-top: 0;
+    white-space: nowrap;
+    overflow-wrap: normal;
+    word-break: normal;
+  }
+  .rs-wrap[data-desktop-flow="true"]
+    .rs-body:not([data-report-expanded="true"])
+    :is(.income-mini-table-scroll, .financial-overview .overflow-x-auto) {
+    max-width: 100%;
+    overflow-x: auto;
+  }
+}
+@container report-body (max-width: 639px) {
+  .rs-wrap[data-desktop-flow="true"]
+    .rs-body:not([data-report-expanded="true"])
+    .financial-overview-cards {
+    grid-template-columns: minmax(0, 1fr);
+    height: auto;
+  }
+  .rs-wrap[data-desktop-flow="true"]
+    .rs-body:not([data-report-expanded="true"])
+    .financial-overview-cards
+    > section:first-child {
+    grid-column: auto;
+  }
+}
+@container report-body (min-width: 640px) and (max-width: 1099px) {
+  .rs-wrap[data-desktop-flow="true"]
+    .rs-body:not([data-report-expanded="true"])
+    .financial-overview-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    height: auto;
+  }
+  .rs-wrap[data-desktop-flow="true"]
+    .rs-body:not([data-report-expanded="true"])
+    .financial-overview-cards
+    > section:first-child {
+    grid-column: 1 / -1;
+  }
+}
+@container report-body (min-width: 1100px) {
+  .rs-wrap[data-desktop-flow="true"]
+    .rs-body:not([data-report-expanded="true"])
+    .financial-overview-cards {
+    grid-template-columns: 1.06fr 0.94fr 1.2fr;
+    height: 512px;
+  }
+  .rs-wrap[data-desktop-flow="true"]
+    .rs-body:not([data-report-expanded="true"])
+    .financial-overview-cards
+    > section:first-child {
+    grid-column: auto;
+  }
+}
+@container ratio-card (min-width: 480px) {
+  .rs-wrap[data-desktop-flow="true"]
+    .rs-body:not([data-report-expanded="true"])
+    .ratio-snapshot-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .rs-wrap[data-desktop-flow="true"]
+    .rs-body:not([data-report-expanded="true"])
+    .ratio-tile-copy {
+    display: block;
+  }
+  .rs-wrap[data-desktop-flow="true"]
+    .rs-body:not([data-report-expanded="true"])
+    .ratio-tile-value {
+    margin-top: 2px;
+  }
+}
+
 @container report-body (max-width: 800px) {
   .rs-body .kpi-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));

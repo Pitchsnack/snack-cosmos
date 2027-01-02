@@ -2,7 +2,7 @@ import { FinIcon } from "@/components/financials/fin-icon";
 import { EMPTY, fmtAmount, fmtCompact, fmtMillions, fmtMillionsOnly, fmtNumber, pctChange } from "@/lib/financials";
 import type { RatioItem, StatementItem } from "@/lib/financials.functions";
 import { useTranslation } from "@/i18n/language";
-import { useReportGrowth } from "@/components/reports/expanded-report-sizing";
+import { useReportGrowth, useReportPrint } from "@/components/reports/expanded-report-sizing";
 import { IncomeHighlightsChart } from "./income-highlights-chart";
 
 /* Palette from the Financial Overview design spec. */
@@ -246,6 +246,7 @@ export function FinancialsOverview({
 }) {
   const { language } = useTranslation();
   const { expanded, factor } = useReportGrowth();
+  const printing = useReportPrint();
   const th = language === "th";
   const sorted = [...years].sort((a, b) => a - b);
   const latest = year !== undefined && sorted.includes(year) ? year : sorted[sorted.length - 1];
@@ -437,7 +438,7 @@ export function FinancialsOverview({
       </div>
 
       {/* Row A / B / C */}
-      <div className="grid items-stretch gap-[11px] grid-cols-1 xl:h-[512px] xl:[grid-template-columns:1.06fr_0.94fr_1.20fr]">
+      <div className="financial-overview-cards grid items-stretch gap-[11px] grid-cols-1 xl:h-[512px] xl:[grid-template-columns:1.06fr_0.94fr_1.20fr]">
         {/* A */}
         <section className="flex min-h-0 min-w-0 flex-col gap-3 overflow-visible rounded-xl bg-white p-[15px_17px]" style={cardStyle}>
           <h2 className="flex items-center gap-2 whitespace-nowrap text-[14px] font-bold" style={{ color: C.navy }}>
@@ -476,23 +477,34 @@ export function FinancialsOverview({
             className={
               expanded
                 ? "income-chart-box"
-                : "flex min-h-[180px] max-h-[300px] flex-1 items-stretch"
+                : "income-chart-normal flex min-h-[180px] max-h-[300px] flex-1 items-stretch"
             }
           >
-            {expanded ? (
-              <IncomeHighlightsChart
-                bars={bars}
-                currency={currency}
-                top={axis.top}
-                ticks={axis.ticks}
-              />
-            ) : (
+            {!printing &&
+              (expanded ? (
+                <IncomeHighlightsChart
+                  bars={bars}
+                  currency={currency}
+                  top={axis.top}
+                  ticks={axis.ticks}
+                />
+              ) : (
+                <div className="income-chart-responsive">
+                  <IncomeHighlightsChart
+                    bars={bars}
+                    currency={currency}
+                    top={axis.top}
+                    ticks={axis.ticks}
+                  />
+                </div>
+              ))}
+            {!expanded && (
               <svg
                 viewBox="0 0 460 300"
                 width="100%"
                 height="100%"
                 preserveAspectRatio="xMidYMid meet"
-                className="block h-full w-full"
+                className="income-chart-legacy block h-full w-full"
               >
                 <g fontSize="9" fill={C.muted}>
                   <text x="0" y="20">
@@ -594,6 +606,7 @@ export function FinancialsOverview({
               </svg>
             )}
           </div>
+          <div className="income-mini-table-scroll">
           <table className="mt-auto w-full shrink-0 border-collapse pt-1.5 text-[11.5px]">
             <thead>
               <tr>
@@ -646,6 +659,7 @@ export function FinancialsOverview({
               })}
             </tbody>
           </table>
+          </div>
         </section>
 
         {/* B */}
@@ -755,18 +769,18 @@ export function FinancialsOverview({
         </section>
 
         {/* C */}
-        <section className="flex min-h-0 min-w-0 flex-col overflow-visible rounded-xl bg-white p-[15px_17px]" style={cardStyle}>
+        <section className="ratio-snapshot-card flex min-h-0 min-w-0 flex-col overflow-visible rounded-xl bg-white p-[15px_17px]" style={cardStyle}>
           <h2 className="mb-2 flex items-center gap-2 whitespace-nowrap text-[14px] font-bold" style={{ color: C.navy }}>
             C) Key Ratio Snapshot{" "}
             <span className="text-[12.5px] font-medium" style={{ color: C.muted }}>
               ({latest ?? EMPTY})
             </span>
           </h2>
-          <div className="grid flex-1 grid-cols-2 gap-[9px] [align-content:start] lg:grid-cols-3">
+          <div className="ratio-snapshot-grid grid flex-1 grid-cols-2 gap-[9px] [align-content:start] lg:grid-cols-3">
             {ratioTiles.map((t) => (
               <div
                 key={t.code}
-                className="flex items-center gap-2.5 rounded-[10px] px-[11px] py-2.5"
+                className="ratio-tile flex items-center gap-2.5 rounded-[10px] px-[11px] py-2.5"
                 style={{ border: `1px solid ${C.hair}` }}
               >
                 <span
@@ -775,11 +789,11 @@ export function FinancialsOverview({
                 >
                   <FinIcon name={t.icon} className="h-4 w-4" />
                 </span>
-                <div className="min-w-0">
-                  <div className="text-[11px] leading-tight" style={{ color: C.muted }}>
+                <div className="ratio-tile-copy min-w-0">
+                  <div className="ratio-tile-label text-[11px] leading-tight" style={{ color: C.muted }}>
                     {t.label}
                   </div>
-                  <div className="mt-0.5 text-[16px] font-bold tabular-nums" style={{ color: C.ink }}>
+                  <div className="ratio-tile-value mt-0.5 text-[16px] font-bold tabular-nums" style={{ color: C.ink }}>
                     {t.value === null
                       ? EMPTY
                       : t.unit === "percent"

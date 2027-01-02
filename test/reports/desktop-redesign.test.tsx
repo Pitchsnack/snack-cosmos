@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -133,6 +134,37 @@ describe("Desktop report flow and preserved exceptions", () => {
     act(() => window.dispatchEvent(new Event("resize")));
     expect(host.querySelector(".rs-wrap")?.hasAttribute("data-desktop-flow")).toBe(false);
     expect(host.querySelector(".rs-wrap")?.hasAttribute("data-fit")).toBe(true);
+  });
+});
+
+describe("Overview report-area layout", () => {
+  const css = readFileSync("src/styles/reports-desktop.css", "utf8");
+  it.each([
+    {
+      width: 1200,
+      query: "@container report-body (min-width: 1100px)",
+      columns: "1.06fr 0.94fr 1.2fr",
+      height: "512px",
+    },
+    {
+      width: 800,
+      query: "@container report-body (min-width: 640px) and (max-width: 1099px)",
+      columns: "repeat(2, minmax(0, 1fr))",
+      height: "auto",
+    },
+    {
+      width: 500,
+      query: "@container report-body (max-width: 639px)",
+      columns: "minmax(0, 1fr)",
+      height: "auto",
+    },
+  ])("uses the report-body rule at $widthpx", ({ query, columns, height }) => {
+    const start = css.indexOf(query);
+    expect(start).toBeGreaterThanOrEqual(0);
+    const end = css.indexOf("\n@container", start + 1);
+    const block = css.slice(start, end === -1 ? css.length : end);
+    expect(block).toContain(`grid-template-columns: ${columns}`);
+    expect(block).toContain(`height: ${height}`);
   });
 });
 
