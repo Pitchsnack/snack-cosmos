@@ -182,7 +182,8 @@ export const openHubWithPlan = createServerFn({ method: "POST" })
     });
     if (error) throw new Error(error.message);
     const { makeOrderedReports } = await import("./report-delivery.server");
-    if (!["verification", "credit", "shareholders"].includes(data.key)) await makeOrderedReports(context, sb, companyId);
+    if (!["verification", "credit", "shareholders"].includes(data.key))
+      await makeOrderedReports(context, sb, companyId);
     return r;
   });
 export const askHubReport = createServerFn({ method: "POST" })

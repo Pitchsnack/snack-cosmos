@@ -1,7 +1,20 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { reportReadiness } from "./report-readiness";
 import { runReportReads } from "./report-read-pool.server";
-import { buyerReportState,hubNdaActive,HUB_NAMES,REPORT_KEYS,sellerHubRoleAllowed,type HubData,type HubKey,type HubMode,type HubRow,type Audience,type HubContent,type ShareholderContent } from './reports-hub';
+import {
+  buyerReportState,
+  hubNdaActive,
+  HUB_NAMES,
+  REPORT_KEYS,
+  sellerHubRoleAllowed,
+  type HubData,
+  type HubKey,
+  type HubMode,
+  type HubRow,
+  type Audience,
+  type HubContent,
+  type ShareholderContent,
+} from "./reports-hub";
 import {typeName} from './investor-bands';import {isCreditReport} from './credit-risk';
 import { currentStep,isCommercialDiscussion,STEPS } from './pipeline-state';
 import { planAccess,requireRole } from './plan-access.server';
@@ -176,11 +189,25 @@ export async function hubData(ctx:any,mode:HubMode,companyId?:string,pipelineId?
   const rows:HubRow[]=REPORT_KEYS.map(key=>{
     const r=records.find((r:any)=>r.report_key===key);const kind=key==='statements'?'financials':key;
     const o=orders.find((o:any)=>o.kind===kind||(['statements','valuation'].includes(key)&&o.kind==='bundle'));
-    const state = reportReadiness(key, r, o, v, fs, orders.find((item: { kind: string }) => ["financials", "bundle"].includes(item.kind)));
+    const state = reportReadiness(
+      key,
+      r,
+      o,
+      v,
+      fs,
+      orders.find((item: { kind: string }) => ["financials", "bundle"].includes(item.kind)),
+    );
     const authorisedAt = state.authorised;
     const generatedAt = state.generated;
-    const readyBy = key === "verification" ? v?.ready_by ?? null : r?.ready_by ?? o?.due_at ?? null;
-    let status:HubRow["status"] = state.ready ? "ready" : o || r?.status === "in_progress" || key === "verification" && v && v.status !== "not_ordered" ? "in_progress" : "not_ordered";
+    const readyBy =
+      key === "verification" ? (v?.ready_by ?? null) : (r?.ready_by ?? o?.due_at ?? null);
+    let status: HubRow["status"] = state.ready
+      ? "ready"
+      : o ||
+          r?.status === "in_progress" ||
+          (key === "verification" && v && v.status !== "not_ordered")
+        ? "in_progress"
+        : "not_ordered";
     // Persisted grant metadata is distinct from report readiness: ordering never fabricates content.
     const planKey=key;const quote=prices[key];const total=quote.total;const left=quote.left;const inPlan=quote.method==='Plan'||quote.method==='Free period';
     const audience:Audience[]=[];
@@ -190,17 +217,154 @@ export async function hubData(ctx:any,mode:HubMode,companyId?:string,pipelineId?
       if(req&&!shared)audience.push({pipelineId:d.id,buyerId:b.id,name:b.name,sub:b.sub,ref:b.ref,contact:b.contact,state:'asked',at:req.requested_at,openedAt:null});
     }
     const mine=p?audience.filter(x=>x.pipelineId===p.id):[];
-    if(subject==='buyer'){const a=access.find((x:{buyer_id:string;report_key:string})=>x.buyer_id===ctx.userId&&x.report_key===key);const b=buyerFor(p.buyer_user_id,p.investor_id);if(a)mine.push({pipelineId:p.id,buyerId:b.id,name:b.name,sub:b.sub,ref:b.ref,contact:b.contact,state:'yours',at:a.opened_at,openedAt:a.last_opened_at??a.opened_at});}const sh=mine.find(x=>x.state==='shared'),own=mine.find(x=>x.state==='yours'),asked=mine.find(x=>x.state==='asked');const declined=p&&subject!=='buyer'?requests.find((x:{pipeline_id:string;report_key:string;status:string})=>x.pipeline_id===p.id&&x.report_key===key&&x.status==='declined'):null;
-    if (mode === "buyer" && own && !access.find((grant: {buyer_id: string;report_key: string;order_id?: string|null}) => grant.buyer_id === ctx.userId && grant.report_key === key)?.order_id && generatedAt) status = "ready";
+    if (subject === "buyer") {
+      const a = access.find(
+        (x: { buyer_id: string; report_key: string }) =>
+          x.buyer_id === ctx.userId && x.report_key === key,
+      );
+      const b = buyerFor(p.buyer_user_id, p.investor_id);
+      if (a)
+        mine.push({
+          pipelineId: p.id,
+          buyerId: b.id,
+          name: b.name,
+          sub: b.sub,
+          ref: b.ref,
+          contact: b.contact,
+          state: "yours",
+          at: a.opened_at,
+          openedAt: a.last_opened_at ?? a.opened_at,
+        });
+    }
+    const sh = mine.find((x) => x.state === "shared"),
+      own = mine.find((x) => x.state === "yours"),
+      asked = mine.find((x) => x.state === "asked");
+    const declined =
+      p && subject !== "buyer"
+        ? requests.find(
+            (x: { pipeline_id: string; report_key: string; status: string }) =>
+              x.pipeline_id === p.id && x.report_key === key && x.status === "declined",
+          )
+        : null;
+    if (
+      mode === "buyer" &&
+      own &&
+      !access.find(
+        (grant: { buyer_id: string; report_key: string; order_id?: string | null }) =>
+          grant.buyer_id === ctx.userId && grant.report_key === key,
+      )?.order_id &&
+      generatedAt
+    )
+      status = "ready";
     const price=quote.priceType==='on_request'?null:Number(quote.price);
-    return {key,planKey,years:key==='statements'?years:0,name:HUB_NAMES[key],status,generatedAt,authorisedAt,readyBy,orderId:o?.id??null,paidAt:mode === "buyer" && own ? own.at : o?.paid_at??(key==='verification'?vos.find((o:any)=>o.status==='paid')?.paid_at:null),paidAmount:o?Number(o.amount):null,price,freePeriod:quote.freePeriod,freeUntil:quote.freeUntil,orderAmount:quote.amount,priceType:quote.priceType,group:quote.group??'plan',unlimited:!!quote.unlimited,quarterStart:quote.quarterStart??null,buyerState:buyerReportState({shared:!!sh,yours:!!own,asked:!!asked,ready:status==='ready',inPlan}),openedAt:sh?.openedAt??own?.openedAt??null,askedAt:asked?.at??null,declinedAt:declined?.resolved_at??null,inPlan,left,total,included:key==='verification'&&!!v?.included,audience:mode==='buyer'?[]:p?mine:audience};
+    return {
+      key,
+      planKey,
+      years: key === "statements" ? years : 0,
+      name: HUB_NAMES[key],
+      status,
+      generatedAt,
+      authorisedAt,
+      readyBy,
+      orderId: o?.id ?? null,
+      paidAt:
+        mode === "buyer" && own
+          ? own.at
+          : (o?.paid_at ??
+            (key === "verification"
+              ? vos.find((o: { status: string }) => o.status === "paid")?.paid_at
+              : null)),
+      paidAmount: o ? Number(o.amount) : null,
+      price,
+      freePeriod: quote.freePeriod,
+      freeUntil: quote.freeUntil,
+      orderAmount: quote.amount,
+      priceType: quote.priceType,
+      group: quote.group ?? "plan",
+      unlimited: !!quote.unlimited,
+      quarterStart: quote.quarterStart ?? null,
+      buyerState: buyerReportState({
+        shared: !!sh,
+        yours: !!own,
+        asked: !!asked,
+        ready: status === "ready",
+        inPlan,
+      }),
+      openedAt: sh?.openedAt ?? own?.openedAt ?? null,
+      askedAt: asked?.at ?? null,
+      declinedAt: declined?.resolved_at ?? null,
+      inPlan,
+      left,
+      total,
+      included: key === "verification" && !!v?.included,
+      audience: mode === "buyer" ? [] : p ? mine : audience,
+    };
   });
-  const stageSource=p?{ndaApprovedAt:p.nda_approved_at,loiSentAt:p.loi_sent_at,loiAcceptedAt:p.loi_accepted_at,paymentAt:p.payment_at} as Parameters<typeof currentStep>[0]:null;
+  const stageSource = p
+    ? ({
+        ndaApprovedAt: p.nda_approved_at,
+        loiSentAt: p.loi_sent_at,
+        loiAcceptedAt: p.loi_accepted_at,
+        paymentAt: p.payment_at,
+      } as Parameters<typeof currentStep>[0])
+    : null;
   const step=stageSource?Math.min(5,currentStep(stageSource)):0;const discussionStage=!!stageSource&&isCommercialDiscussion(stageSource);
   const buyerHasReadyReport=!!p&&hubNdaActive(p)&&rows.some(r=>(r.buyerState==='shared'&&r.status==='ready')||(r.buyerState==='yours'&&(r.status==='ready'||!!r.generatedAt)));
   const ownerIds=[...owners.map((x:any)=>x.owning_agent_user_id),...sellerUsers.map((x:any)=>x.user_id)];const owner=users.filter((u:any)=>ownerIds.includes(u.id)).map((u:any)=>[u.first_name,u.last_name].filter(Boolean).join(' ')).filter(Boolean).join(', ')||null;
   const planName=mode!=='buyer'?null:rows[0]?.group==='control'?null:rows[0]?.group==='corporate'?'Corporate':((await sb.from('subscriptions').select('plans(name)').eq('user_id',ctx.userId).eq('status','active').maybeSingle()).data as any)?.plans?.name??null;
-  return {subject:subject??'seller',noRecord:null,planName,buyerHasReadyReport,mode,companyId:cid,pipelineId:p?.id??null,listingName:s.startup_name??hp?.ref_no??'Company',company:ci?.legal_name_en??s.registered_name??ci?.legal_name_th??s.startup_name??hp?.ref_no??'Company',companyTh:ci?.legal_name_th??null,code:hp?.code_name??null,ref:hp?.ref_no??s.buyer_company_ref??null,registration:ci?.registration_number??s.registered_number??null,sector:s.sector??null,province:s.address_province_state??null,companyStatus:s.status??null,fiscalYear:fs.length?Math.max(...fs.map((x:any)=>x.fiscal_year)):null,owner,runBy:s.run_by??null,buyer:p?(p.investor_id?{...buyerFor(p.buyer_user_id,p.investor_id),...(await dealBuyerFor(sb,p))}:buyerFor(p.buyer_user_id,p.investor_id)):null,ndaAt:p?.nda_approved_at??null,step,stepName:STEPS[step]??'NDA',discussionStage,rows,count:mode==='buyer'?rows.filter(r=>r.status==='ready'&&['shared','yours'].includes(r.buyerState)).length:rows.filter(r=>r.status==='ready').length,waiting:rows.filter(r=>(mode==='buyer'?r.buyerState==='yours':!!r.orderId)&&r.status!=='ready').length,fresh:rows.some(r=>r.status==='ready'&&['shared','yours','plan'].includes(r.buyerState)&&(!r.openedAt||!!r.generatedAt&&r.generatedAt>r.openedAt))};
+  return {
+    subject: subject ?? "seller",
+    noRecord: null,
+    planName,
+    buyerHasReadyReport,
+    mode,
+    companyId: cid,
+    pipelineId: p?.id ?? null,
+    listingName: s.startup_name ?? hp?.ref_no ?? "Company",
+    company:
+      ci?.legal_name_en ??
+      s.registered_name ??
+      ci?.legal_name_th ??
+      s.startup_name ??
+      hp?.ref_no ??
+      "Company",
+    companyTh: ci?.legal_name_th ?? null,
+    code: hp?.code_name ?? null,
+    ref: hp?.ref_no ?? s.buyer_company_ref ?? null,
+    registration: ci?.registration_number ?? s.registered_number ?? null,
+    sector: s.sector ?? null,
+    province: s.address_province_state ?? null,
+    companyStatus: s.status ?? null,
+    fiscalYear: fs.length
+      ? Math.max(...fs.map((x: { fiscal_year: number }) => x.fiscal_year))
+      : null,
+    owner,
+    runBy: s.run_by ?? null,
+    buyer: p
+      ? p.investor_id
+        ? { ...buyerFor(p.buyer_user_id, p.investor_id), ...(await dealBuyerFor(sb, p)) }
+        : buyerFor(p.buyer_user_id, p.investor_id)
+      : null,
+    ndaAt: p?.nda_approved_at ?? null,
+    step,
+    stepName: STEPS[step] ?? "NDA",
+    discussionStage,
+    rows,
+    count:
+      mode === "buyer"
+        ? rows.filter((r) => r.status === "ready" && ["shared", "yours"].includes(r.buyerState))
+            .length
+        : rows.filter((r) => r.status === "ready").length,
+    waiting: rows.filter(
+      (r) => (mode === "buyer" ? r.buyerState === "yours" : !!r.orderId) && r.status !== "ready",
+    ).length,
+    fresh: rows.some(
+      (r) =>
+        r.status === "ready" &&
+        ["shared", "yours", "plan"].includes(r.buyerState) &&
+        (!r.openedAt || (!!r.generatedAt && r.generatedAt > r.openedAt)),
+    ),
+  };
 }
 
 async function noRecordHub(ctx:any,sb:any,p:any,kind:'firm'|'individual'):Promise<HubData>{
@@ -209,12 +373,52 @@ async function noRecordHub(ctx:any,sb:any,p:any,kind:'firm'|'individual'):Promis
   const buyer={id:p.buyer_user_id,name:bp?.investors?.investor_name??contact??'Buyer',sub:[typeName(bp?.investors?.investor_type,bp?.investors?.acts_for_types),bp?.city].filter(Boolean).join(' · '),ref:bp?.ref_no??null,contact};
   const stageSource={ndaApprovedAt:p.nda_approved_at,loiSentAt:p.loi_sent_at,loiAcceptedAt:p.loi_accepted_at,paymentAt:p.payment_at} as any;
   const step=Math.min(5,currentStep(stageSource));const discussionStage=isCommercialDiscussion(stageSource);
-  const quotes = await runReportReads(REPORT_KEYS.map(key => async () => {
-    const { data: quote, error } = await sb.rpc("report_quote", { _uid: ctx.userId, _key: key, _side: "seller" });
-    if (error) throw new Error("Report prices unavailable");
-    return [key, { inPlan: ["Plan", "Free period"].includes(quote.method), price: quote.priceType === "on_request" ? null : Number(quote.price) }] as const;
-  }));
-  return {noRecordQuotes: Object.fromEntries(quotes), subject:'buyer',noRecord:kind,planName:null,mode:'buyer',companyId:'',pipelineId:p.id,company:buyer.name,companyTh:null,code:null,ref:buyer.ref,registration:null,sector:null,province:null,companyStatus:null,fiscalYear:null,owner:null,runBy:null,buyer,ndaAt:p.nda_approved_at??null,step,stepName:STEPS[step]??'NDA',discussionStage,rows:[],count:0,waiting:0,fresh:false} as HubData;
+  const quotes = await runReportReads(
+    REPORT_KEYS.map((key) => async () => {
+      const { data: quote, error } = await sb.rpc("report_quote", {
+        _uid: ctx.userId,
+        _key: key,
+        _side: "seller",
+      });
+      if (error) throw new Error("Report prices unavailable");
+      return [
+        key,
+        {
+          inPlan: ["Plan", "Free period"].includes(quote.method),
+          price: quote.priceType === "on_request" ? null : Number(quote.price),
+        },
+      ] as const;
+    }),
+  );
+  return {
+    noRecordQuotes: Object.fromEntries(quotes),
+    subject: "buyer",
+    noRecord: kind,
+    planName: null,
+    mode: "buyer",
+    companyId: "",
+    pipelineId: p.id,
+    company: buyer.name,
+    companyTh: null,
+    code: null,
+    ref: buyer.ref,
+    registration: null,
+    sector: null,
+    province: null,
+    companyStatus: null,
+    fiscalYear: null,
+    owner: null,
+    runBy: null,
+    buyer,
+    ndaAt: p.nda_approved_at ?? null,
+    step,
+    stepName: STEPS[step] ?? "NDA",
+    discussionStage,
+    rows: [],
+    count: 0,
+    waiting: 0,
+    fresh: false,
+  } as HubData;
 }
 export async function hubContent(ctx:any,mode:HubMode,cid:string,pipelineId:string|undefined,key:HubKey,allowUngenerated=false,subject?:HubSubject):Promise<HubContent>{
   const data=await hubData(ctx,mode,cid,pipelineId,subject);if(subject==='buyer'){mode='buyer';cid=data.companyId;}const row=data.rows.find(r=>r.key===key);if(!row)throw new Error('Report unavailable');
@@ -249,15 +453,99 @@ export async function hubContent(ctx:any,mode:HubMode,cid:string,pipelineId:stri
     const records=await getRows(sb.from('company_report_records').select('content,source_filed_on,checked_on').eq('company_id',cid).eq('report_key',key));const r=records[0];if(!r?.content)throw new Error('An analyst has not recorded this report yet');const x=r.content;
     const s:ShareholderContent={capital:num(x.capital),shares:num(x.shares),par:num(x.par),fullyPaid:typeof x.fully_paid==='boolean'?x.fully_paid:null,thaiPct:num(x.thai_pct),ultimateOwner:text(x.ultimate_owner),ultimatePct:num(x.ultimate_pct),holders:(Array.isArray(x.holders)?x.holders:[]).map((h:any)=>({name:text(h.name)??'',registration:text(h.registration),role:text(h.role),type:text(h.type)??'',nationality:text(h.nationality)??'',shares:num(h.shares),pct:Math.max(0,Math.min(100,num(h.pct)??0))})),chains:(Array.isArray(x.chains)?x.chains:[]).map((c:any)=>({description:text(c.description)??'',effective:text(c.effective)??''})),notes:(Array.isArray(x.notes)?x.notes:[]).slice(0,3).map((c:any)=>({title:text(c.title)??'',text:text(c.text)??''})),sources:(Array.isArray(x.sources)?x.sources:[]).filter((s:any)=>typeof s==='string'),filedOn:r.source_filed_on,checkedOn:r.checked_on};return {shareholders:s};
   }
-  return storedFinancialReport(sb, cid, key, key === "statements" ? row.years : 5, data.company, data.registration);
+  return storedFinancialReport(
+    sb,
+    cid,
+    key,
+    key === "statements" ? row.years : 5,
+    data.company,
+    data.registration,
+  );
 }
 /** Internal stored-data projection. Public readers must pass hubContent's access checks first. */
-export async function storedFinancialReport(sb:SupabaseClient,cid:string,key:HubKey,yearLimit=5,company="Company",registration:string|null=null):Promise<HubContent>{
+export async function storedFinancialReport(
+  sb: SupabaseClient,
+  cid: string,
+  key: HubKey,
+  yearLimit = 5,
+  company = "Company",
+  registration: string | null = null,
+): Promise<HubContent> {
   const [ss,ci,inc,pos,cf,rat]=await Promise.all([getRows(sb.from('startups').select('startup_name,registered_name,registered_number').eq('id',cid)),getRows(sb.from('company_info_th').select('legal_name_th,legal_name_en,legal_entity_status_th,registration_number').eq('startup_id',cid)),getRows(sb.from('income_statement_items').select('*').eq('startup_id',cid)),getRows(sb.from('financial_position_items').select('*').eq('startup_id',cid)),getRows(sb.from('cash_flow_items').select('*').eq('startup_id',cid)),getRows(sb.from('financial_ratios').select('*').eq('startup_id',cid))]);
-  const years=[...new Set((inc as {fiscal_year:number}[]).map(i=>i.fiscal_year))].sort((a,b)=>a-b).slice(-(key==='statements'?yearLimit:5)) as number[];
-  const items=(xs:{fiscal_year:number;item_code:string;item_label:string;amount:unknown;percent_change:unknown;display_order:number;is_total?:boolean;section?:string|null}[])=>xs.filter(x=>years.includes(x.fiscal_year)).map(x=>({fiscal_year:x.fiscal_year,item_code:x.item_code,item_label:x.item_label,amount:x.amount==null?null:Number(x.amount),percent_change:x.percent_change==null?null:Number(x.percent_change),display_order:x.display_order,is_total:!!x.is_total,section:x.section??null}));
+  const years = [...new Set((inc as { fiscal_year: number }[]).map((i) => i.fiscal_year))]
+    .sort((a, b) => a - b)
+    .slice(-(key === "statements" ? yearLimit : 5)) as number[];
+  const items = (
+    xs: {
+      fiscal_year: number;
+      item_code: string;
+      item_label: string;
+      amount: unknown;
+      percent_change: unknown;
+      display_order: number;
+      is_total?: boolean;
+      section?: string | null;
+    }[],
+  ) =>
+    xs
+      .filter((x) => years.includes(x.fiscal_year))
+      .map((x) => ({
+        fiscal_year: x.fiscal_year,
+        item_code: x.item_code,
+        item_label: x.item_label,
+        amount: x.amount == null ? null : Number(x.amount),
+        percent_change: x.percent_change == null ? null : Number(x.percent_change),
+        display_order: x.display_order,
+        is_total: !!x.is_total,
+        section: x.section ?? null,
+      }));
   const valuation=key==='valuation'?await hubValuation(sb,cid,years.at(-1)):undefined;
-  return {valuation,financials:{startupId:cid,startupName:company,registeredName:ss[0]?.registered_name??null,legalNameTh:ci[0]?.legal_name_th??null,legalNameEn:ci[0]?.legal_name_en??null,logoUrl:null,profile:{registeredType:null,status:ci[0]?.legal_entity_status_th??null,registeredDate:null,registeredCapital:null,registeredNumber:registration,businessSize:null},currency:'THB',years,statements:[],income:items(inc),position:items(pos),cashFlow:items(cf),ratios:rat.filter((x:{fiscal_year:number})=>years.includes(x.fiscal_year)).map((x:{fiscal_year:number;ratio_category:string;ratio_code:string;ratio_label:string;value:unknown;unit:string;display_order:number})=>({fiscal_year:x.fiscal_year,ratio_category:x.ratio_category,ratio_code:x.ratio_code,ratio_label:x.ratio_label,value:x.value==null?null:Number(x.value),unit:x.unit,display_order:x.display_order}))}};
+  return {
+    valuation,
+    financials: {
+      startupId: cid,
+      startupName: company,
+      registeredName: ss[0]?.registered_name ?? null,
+      legalNameTh: ci[0]?.legal_name_th ?? null,
+      legalNameEn: ci[0]?.legal_name_en ?? null,
+      logoUrl: null,
+      profile: {
+        registeredType: null,
+        status: ci[0]?.legal_entity_status_th ?? null,
+        registeredDate: null,
+        registeredCapital: null,
+        registeredNumber: registration,
+        businessSize: null,
+      },
+      currency: "THB",
+      years,
+      statements: [],
+      income: items(inc),
+      position: items(pos),
+      cashFlow: items(cf),
+      ratios: rat
+        .filter((x: { fiscal_year: number }) => years.includes(x.fiscal_year))
+        .map(
+          (x: {
+            fiscal_year: number;
+            ratio_category: string;
+            ratio_code: string;
+            ratio_label: string;
+            value: unknown;
+            unit: string;
+            display_order: number;
+          }) => ({
+            fiscal_year: x.fiscal_year,
+            ratio_category: x.ratio_category,
+            ratio_code: x.ratio_code,
+            ratio_label: x.ratio_label,
+            value: x.value == null ? null : Number(x.value),
+            unit: x.unit,
+            display_order: x.display_order,
+          }),
+        ),
+    },
+  };
 }
 async function hubValuation(sb:any,cid:string,year:number|undefined):Promise<import('./reports-hub').HubValuation>{
  const {DEFAULT_VALUATION_SETTINGS}=await import('./valuation-adjustments');

@@ -53,7 +53,7 @@ vi.mock("@/components/paid-reports/admin-reports-view", async () => {
         <DialogContent aria-describedby={undefined}>
           <DialogTitle>Admin reports</DialogTitle>
           <Button disabled={!!busy} onClick={onRefresh}>
-            Refresh from DBD
+            Refresh from the company register
           </Button>
           {(failed || feedback) && <p role={failed ? "alert" : "status"}>{failed || feedback}</p>}
         </DialogContent>
@@ -131,7 +131,7 @@ afterEach(async () => {
   document.body.innerHTML = "";
 });
 
-it.each(["Refresh from DBD", "Delete DBD data"])(
+it.each(["Refresh from the company register", "Delete company register data"])(
   "Paid reports %s confirmation opens above its Sheet and safely cancels",
   async (label) => {
     const sheet = document.querySelector<HTMLElement>("[role=dialog]");
@@ -142,7 +142,7 @@ it.each(["Refresh from DBD", "Delete DBD data"])(
     if (!confirm) throw new Error("Missing confirmation");
     expect(Number(getComputedStyle(confirm).zIndex)).toBeGreaterThan(50);
     expect(document.activeElement).toBe(
-      button(label === "Delete DBD data" ? "Cancel" : "Refresh", confirm),
+      button(label === "Delete company register data" ? "Cancel" : "Refresh", confirm),
     );
     await click(button("Cancel", confirm));
     expect(document.activeElement).toBe(trigger);
@@ -158,22 +158,26 @@ it("Paid reports refresh blocks both controls, exposes incomplete result, and re
       settle = resolve;
     }),
   );
-  await click(button("Refresh from DBD"));
+  await click(button("Refresh from the company register"));
   const confirm = document.querySelector("[role=alertdialog]");
   if (!confirm) throw new Error("Missing confirmation");
   await click(button("Refresh", confirm));
-  expect(button("Refresh from DBD").disabled).toBe(true);
-  expect(button("Delete DBD data").disabled).toBe(true);
+  expect(button("Refresh from the company register").disabled).toBe(true);
+  expect(button("Delete company register data").disabled).toBe(true);
   const finish = settle;
   if (!finish) throw new Error("Missing mocked fetch");
   await act(async () =>
-    finish({ ok: false, error: "DBD didn't finish loading: capital", missing: ["capital"] }),
+    finish({
+      ok: false,
+      error: "The company register didn't finish loading: capital",
+      missing: ["capital"],
+    }),
   );
   await flush();
   const notice = document.querySelector("[role=dialog] [role=alert]");
   expect(notice).not.toBeNull();
-  expect(button("Refresh from DBD").disabled).toBe(false);
-  expect(button("Delete DBD data").disabled).toBe(false);
+  expect(button("Refresh from the company register").disabled).toBe(false);
+  expect(button("Delete company register data").disabled).toBe(false);
   await click(button("Try again", notice ?? document));
   expect(document.querySelector("[role=alertdialog]")).not.toBeNull();
   expect(service.extract).toHaveBeenCalledTimes(1);
@@ -185,7 +189,7 @@ it("Paid reports Admin view refresh confirmation stays above both windows and re
   expect(dialogs).toHaveLength(2);
   const view = dialogs[1];
   if (!view) throw new Error("Missing report view");
-  const trigger = button("Refresh from DBD", view);
+  const trigger = button("Refresh from the company register", view);
   await click(trigger);
   const confirm = document.querySelector<HTMLElement>("[role=alertdialog]");
   if (!confirm) throw new Error("Missing confirmation");

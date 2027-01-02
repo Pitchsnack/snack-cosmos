@@ -9,14 +9,30 @@ import {
   prepareStoredCompanyReports,
 } from "@/lib/company-report-generation.server";
 import { makeOrderedReports } from "@/lib/report-delivery.server";
-function client(stored: boolean, reg: string | null = "0105552000951") {
-  const rpc = vi.fn(async (name: string) => ({
-    data: name === "company_report_run_start" ? "run" : true,
-    error: null,
-  }));
+function client(stored: boolean, reg: string | null = "0105552000951", ready = false) {
+  let delivered = false;
+  const rpc = vi.fn(async (name: string) => {
+    if (name === "report_deliver_auto") {
+      delivered = ready;
+      return { data: ready ? { status: "delivered" } : null, error: null };
+    }
+    return { data: name === "company_report_run_start" ? "run" : true, error: null };
+  });
   const from = vi.fn((table: string) => {
+    let after = false;
     const q: any = {
       select: () => q,
+      order: () => q,
+      gt: () => {
+        after = true;
+        return q;
+      },
+      then: (resolve: any) =>
+        Promise.resolve({
+          data:
+            table === "report_orders" && !delivered && !after ? [{ id: "order", kind: "pnl" }] : [],
+          error: null,
+        }).then(resolve),
       update: () => q,
       eq: () => q,
       in: () => q,
@@ -58,6 +74,13 @@ describe("Every publication path uses the stored-data gate", () => {
       expect(sb.rpc).not.toHaveBeenCalled();
     },
   );
+  it("honours the explicit no-data choice without rerunning reports even when data was stored", async () => {
+    const sb = client(true);
+    expect(await assertPublicationData({ userId: "admin" }, sb, "startup", "company", true)).toBe(
+      true,
+    );
+    expect(sb.rpc).not.toHaveBeenCalled();
+  });
   it("allows non-Thai companies and individuals without claiming a bypass", async () => {
     expect(await assertPublicationData({}, client(false, null), "advisor", "company", false)).toBe(
       false,
@@ -83,6 +106,11 @@ describe("Every publication path uses the stored-data gate", () => {
   });
 });
 describe("Orders never fetch the company register", () => {
+  it("delivers an already-made order without linking or generating again", async () => {
+    const sb = client(true, "0105552000951", true);
+    await makeOrderedReports({ userId: "buyer" }, sb, "company");
+    expect(sb.rpc.mock.calls.map((call) => call[0])).toEqual(["report_deliver_auto"]);
+  });
   it("keeps a missing-data order waiting without RPC work", async () => {
     const sb = client(false);
     await makeOrderedReports({}, sb, "company");
@@ -99,6 +127,7 @@ describe("Orders never fetch the company register", () => {
     const sb = client(true);
     await makeOrderedReports({ userId: "buyer" }, sb, "company");
     expect(sb.rpc.mock.calls.map((call) => call[0])).toEqual([
+      "report_deliver_auto",
       "report_link_stored_company",
       "company_report_run_start",
       "company_report_run_finish",

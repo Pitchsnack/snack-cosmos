@@ -148,10 +148,10 @@ export function AdminReportsView({
                 <h3 className="font-semibold">This report isn't made yet</h3>
                 <p className="mt-1 text-sm text-muted-foreground">
                   {c.dbd.state === "stored"
-                    ? "DBD data for this registration number is already stored. Link it to make every report."
+                    ? "Company register data for this registration number is already stored. Link it to make every report."
                     : data
                       ? "This report needs analyst work before it can be viewed."
-                      : "Get the company's DBD data first. Every report is made from it."}
+                      : "Get the company's company register data first. Every report is made from it."}
                 </p>
                 {!data && (
                   <Button className="mt-3" disabled={!!busy || !c.reg} onClick={onUse}>
@@ -174,8 +174,8 @@ export function AdminReportsView({
                   <div className="min-w-0 flex-1">
                     <div className="font-semibold">{full}</div>
                     <div className="text-xs text-muted-foreground">
-                      Made from {c.dbd.how === "linked" ? "linked " : ""}DBD data · {dm(c.dbd.at)} ·
-                      Finished ordered reports are delivered automatically.
+                      Made from {c.dbd.how === "linked" ? "linked " : ""}company register data ·{" "}
+                      {dm(c.dbd.at)} · Finished ordered reports are delivered automatically.
                     </div>
                   </div>
                   {o && o.status === "generated" && (
@@ -193,7 +193,7 @@ export function AdminReportsView({
                     ) : (
                       <RefreshCw className="mr-1 h-3.5 w-3.5" />
                     )}
-                    {busy ?? "Refresh from DBD"}
+                    {busy ?? "Refresh from the company register"}
                   </Button>
                   <Button size="sm" variant="outline" onClick={() => window.print()}>
                     <Download className="mr-1 h-3.5 w-3.5" />

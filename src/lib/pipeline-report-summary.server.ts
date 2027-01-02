@@ -1,5 +1,5 @@
 import { reportReadiness } from "./report-readiness";
-import { REPORT_KEYS, hubNdaActive, buyerReportState } from './reports-hub';
+import { REPORT_KEYS, hubNdaActive, buyerReportState } from "./reports-hub";
 import type { PipelineReportSummary } from './pipeline-performance';
 
 type SummaryTables = { records: any[]; orders: any[]; verifications: any[]; filings: any[]; shares: any[]; access: any[]; requests: any[]; verificationAccess: any[]; quotes: Record<string, any> };
@@ -10,7 +10,14 @@ export function projectPipelineReportSummary(p: any, seller: boolean, t: Summary
     const r = t.records.find(r => r.company_id === p.startup_id && r.report_key === key);
     const orders = t.orders.filter(o => o.startup_id === p.startup_id);
     const o = orders.find(o => o.kind === (key === 'statements' ? 'financials' : key) || (['statements', 'valuation'].includes(key) && o.kind === 'bundle'));
-    const state = reportReadiness(key, r, o, t.verifications.find(v => v.company_id === p.startup_id), t.filings.filter(f => f.startup_id === p.startup_id), orders.find(o => ["financials", "bundle"].includes(o.kind)));
+    const state = reportReadiness(
+      key,
+      r,
+      o,
+      t.verifications.find((v) => v.company_id === p.startup_id),
+      t.filings.filter((f) => f.startup_id === p.startup_id),
+      orders.find((o) => ["financials", "bundle"].includes(o.kind)),
+    );
     const generated = state.generated;
     let ready = state.ready;
     const sh = t.shares.find(s => s.pipeline_id === p.id);
@@ -27,7 +34,9 @@ export function projectPipelineReportSummary(p: any, seller: boolean, t: Summary
     return { ready, buyerState, openedAt, generated, asked };
   });
   return {
-    count: seller ? rows.filter(r => r.ready).length : rows.filter(r => r.ready && ["shared", "yours"].includes(r.buyerState)).length,
+    count: seller
+      ? rows.filter((r) => r.ready).length
+      : rows.filter((r) => r.ready && ["shared", "yours"].includes(r.buyerState)).length,
     fresh: rows.some(r => r.ready && ['shared', 'yours', 'plan'].includes(r.buyerState) && (!r.openedAt || !!r.generated && r.generated > r.openedAt)),
     waitingCount: rows.filter(r => seller ? r.asked : r.buyerState === 'shared' && !r.openedAt).length,
   };
@@ -69,7 +78,13 @@ export async function pipelineReportSummaries(ctx: any, as: 'seller' | 'buyer'):
     () => read(sb.from('company_verifications').select('company_id,status,checked_at').in('company_id', companies)),
     () => read(sb.from('financial_statements').select('startup_id,retrieved_at,created_at').in('startup_id', companies)),
     () => read(sb.from('report_shares').select('pipeline_id,report_keys,financials,valuation,report_opened_at').in('pipeline_id', pipelines).is('revoked_at', null)),
-    () => read(sb.from('buyer_report_access').select('company_id,buyer_id,report_key,opened_at,last_opened_at,order_id').in('company_id', companies)),
+    () =>
+      read(
+        sb
+          .from("buyer_report_access")
+          .select("company_id,buyer_id,report_key,opened_at,last_opened_at,order_id")
+          .in("company_id", companies),
+      ),
     () => read(sb.from('report_share_requests').select('company_id,buyer_id,report_key,status').in('company_id', companies)),
     () => read(sb.from('verification_access').select('company_id,buyer_account_id,via,opened_at,open_until').in('company_id', companies)),
   ]);

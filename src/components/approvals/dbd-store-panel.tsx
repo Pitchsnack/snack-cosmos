@@ -1,3 +1,4 @@
+import { registerFailureText } from "@/lib/company-data-publishing";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -8,7 +9,13 @@ import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { RegisterConfirm } from "./register-confirm";
 import { useRegisterDialogLayer } from "./use-register-dialog-layer";
-import { deleteDbd, extractDbd, getDbdStore, saveManualDbd, retryStoredRegisterReports } from "@/lib/dbd-store.functions";
+import {
+  deleteDbd,
+  extractDbd,
+  getDbdStore,
+  saveManualDbd,
+  retryStoredRegisterReports,
+} from "@/lib/dbd-store.functions";
 import { useDbdJobs } from "./use-dbd-jobs";
 import { activeDbdJob, dbdJobText } from "@/lib/dbd-job";
 import { isIncompleteText, storedOn } from "@/lib/dbd-fetch-result";
@@ -27,7 +34,7 @@ const when = (iso: string | null) =>
 /**
  * Control Admin controls for the shared DBD store of one registration number:
  * Extract data (nothing is fetched on opening), Try again, Enter data by hand,
- * Refresh from DBD and Delete DBD data — each with its confirm.
+ * Refresh from the company register and Delete company register data — each with its confirm.
  */
 export function DbdStorePanel({
   reg,
@@ -94,8 +101,8 @@ export function DbdStorePanel({
       }
       if (r.ok) {
         const text = v.refresh
-          ? "Refreshed from DBD. Analyst edits are kept on top."
-          : "DBD data extracted and stored.";
+          ? "Refreshed from the company register. Analyst edits are kept on top."
+          : "Company register data extracted and stored.";
         setFeedback({ text, failed: false });
       } else {
         const f = r as { error: string; kept?: boolean; missing?: string[] | null };
@@ -113,12 +120,20 @@ export function DbdStorePanel({
       done();
     },
   });
-  const retryReports = useMutation({ mutationFn: () => retryReportsFn({ data: { reg: reg ?? "" } }), onSuccess: () => { setFeedback({ text: "Company reports updated.", failed: false }); done(); void jobs.refreshJobs(); }, onError: (e: Error) => setFeedback({ text: e.message, failed: true }) });
+  const retryReports = useMutation({
+    mutationFn: () => retryReportsFn({ data: { reg: reg ?? "" } }),
+    onSuccess: () => {
+      setFeedback({ text: "Company reports updated.", failed: false });
+      done();
+      void jobs.refreshJobs();
+    },
+    onError: (e: Error) => setFeedback({ text: e.message, failed: true }),
+  });
   const del = useMutation({
     mutationFn: () => deleteFn({ data: { reg: reg ?? "" } }),
     onMutate: () => setFeedback(null),
     onSuccess: () => {
-      setFeedback({ text: "DBD data deleted.", failed: false });
+      setFeedback({ text: "Company register data deleted.", failed: false });
       done();
     },
     onError: (e) => setFeedback({ text: (e as Error).message, failed: true, action: "delete" }),
@@ -127,7 +142,7 @@ export function DbdStorePanel({
   if (!reg)
     return (
       <p className="mb-2.5 text-[12.5px] text-muted-foreground">
-        No 13-digit registration number, so there is no DBD data to extract.
+        No 13-digit registration number, so there is no company register data to extract.
       </p>
     );
   const s = q.data?.state ?? initial;
@@ -160,7 +175,7 @@ export function DbdStorePanel({
                     {when(s.retrievedAt)} · Source: {s.sourceNote}
                   </>
                 ) : (
-                  <>DBD data fetched {when(s.retrievedAt)}</>
+                  <>Company register data fetched {when(s.retrievedAt)}</>
                 )}
                 {s.years.length ? ` · FY${s.years[0]}–${s.years[s.years.length - 1]}` : ""}
                 {s.edits ? ` · ${s.edits} analyst edit${s.edits > 1 ? "s" : ""}` : ""}
@@ -186,7 +201,7 @@ export function DbdStorePanel({
                   onClick={() => setConfirm("replace_manual")}
                 >
                   <RefreshCw className="mr-1 h-3.5 w-3.5" />
-                  Extract from DBD
+                  Extract data
                 </Button>
               </>
             ) : (
@@ -198,7 +213,7 @@ export function DbdStorePanel({
                 onClick={() => setConfirm("refresh")}
               >
                 <RefreshCw className="mr-1 h-3.5 w-3.5" />
-                Refresh from DBD
+                Refresh from the company register
               </Button>
             )}
             <Button
@@ -209,16 +224,19 @@ export function DbdStorePanel({
               onClick={() => setConfirm("delete")}
             >
               <Trash2 className="mr-1 h-3.5 w-3.5" />
-              Delete DBD data
+              Delete company register data
             </Button>
           </div>
         ) : s?.status === "failed" ? (
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
             <span className="flex-1 text-destructive">
               {isIncompleteText(s.lastError) ? (
-                <>{s.lastError}. Nothing was saved.</>
+                <>{registerFailureText(s.lastError ?? "")}. Nothing was saved.</>
               ) : (
-                <>Couldn't get the data from DBD: {s.lastError}. Nothing was stored.</>
+                <>
+                  Couldn't get the data from the company register:{" "}
+                  {registerFailureText(s.lastError ?? "")}. Nothing was stored.
+                </>
               )}
             </span>
             <Button
@@ -241,7 +259,12 @@ export function DbdStorePanel({
           </div>
         ) : (
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-            <span className="flex-1"><b>Company data hasn't been extracted.</b> {advisor ? "Its registration details can't be checked until it is." : "No reports can be made until it is."}</span>
+            <span className="flex-1">
+              <b>Company data hasn't been extracted.</b>{" "}
+              {advisor
+                ? "Its registration details can't be checked until it is."
+                : "No reports can be made until it is."}
+            </span>
             <Button
               disabled={busy}
               size="sm"
@@ -283,7 +306,7 @@ export function DbdStorePanel({
             role={notice.failed ? "alert" : "status"}
             className={`mt-2 ${notice.failed ? "text-destructive" : "text-foreground"}`}
           >
-            <p>{notice.text}</p>
+            <p>{registerFailureText(notice.text)}</p>
             {notice.failed && (
               <Button
                 size="sm"
@@ -292,7 +315,9 @@ export function DbdStorePanel({
                 onClick={() =>
                   feedback?.action === "delete"
                     ? setConfirm("delete")
-                    : job?.report_error ? retryReports.mutate() : s?.source === "manual"
+                    : job?.report_error
+                      ? retryReports.mutate()
+                      : s?.source === "manual"
                       ? setConfirm("replace_manual")
                       : extract.mutate({ refresh: s?.status === "stored" })
                 }
@@ -307,24 +332,24 @@ export function DbdStorePanel({
         open={!!confirm}
         title={
           confirm === "delete"
-            ? "Delete DBD data?"
+            ? "Delete company register data?"
             : confirm === "refresh"
-              ? "Refresh from DBD?"
+              ? "Refresh from the company register?"
               : "Replace the data entered by hand?"
         }
         description={
           confirm === "delete"
             ? "This removes the stored company data and financial statements for this registration number, for every seller, buyer and advisor that uses it. Reports built from it go back to waiting. Analyst edits are kept."
             : confirm === "refresh"
-              ? "PitchSnack fetches the data from DBD again and replaces what is stored. If DBD does not answer, the data stored now is kept. Analyst edits stay on top."
-              : "PitchSnack fetches the data from DBD and replaces the figures entered by hand. If DBD does not answer, the figures entered by hand are kept."
+              ? "PitchSnack fetches the data from the company register again and replaces what is stored. If the company register does not answer, the data stored now is kept. Analyst edits stay on top."
+              : "PitchSnack fetches the data from the company register and replaces the figures entered by hand. If the company register does not answer, the figures entered by hand are kept."
         }
         action={
           confirm === "delete"
-            ? "Delete DBD data"
+            ? "Delete company register data"
             : confirm === "refresh"
-              ? "Refresh from DBD"
-              : "Replace with DBD data"
+              ? "Refresh from the company register"
+              : "Replace with company register data"
         }
         destructive={confirm === "delete"}
         onClose={() => setConfirm(null)}
@@ -605,8 +630,8 @@ function ManualDialog({
         </div>
         <RegisterConfirm
           open={confirmReplace}
-          title="Replace the DBD data?"
-          description="The data fetched from DBD will be replaced with what you entered by hand, marked as entered by hand with your source."
+          title="Replace the company register data?"
+          description="The data fetched from the company register will be replaced with what you entered by hand, marked as entered by hand with your source."
           action="Replace with my data"
           destructive
           onClose={() => setConfirmReplace(false)}

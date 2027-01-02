@@ -88,7 +88,18 @@ export async function publicationData(
   if (storeError || runError || extractionError)
     throw new Error("Stored company data could not be checked");
   const expected: HubKey[] = ["verification", "statements", "pnl", "risk", "valuation", "credit"];
-  const made = new Set<string>(Object.values(run?.outcomes ?? {}).flat() as string[]);
+  let outcomeCompany = id;
+  if (kind === "investor" && run?.status === "complete") {
+    const { data: hidden, error: hiddenError } = await sb
+      .from("startups")
+      .select("id")
+      .eq("buyer_company_reg", reg)
+      .maybeSingle();
+    if (hiddenError) throw new Error("Buyer company reports could not be checked");
+    outcomeCompany = hidden?.id ?? id;
+  }
+  const ownOutcomes = run?.outcomes?.[outcomeCompany];
+  const made = new Set<string>(Array.isArray(ownOutcomes) ? ownOutcomes : []);
   const running =
     !!extraction ||
     (["queued", "running"].includes(run?.status) &&
@@ -120,7 +131,8 @@ export async function assertPublicationData(
   const data = await publicationData(sb, kind, id);
   if (data.running)
     throw new Error("Company data is still being extracted or reports are being made");
-  if (data.reg && !data.stored && !bypass)
+  if (data.reg && bypass) return true;
+  if (data.reg && !data.stored)
     throw new Error(
       "Company data hasn't been extracted. Choose Publish without data to publish anyway.",
     );

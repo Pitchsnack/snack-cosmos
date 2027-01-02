@@ -87,6 +87,7 @@ export function usePublicationData(
       });
   }, [running, q.isFetching, q.data, qc, refetchPublication]);
   const error =
+    q.error?.message ??
     extract.error?.message ??
     q.data?.error ??
     (!activeDbdJob(job) && job && ["failed", "incomplete"].includes(job.status)
@@ -107,10 +108,26 @@ export function usePublicationData(
     canExtract: !!q.data?.canExtract,
     extract: () => extract.mutate(),
     advisor: kind === "firm",
+    retryCheck: () => {
+      void q.refetch();
+    },
   };
 }
-export type PublicationController = ReturnType<typeof usePublicationData>;
+export type PublicationController = Omit<ReturnType<typeof usePublicationData>, "retryCheck"> & {
+  retryCheck?: () => void;
+};
 export function PublicationNotice({ control }: { control: PublicationController }) {
+  if (control.loading)
+    return control.error ? (
+      <div role="alert">
+        <p>{control.error}</p>
+        <Button variant="outline" onClick={control.retryCheck}>
+          Try again
+        </Button>
+      </div>
+    ) : (
+      <p role="status">Checking company data…</p>
+    );
   return (
     <CompanyDataNotice
       state={control.state}

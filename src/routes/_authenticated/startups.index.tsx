@@ -487,7 +487,9 @@ function StartupsPageInner() {
                 })}
           </div>
           <div className="min-w-0 self-start rounded-lg border border-border bg-card p-6 shadow-sm lg:sticky lg:top-4">
-            {isControl && selected && s.checkNumber === selected && <RegAdminBox kind="seller" id={selected} />}
+              {isControl && selected && s.checkNumber === selected && (
+                <RegAdminBox kind="seller" id={selected} />
+              )}
             
             {selected ? (
               <EntryProfileTabs id={selected} tab={tab} onTabChange={setTab} editing={editing} onEditingChange={setEditing} />

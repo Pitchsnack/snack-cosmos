@@ -1,9 +1,11 @@
 # Extract before publishing and instant report orders
-- [ ] Shared publishing boxes, extraction completion/retry, and server bypass check on every publication path.
-- [ ] Control Admin No company data tab, number checks, shared-number removal and buyer company generation.
-- [ ] Approved additive migration: report runs, automatic delivery and three order-function checks; no backfill or current-record changes.
-- [ ] Automatic generation/delivery/opening, pending/unavailable report presentation and removal of Authorise actions.
-- [ ] Add rule/handler/SQL tests and run TypeScript/code checks without packages, sign-in, browser or screenshots.
+- [x] Shared publishing boxes, extraction completion/retry, and server bypass check on every publication path.
+- [x] Control Admin No company data tab, number checks, shared-number removal and buyer company generation.
+- [x] Approved additive migration: report runs, automatic delivery and three order-function checks; no backfill or current-record changes.
+- [x] Automatic generation/delivery/opening, pending/unavailable report presentation and removal of Authorise actions.
+- [x] Add rule/handler/SQL tests and run TypeScript/code checks without packages, sign-in, browser or screenshots.
+
+- Verification: 384 targeted tests pass: publication/order SQL and rules 95, report handlers 21, report redesign 123, one-buyer 28, verification offers 49, approval handlers 7, register UI 14, extraction queue 21, Pipeline summaries 26. Automatic TypeScript/build and new-file/edited-line lint and whitespace checks pass. No packages, sign-in, browser checks, screenshots, extraction, backfill or manual changes to current records/orders. Approved migrations 0194–0197 are applied. No company data has 17 eligible companies rather than 18 because INV-1033 is Individual Investor. Three older unmounted review components are retained; directly reachable legacy listing/buyer review pages remain checked. Existing full-file lint and unchanged financial viewer year/fact differences are outside this edit.
 
 # Larger report chart and text sizing
 - [x] Correct expanded chart geometry and apply one bounded report-body factor while preserving normal hosts, tabs, header and PDF.

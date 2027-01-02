@@ -21,4 +21,27 @@ export const openCompanyVerification=createServerFn({method:'POST'}).middleware(
   const {verificationState}=await import('./company-verification.server');
   return verificationState(supabaseAdmin,context.userId,data.companyId,data.pipelineId);
 });
-export const orderCompanyVerification=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator(d=>input.parse(d)).handler(async({context,data})=>{const {data:owner}=await context.supabase.rpc('verification_owner',{_uid:context.userId,_company:data.companyId});if(!owner)throw new Error('Not your company');const {supabaseAdmin}=await import('@/integrations/supabase/client.server');const {data:company}=await (supabaseAdmin as SupabaseClient).from('startups').select('registered_number').eq('id',data.companyId).maybeSingle();if(!/^\d{13}$/.test(String(company?.registered_number??'').replace(/\D/g,'')))throw new Error('No Thai company registration number');const {error}=await (supabaseAdmin as SupabaseClient).rpc('create_verification_report_order',{_uid:context.userId,_company:data.companyId});if(error)throw new Error(error.message);return {ok:true};});
+export const orderCompanyVerification = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => input.parse(d))
+  .handler(async ({ context, data }) => {
+    const { data: owner } = await context.supabase.rpc("verification_owner", {
+      _uid: context.userId,
+      _company: data.companyId,
+    });
+    if (!owner) throw new Error("Not your company");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: company } = await (supabaseAdmin as SupabaseClient)
+      .from("startups")
+      .select("registered_number")
+      .eq("id", data.companyId)
+      .maybeSingle();
+    if (!/^\d{13}$/.test(String(company?.registered_number ?? "").replace(/\D/g, "")))
+      throw new Error("No Thai company registration number");
+    const { error } = await (supabaseAdmin as SupabaseClient).rpc(
+      "create_verification_report_order",
+      { _uid: context.userId, _company: data.companyId },
+    );
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });

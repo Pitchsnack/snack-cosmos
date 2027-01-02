@@ -81,7 +81,7 @@ type Confirm =
   | { kind: "delete"; company: PaidCompany };
 
 const TILES: [PaidTile, string][] = [
-  ["needs", "Needs DBD data"],
+  ["needs", "Needs company register data"],
   ["ready", "Ready"],
   ["overdue", "Overdue"],
   ["authorised", "Delivered"],
@@ -172,7 +172,7 @@ export function PaidReportsPage() {
       return n;
     });
 
-  /** Get DBD data for one company: the store is checked first; stored data is linked, never fetched twice. */
+  /** Get company register data for one company: the store is checked first; stored data is linked, never fetched twice. */
   type Unfinished = { name: string; missing: string[] };
   async function getData(
     c: PaidCompany,
@@ -197,7 +197,7 @@ export function PaidReportsPage() {
         if (!r.ok) throw new Error(r.error);
         return "linked";
       }
-      mark(c.startupId, "Not stored · fetching from DBD…");
+      mark(c.startupId, "Not stored · fetching from the company register…");
       const r = await extractFn({
         data: { reg: c.reg, refresh: false, replaceManual: false, sourceScreen: "paid_reports" },
       });
@@ -228,7 +228,7 @@ export function PaidReportsPage() {
     const r = await getData(c, unfinished);
     refreshAll();
     if (r === "linked") {
-      const text = `${c.name}: DBD data linked. Reused from the store, not fetched again.`;
+      const text = `${c.name}: company register data linked. Reused from the store, not fetched again.`;
       setFeedback((f) => ({ ...f, [c.startupId]: text }));
       toast.success(text);
     } else if (r === "queued") {
@@ -237,9 +237,12 @@ export function PaidReportsPage() {
       toast.success(text);
     } else if (unfinished.length)
       toast.error(
-        `${c.name}: DBD didn't finish loading: ${unfinished[0]?.missing.join(", ")}. Nothing was saved.`,
+        `${c.name}: The company register didn't finish loading: ${unfinished[0]?.missing.join(", ")}. Nothing was saved.`,
       );
-    else toast.error(`${c.name}: couldn't get the DBD data. Try again or enter the data by hand.`);
+    else
+      toast.error(
+        `${c.name}: couldn't get the company register data. Try again or enter the data by hand.`,
+      );
   }
   async function bulkGet(list: PaidCompany[]) {
     let linked = 0,
@@ -257,7 +260,7 @@ export function PaidReportsPage() {
     );
     if (unfinished.length)
       toast.error(
-        `DBD didn't finish loading for ${unfinished.length === 1 ? "1 company" : `${unfinished.length} companies`}. Nothing was saved for: ${unfinishedText(unfinished)}.`,
+        `The company register didn't finish loading for ${unfinished.length === 1 ? "1 company" : `${unfinished.length} companies`}. Nothing was saved for: ${unfinishedText(unfinished)}.`,
       );
   }
   async function doRefresh(list: PaidCompany[], link?: boolean) {
@@ -268,7 +271,7 @@ export function PaidReportsPage() {
     for (const [reg, c] of regs) {
       const affected = [...known.values(), ...Object.values(pinned)].filter((x) => x.reg === reg);
       for (const x of affected) {
-        mark(x.startupId, "Fetching from DBD again…");
+        mark(x.startupId, "Fetching from the company register again…");
         setFailed((f) => ({ ...f, [x.startupId]: "" }));
         setFeedback((f) => ({ ...f, [x.startupId]: "" }));
       }
@@ -303,7 +306,7 @@ export function PaidReportsPage() {
         affected.forEach((x) =>
           setFailed((f) => ({
             ...f,
-            [x.startupId]: `DBD data couldn't be refreshed: ${(e as Error).message}.`,
+            [x.startupId]: `company register data couldn't be refreshed: ${(e as Error).message}.`,
           })),
         );
       } finally {
@@ -317,12 +320,12 @@ export function PaidReportsPage() {
         ? `${ok === 1 ? "1 company" : `${ok} companies`} refreshed, reports rebuilt. `
         : "";
       toast.error(
-        `${done}DBD didn't finish loading, nothing was saved and the stored data is kept for: ${unfinishedText(unfinished)}.`,
+        `${done}The company register didn't finish loading, nothing was saved and the stored data is kept for: ${unfinishedText(unfinished)}.`,
       );
       return;
     }
     if (!ok) {
-      toast.error("DBD data couldn't be refreshed. The data stored before is kept.");
+      toast.error("Company register data couldn't be refreshed. The data stored before is kept.");
       return;
     }
     toast.success(
@@ -333,23 +336,29 @@ export function PaidReportsPage() {
   }
   async function doAuthorise(list: PaidCompany[]) {
     for (const company of list) {
-      try { await generateFn({ data: { startupId: company.startupId, extract: false } }); }
-      catch (e) { toast.error((e as Error).message); }
+      try {
+        await generateFn({ data: { startupId: company.startupId, extract: false } });
+      } catch (e) {
+        toast.error((e as Error).message);
+      }
     }
-    setSel(new Set()); refreshAll();
+    setSel(new Set());
+    refreshAll();
   }
   async function doDelete(c: PaidCompany) {
     if (!c.reg || busy[c.startupId]) return;
     const affected = [...known.values(), ...Object.values(pinned)].filter((x) => x.reg === c.reg);
     affected.forEach((x) => {
-      mark(x.startupId, "Deleting DBD data…");
+      mark(x.startupId, "Deleting company register data…");
       setFailed((f) => ({ ...f, [x.startupId]: "" }));
       setFeedback((f) => ({ ...f, [x.startupId]: "" }));
     });
     try {
       await deleteFn({ data: { reg: c.reg } });
-      affected.forEach((x) => setFeedback((f) => ({ ...f, [x.startupId]: "DBD data deleted." })));
-      toast.success("DBD data deleted.");
+      affected.forEach((x) =>
+        setFeedback((f) => ({ ...f, [x.startupId]: "Company register data deleted." })),
+      );
+      toast.success("Company register data deleted.");
     } catch (e) {
       affected.forEach((x) => setFailed((f) => ({ ...f, [x.startupId]: (e as Error).message })));
       toast.error((e as Error).message);
@@ -461,8 +470,8 @@ export function PaidReportsPage() {
 
         <p className="text-[13px] text-muted-foreground">
           <b className="text-foreground">Finished reports open automatically when ordered.</b>{" "}
-          Before any company register fetch, the store is checked by registration number. Stored data is reused,
-          never fetched twice.
+          Before any company register fetch, the store is checked by registration number. Stored
+          data is reused, never fetched twice.
         </p>
 
         <div className="overflow-hidden rounded-[14px] border border-border bg-card">
@@ -478,8 +487,14 @@ export function PaidReportsPage() {
                     }
                   />
                 </th>
-                {["Company", "Paid reports", "DBD data", "Paid", "Waiting", "Next step"].map(
-                  (h, i) => (
+                {[
+                  "Company",
+                  "Paid reports",
+                  "Company register data",
+                  "Paid",
+                  "Waiting",
+                  "Next step",
+                ].map((h, i) => (
                     <th key={h} className={cn("px-3 py-2.5", i === 5 && "text-right")}>
                       {h}
                     </th>
@@ -576,7 +591,7 @@ export function PaidReportsPage() {
               disabled={!selGet.length}
               onClick={() => bulkGet(selGet)}
             >
-              Get DBD data ({selGet.length})
+              Get company register data ({selGet.length})
             </Button>
             <Button
               size="sm"
@@ -584,7 +599,7 @@ export function PaidReportsPage() {
               disabled={!selRefresh.length || selected.some((c) => !!busy[c.startupId])}
               onClick={() => setConfirm({ kind: "refresh", companies: selRefresh })}
             >
-              Refresh from DBD ({selRefresh.length})
+              Refresh from the company register ({selRefresh.length})
             </Button>
             <button
               type="button"
@@ -734,7 +749,7 @@ function DbdText({
             <TooltipTrigger asChild>
               <button
                 type="button"
-                aria-label="Refresh from DBD"
+                aria-label="Refresh from the company register"
                 onClick={(e) => {
                   e.stopPropagation();
                   onRefresh();
@@ -744,7 +759,7 @@ function DbdText({
                 <RefreshCw className="h-3.5 w-3.5" />
               </button>
             </TooltipTrigger>
-            <TooltipContent>Refresh from DBD</TooltipContent>
+            <TooltipContent>Refresh from the company register</TooltipContent>
           </Tooltip>
         )}
       </span>
@@ -944,7 +959,7 @@ function CompanyRow({
   );
 }
 
-const STEPS = ["Paid", "DBD data", "Ready", "Delivered", "Shared"];
+const STEPS = ["Paid", "Company register data", "Ready", "Delivered", "Shared"];
 function Tracker({ o, data }: { o: PaidOrder; data: boolean }) {
   const done = [true, data, data && o.status !== "paid", o.status === "delivered", o.shares > 0];
   const cur = done.indexOf(false);
@@ -1038,8 +1053,8 @@ function SidePanel({
             {c.dbd.state === "stored" ? (
               <div className="space-y-2">
                 <p>
-                  <b>DBD data already stored</b> · Found under Reg. no. {c.reg}, extracted{" "}
-                  {dmy(c.dbd.at)}
+                  <b>Company register data already stored</b> · Found under Reg. no. {c.reg},{" "}
+                  extracted {dmy(c.dbd.at)}
                   {c.dbd.usedBy.length ? ` for ${c.dbd.usedBy.join(", ")}` : ""}. No new fetch
                   needed.
                 </p>
@@ -1054,7 +1069,7 @@ function SidePanel({
                     onClick={() => onRefresh(true)}
                   >
                     <RefreshCw className="h-[15px] w-[15px]" />
-                    Refresh from DBD instead
+                    Refresh from the company register instead
                   </button>
                   <Button
                     size="sm"
@@ -1070,18 +1085,18 @@ function SidePanel({
                 <p>
                   <b>
                     {c.dbd.how === "linked"
-                      ? `DBD data linked ${dmy(c.dbd.at)}`
+                      ? `company register data linked ${dmy(c.dbd.at)}`
                       : c.dbd.how === "refreshed"
-                        ? `DBD data refreshed ${dmy(c.dbd.at)}`
+                        ? `company register data refreshed ${dmy(c.dbd.at)}`
                         : c.dbd.how === "manual"
-                          ? `DBD data entered by hand ${dmy(c.dbd.at)}`
-                          : `DBD data extracted ${dmy(c.dbd.at)}`}
+                          ? `company register data entered by hand ${dmy(c.dbd.at)}`
+                          : `company register data extracted ${dmy(c.dbd.at)}`}
                   </b>
                   {" · "}
                   {c.dbd.how === "linked"
                     ? "Reused from the store, not fetched again"
                     : c.dbd.how === "refreshed"
-                      ? "Fetched again from DBD · read-only · used by every report"
+                      ? "Fetched again from the company register · read-only · used by every report"
                       : "Read-only · used by every report"}
                 </p>
 
@@ -1096,7 +1111,7 @@ function SidePanel({
                     onClick={() => onRefresh()}
                   >
                     <RefreshCw className="h-[15px] w-[15px]" />
-                    Refresh from DBD
+                    Refresh from the company register
                   </button>
                   <button
                     type="button"
@@ -1105,7 +1120,7 @@ function SidePanel({
                     onClick={onDelete}
                   >
                     <Trash2 className="h-[15px] w-[15px]" />
-                    Delete DBD data
+                    Delete company register data
                   </button>
                 </div>
               </div>
@@ -1138,8 +1153,8 @@ function SidePanel({
           <section className="space-y-2 py-2">
             <h3 className="font-semibold">No reports ordered yet</h3>
             <p className="text-sm text-muted-foreground">
-              All 7 reports are ready from the stored DBD data. Open them to check them now. When
-              the company orders one, the finished report is delivered automatically.
+              All 7 reports are ready from the stored company register data. Open them to check them
+              now. When the company orders one, the finished report is delivered automatically.
             </p>
             {c.awaitingUserApproval && (
               <p className="text-sm text-muted-foreground">Waiting in User approval › Sellers.</p>
@@ -1194,7 +1209,7 @@ function SidePanel({
                     </span>
                   </TooltipTrigger>
                   <TooltipContent>
-                    {data ? "The report isn't made yet" : "Extract DBD data first"}
+                    {data ? "The report isn't made yet" : "Extract company register data first"}
                   </TooltipContent>
                 </Tooltip>
               )}
@@ -1250,14 +1265,14 @@ function ViewDataDialog({
       : s.how === "linked"
         ? "Linked from the store"
         : s.how === "refreshed"
-          ? "Refreshed from DBD"
+          ? "Refreshed from the company register"
           : s.how === "manual"
             ? "Entered by hand"
-            : "Extracted from DBD";
+            : "Extracted from the company register";
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-lg">
-        <DialogTitle>Stored DBD data · {company.name}</DialogTitle>
+        <DialogTitle>Stored company register data · {company.name}</DialogTitle>
         {q.isPending ? (
           <p className="text-sm text-muted-foreground">Loading…</p>
         ) : !v ? (
@@ -1313,7 +1328,7 @@ function ConfirmBox({
     if (confirm.companies.length > 1) {
       title = `Generate ${orders.length} reports for ${confirm.companies.length} companies?`;
       body =
-        "Each seller will see their reports in My reports and can share them with buyers. Companies still without DBD data are skipped.";
+        "Each seller will see their reports in My reports and can share them with buyers. Companies still without company register data are skipped.";
       go = `Generate ${orders.length} reports`;
     } else {
       const c = confirm.companies[0];
@@ -1328,21 +1343,21 @@ function ConfirmBox({
   } else if (confirm?.kind === "refresh") {
     const c = confirm.companies[0];
     if (confirm.companies.length > 1) {
-      title = `Fetch DBD data again for ${confirm.companies.length} companies?`;
+      title = `Fetch company register data again for ${confirm.companies.length} companies?`;
       body =
         "The stored data will be replaced for each company, and its reports rebuilt from the new data. Authorised reports stay authorised, and sellers and buyers see the new figures.";
     } else if (confirm.link) {
-      title = `Fetch ${c.name}'s data from DBD again?`;
+      title = `Fetch ${c.name}'s data from the company register again?`;
       body = `The stored data from ${dmy(c.dbd.at)}${c.dbd.usedBy.length ? ` (also used by ${c.dbd.usedBy.join(", ")})` : ""} will be replaced for Reg. no. ${c.reg}, and every report built from it will be rebuilt.`;
     } else {
-      title = `Fetch ${c.name}'s data from DBD again?`;
+      title = `Fetch ${c.name}'s data from the company register again?`;
       body = `The stored data from ${dmy(c.dbd.at)} will be replaced, and the reports will be rebuilt from the new data. Authorised reports stay authorised, and the seller and buyers see the new figures.`;
     }
     go = "Refresh";
   } else if (confirm?.kind === "delete") {
-    title = `Delete ${confirm.company.name}'s DBD data?`;
+    title = `Delete ${confirm.company.name}'s company register data?`;
     body = `The stored data for Reg. no. ${confirm.company.reg} is removed for every company that uses it. Reports not yet authorised need the data again.`;
-    go = "Delete DBD data";
+    go = "Delete company register data";
   }
   return confirm?.kind === "authorise" ? (
     <OriginalAuthoriseConfirm

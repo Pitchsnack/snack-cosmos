@@ -1,6 +1,10 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
-import { usePublicationData, PublicationNotice, PublicationActions } from "@/components/approvals/use-publication-data";
+import {
+  usePublicationData,
+  PublicationNotice,
+  PublicationActions,
+} from "@/components/approvals/use-publication-data";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -323,8 +327,34 @@ function OwnershipBody({ kind, id, d, onInvite, onManage }: { kind: HandoverKind
           <>
             <p className="ho-p">Draft · nobody outside PitchSnack sees it until the team publishes it.</p>
             <div className="ho-btns">
-              <button className="ho-btn ho-btn-navy" disabled={m.isPending} onClick={() => setPublishOpen(true)}>Publish to {W.place}</button>
-              <Dialog open={publishOpen} onOpenChange={setPublishOpen}><DialogContent><DialogTitle>Publish to {W.place}?</DialogTitle><PublicationNotice control={publication} /><p>Nothing is published until you confirm.</p><PublicationActions control={publication} pending={m.isPending} onClose={() => setPublishOpen(false)} onPublish={publishWithoutData => m.mutate(() => publish({ data: { kind, id, publishWithoutData } }).then(() => { setPublishOpen(false); toast.success(`Published to ${W.place}.`); }))} publishLabel={`Publish to ${W.place}`} /></DialogContent></Dialog>
+              <button
+                className="ho-btn ho-btn-navy"
+                disabled={m.isPending}
+                onClick={() => setPublishOpen(true)}
+              >
+                Publish to {W.place}
+              </button>
+              <Dialog open={publishOpen} onOpenChange={setPublishOpen}>
+                <DialogContent>
+                  <DialogTitle>Publish to {W.place}?</DialogTitle>
+                  <PublicationNotice control={publication} />
+                  <p>Nothing is published until you confirm.</p>
+                  <PublicationActions
+                    control={publication}
+                    pending={m.isPending}
+                    onClose={() => setPublishOpen(false)}
+                    onPublish={(publishWithoutData) =>
+                      m.mutate(() =>
+                        publish({ data: { kind, id, publishWithoutData } }).then(() => {
+                          setPublishOpen(false);
+                          toast.success(`Published to ${W.place}.`);
+                        }),
+                      )
+                    }
+                    publishLabel={`Publish to ${W.place}`}
+                  />
+                </DialogContent>
+              </Dialog>
               <button className="ho-btn" onClick={() => onInvite(c ? { firstName: c.first_name, lastName: c.last_name, email: c.email ?? "", relation: c.owner_relation ?? "" } : undefined)}>Invite the client to take over</button>
               <button className="ho-btn ho-btn-danger" disabled={m.isPending} onClick={() => m.mutate(() => stop({ data: { kind, id } }).then(() => toast.success("PitchSnack no longer manages it.")))}>Stop managing</button>
             </div>

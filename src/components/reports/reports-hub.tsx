@@ -177,7 +177,8 @@ export function ReportsHub({
     queryFn: () =>
       fn({ data: { mode, companyId, pipelineId, ...(bs ? { subject: "buyer" as const } : {}) } }),
     retry: false,
-    refetchInterval: current => current.state.data?.rows.some(row => orderedReportPending(row, mode)) ? 2500 : false,
+    refetchInterval: (current) =>
+      current.state.data?.rows.some((row) => orderedReportPending(row, mode)) ? 2500 : false,
     staleTime: 30_000,
   });
   const openPlan = useServerFn(openHubWithPlan),
@@ -262,7 +263,15 @@ export function ReportsHub({
       </div>
     );
   if (bs && hub.noRecord) return <BuyerNoRecord hub={hub} c={c} />;
-  if (mode !== "admin" && !/^\d{13}$/.test(String(hub.registration ?? "").replace(/\D/g, ""))) return <div className="reports-hub" data-mode={mode}><header className="hub-header"><h2>{hub.company}</h2></header><NoNumberReports hub={hub} c={c} /></div>;
+  if (mode !== "admin" && !/^\d{13}$/.test(String(hub.registration ?? "").replace(/\D/g, "")))
+    return (
+      <div className="reports-hub" data-mode={mode}>
+        <header className="hub-header">
+          <h2>{hub.company}</h2>
+        </header>
+        <NoNumberReports hub={hub} c={c} />
+      </div>
+    );
   const picked = hub.rows.find((r) => r.key === selected) ?? hub.rows[0];
   const row = reportUnavailable(picked, mode)
     ? (hub.rows.find((r) => !reportUnavailable(r, mode)) ?? picked)
@@ -274,8 +283,9 @@ export function ReportsHub({
   const buyer = hub.buyer;
   const person = row.audience.find((a) => a.state === "asked") ?? row.audience[0];
   const label = (r: HubRow) =>
-    orderedReportPending(r, mode) ? c("Ordered", "สั่งแล้ว") :
-    reportUnavailable(r, mode)
+    orderedReportPending(r, mode)
+      ? c("Ordered", "สั่งแล้ว")
+      : reportUnavailable(r, mode)
       ? ""
       : mode === "buyer"
         ? buyerLabel(r)
@@ -284,7 +294,7 @@ export function ReportsHub({
             ? "✓ Seller sees it"
             : r.orderId
               ? r.generatedAt
-                ? "Ready"
+                  ? "Ready"
                 : "Generate"
               : r.generatedAt
                 ? "Ready"
@@ -357,7 +367,13 @@ export function ReportsHub({
   };
   const freeLine = mode === "buyer" ? freeQuarterLine(hub.rows) : null;
   const line = (r: HubRow) => {
-    if (orderedReportPending(r, mode)) return r.key === "valuation" && !r.generatedAt && hub.fiscalYear ? c("Ordered · waiting for comparable companies", "สั่งแล้ว · รอข้อมูลบริษัทเปรียบเทียบ") : c(`Ordered ${date(r.paidAt ?? r.openedAt)} · being prepared`, `สั่งเมื่อ ${date(r.paidAt ?? r.openedAt)} · กำลังจัดทำ`);
+    if (orderedReportPending(r, mode))
+      return r.key === "valuation" && !r.generatedAt && hub.fiscalYear
+        ? c("Ordered · waiting for comparable companies", "สั่งแล้ว · รอข้อมูลบริษัทเปรียบเทียบ")
+        : c(
+            `Ordered ${date(r.paidAt ?? r.openedAt)} · being prepared`,
+            `สั่งเมื่อ ${date(r.paidAt ?? r.openedAt)} · กำลังจัดทำ`,
+          );
     if (reportUnavailable(r, mode)) return c("Not available", "ยังไม่เปิดให้บริการ");
     if (mode === "buyer") {
       if (r.buyerState === "shared") return c("Shared by the seller", "ผู้ขายแชร์ให้");
@@ -373,11 +389,17 @@ export function ReportsHub({
           `The seller declined · ${date(r.declinedAt)}`,
           `ผู้ขายปฏิเสธ · ${date(r.declinedAt)}`,
         );
-      if (!["verification", "credit", "shareholders"].includes(r.key) && (r.generatedAt || r.status === "ready")) return c("Ready · opens when you order", "พร้อมแล้ว · เปิดได้ทันทีเมื่อสั่ง");
+      if (
+        !["verification", "credit", "shareholders"].includes(r.key) &&
+        (r.generatedAt || r.status === "ready")
+      )
+        return c("Ready · opens when you order", "พร้อมแล้ว · เปิดได้ทันทีเมื่อสั่ง");
       return r.key === "credit" && r.status !== "ready"
         ? c("Not made yet", "ยังไม่ได้จัดทำ")
         : r.status !== "ready"
-          ? r.generatedAt ? c("Ready · opens when you order", "พร้อมแล้ว · เปิดได้ทันทีเมื่อสั่ง") : c("Prepared on order", "จัดทำเมื่อสั่ง")
+          ? r.generatedAt
+            ? c("Ready · opens when you order", "พร้อมแล้ว · เปิดได้ทันทีเมื่อสั่ง")
+            : c("Prepared on order", "จัดทำเมื่อสั่ง")
           : r.inPlan
             ? r.freePeriod
               ? c("Free period", "ช่วงฟรี")
@@ -707,7 +729,10 @@ export function ReportsHub({
             </span>
             {bs && (
               <span>
-                {c(`Reports: ${reportCounts(hub.rows, mode).unlocked} unlocked${reportCounts(hub.rows, mode).preparing ? ` · ${reportCounts(hub.rows, mode).preparing} being prepared` : ""}`, `รายงาน: ปลดล็อกแล้ว ${reportCounts(hub.rows, mode).unlocked} ฉบับ${reportCounts(hub.rows, mode).preparing ? ` · กำลังจัดทำ ${reportCounts(hub.rows, mode).preparing} ฉบับ` : ""}`)}
+                {c(
+                  `Reports: ${reportCounts(hub.rows, mode).unlocked} unlocked${reportCounts(hub.rows, mode).preparing ? ` · ${reportCounts(hub.rows, mode).preparing} being prepared` : ""}`,
+                  `รายงาน: ปลดล็อกแล้ว ${reportCounts(hub.rows, mode).unlocked} ฉบับ${reportCounts(hub.rows, mode).preparing ? ` · กำลังจัดทำ ${reportCounts(hub.rows, mode).preparing} ฉบับ` : ""}`,
+                )}
               </span>
             )}
             {!buyerHead && <code>{hub.registration ?? "—"}</code>}
@@ -816,7 +841,16 @@ export function ReportsHub({
                   </b>
                   <small>{line(r)}</small>
                 </span>
-                <span className="hub-label" data-state={orderedReportPending(r, mode) ? "ordered" : mode === "buyer" ? r.buyerState : r.status}>
+                <span
+                  className="hub-label"
+                  data-state={
+                    orderedReportPending(r, mode)
+                      ? "ordered"
+                      : mode === "buyer"
+                        ? r.buyerState
+                        : r.status
+                  }
+                >
                   {label(r)}
                 </span>
               </Button>
@@ -1084,9 +1118,27 @@ export function ReportsHub({
                 data-inline-expand={inlineExpand || undefined}
               >
                 {!inlineExpand && expandControl}
-                {orderedReportPending(row, mode) ? <div className="hub-lock"><span className="hub-tile"><Clock size={23} /></span><h2>{name(row.key)}</h2><p>{c(...covered[row.key])}</p><div className="company-data-notice"><b>{c(`Ordered on ${date(row.paidAt ?? row.openedAt)}.`, `สั่งเมื่อ ${date(row.paidAt ?? row.openedAt)}`)}</b><p>{c("We're preparing this report.", "เรากำลังจัดทำรายงานนี้")}</p><p>{c("It opens here when it's ready.", "รายงานจะเปิดที่นี่เมื่อพร้อม")}</p></div></div> : <>
-
-                {mode === "seller" && !perBuyer && row.key === "verification" ? (
+                {orderedReportPending(row, mode) ? (
+                  <div className="hub-lock">
+                    <span className="hub-tile">
+                      <Clock size={23} />
+                    </span>
+                    <h2>{name(row.key)}</h2>
+                    <p>{c(...covered[row.key])}</p>
+                    <div className="company-data-notice">
+                      <b>
+                        {c(
+                          `Ordered on ${date(row.paidAt ?? row.openedAt)}.`,
+                          `สั่งเมื่อ ${date(row.paidAt ?? row.openedAt)}`,
+                        )}
+                      </b>
+                      <p>{c("We're preparing this report.", "เรากำลังจัดทำรายงานนี้")}</p>
+                      <p>{c("It opens here when it's ready.", "รายงานจะเปิดที่นี่เมื่อพร้อม")}</p>
+                    </div>
+                  </div>
+                ) : (
+                  <>
+                    {mode === "seller" && !perBuyer && row.key === "verification" ? (
                   <CompanyVerificationPage company={hub.companyId} embedded />
                 ) : canView ? (
                   <>
@@ -1130,7 +1182,7 @@ export function ReportsHub({
                               `You asked ${hub.company} to share it on ${date(row.askedAt)}.`,
                               `ท่านขอให้ ${hub.company} แชร์เมื่อ ${date(row.askedAt)}`,
                             )
-                          : `${c(...covered[row.key])} ${row.status !== "ready" ? (row.key === "credit" ? c("Not made yet. It's made from the company register data.", "ยังไม่ได้จัดทำ จัดทำจากข้อมูลทะเบียนบริษัท") : row.generatedAt ? c("Ready. It opens as soon as you order.", "รายงานพร้อมแล้ว และจะเปิดทันทีเมื่อคุณสั่ง") : c("Not prepared yet. We prepare it after you order.", "ยังไม่ได้จัดทำ เราจะจัดทำรายงานหลังจากคุณสั่ง")) : row.key === "credit" ? c("Ready.", "พร้อมแล้ว") : c("Ready. It opens as soon as you order.", "รายงานพร้อมแล้ว และจะเปิดทันทีเมื่อคุณสั่ง")} ${planCardText(row, c)}`
+                              : `${c(...covered[row.key])} ${row.status !== "ready" ? (row.key === "credit" ? c("Not made yet. It's made from the company register data.", "ยังไม่ได้จัดทำ จัดทำจากข้อมูลทะเบียนบริษัท") : row.generatedAt ? c("Ready. It opens as soon as you order.", "รายงานพร้อมแล้ว และจะเปิดทันทีเมื่อคุณสั่ง") : c("Not prepared yet. We prepare it after you order.", "ยังไม่ได้จัดทำ เราจะจัดทำรายงานหลังจากคุณสั่ง")) : row.key === "credit" ? c("Ready.", "พร้อมแล้ว") : c("Ready. It opens as soon as you order.", "รายงานพร้อมแล้ว และจะเปิดทันทีเมื่อคุณสั่ง")} ${planCardText(row, c)}`
                         : row.key === "credit"
                           ? row.status === "ready"
                             ? c("Ready.", "พร้อมแล้ว")
@@ -1142,10 +1194,10 @@ export function ReportsHub({
                             ? row.status === "in_progress" && !row.generatedAt && !row.orderId
                               ? "A PitchSnack analyst is preparing this report."
                               : row.generatedAt
-                                ? `Generated from DBD on ${date(row.generatedAt)}. ${row.orderId ? `The seller paid ${price(row.paidAmount)} on ${date(row.paidAt)} and the finished report is delivered automatically.` : "Not ordered yet."}`
+                                    ? `Generated from the company register on ${date(row.generatedAt)}. ${row.orderId ? `The seller paid ${price(row.paidAmount)} on ${date(row.paidAt)} and the finished report is delivered automatically.` : "Not ordered yet."}`
                                 : row.orderId
                                   ? `The seller paid ${price(row.paidAmount)} on ${date(row.paidAt)}.`
-                                  : "Nobody has ordered it yet. You can generate it before the seller asks; it stays private until ordered, then is delivered automatically."
+                                      : "Nobody has ordered it yet. You can generate it before the seller asks; it stays private until ordered, then is delivered automatically."
                             : perBuyer
                               ? person?.state === "asked"
                                 ? c(
@@ -1197,8 +1249,8 @@ export function ReportsHub({
                               ? c("Opening…", "กำลังเปิด…")
                               : row.inPlan
                                 ? row.group === "control"
-                                  ? c("Order for free", "สั่งฟรี")
-                                  : c("Order with your plan", "สั่งด้วยแพ็กเกจ")
+                                      ? c("Order for free", "สั่งฟรี")
+                                      : c("Order with your plan", "สั่งด้วยแพ็กเกจ")
                                 : c(`Buy for ${price(row.price)}`, `ซื้อ ${price(row.price)}`)}
                           </Button>
                           {!bs &&
@@ -1316,7 +1368,8 @@ export function ReportsHub({
                     )}
                   </div>
                 )}
-                </>}
+                  </>
+                )}
               </section>
             </ReportHeaderExpandContext.Provider>
           </TouchReportContext.Provider>
@@ -1417,7 +1470,8 @@ export function ReportsHub({
                 {name(row.key)} · {price(row.inPlan ? 0 : (row.orderAmount ?? row.price))}
               </DialogPrimitive.Title>
               <p className="my-5 text-sm text-muted-foreground">
-                {(mode === "seller" || mode === "buyer") && !["verification", "credit", "shareholders"].includes(row.key)
+                {(mode === "seller" || mode === "buyer") &&
+                !["verification", "credit", "shareholders"].includes(row.key)
                   ? c(
                       "Online payments are not available. Confirming records a manual order as paid for Admin review, using the existing checkout. No money is collected.",
                       "ยังไม่เปิดรับชำระเงินออนไลน์ การยืนยันจะบันทึกคำสั่งซื้อแบบเดิมเป็นชำระแล้วเพื่อให้ผู้ดูแลตรวจสอบ โดยไม่มีการเรียกเก็บเงินจริง",
@@ -1437,7 +1491,9 @@ export function ReportsHub({
                   </Link>
                 </Button>
               )}
-              {(bs || mode === "buyer") && row.price !== null && !["verification", "credit", "shareholders"].includes(row.key) && (
+              {(bs || mode === "buyer") &&
+                row.price !== null &&
+                !["verification", "credit", "shareholders"].includes(row.key) && (
                 <Button
                   className="hub-button hub-seller-button mt-3"
                   disabled={busy}
@@ -1448,7 +1504,7 @@ export function ReportsHub({
                           data: {
                             pipelineId: hub.pipelineId ?? "",
                             key: row.key,
-                            ...(bs ? { subject: "buyer" as const } : {}),
+                              ...(bs ? { subject: "buyer" as const } : {}),
                             pay: true,
                           },
                         });

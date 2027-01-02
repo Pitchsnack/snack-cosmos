@@ -1,4 +1,8 @@
-import { usePublicationData, PublicationNotice, PublicationActions } from "@/components/approvals/use-publication-data";
+import {
+  usePublicationData,
+  PublicationNotice,
+  PublicationActions,
+} from "@/components/approvals/use-publication-data";
 import { useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -17,7 +21,10 @@ export const Route = createFileRoute("/_authenticated/approvals/buyers/$id")({
       { title: "Buyer review — Pitchsnack Admin" },
       { name: "description", content: "Verify a buyer's company, work email and LinkedIn before they can request NDAs." },
       { property: "og:title", content: "Buyer review — PitchSnack Admin" },
-      { property: "og:description", content: "Review buyer identity and stored company data before confirmation." },
+      {
+        property: "og:description",
+        content: "Review buyer identity and stored company data before confirmation.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -36,12 +43,18 @@ function BuyerReview() {
   const decideFn = useServerFn(decideBuyer);
   const { data, isLoading, error } = useQuery({ queryKey: ["approvals", "buyer", id], queryFn: () => fn({ data: { id } }) });
   const decide = useMutation({
-    mutationFn: (v: { action: "verify" | "more_info" | "decline"; note?: string; publishWithoutData?: boolean }) => decideFn({ data: { id, ...v } }),
+    mutationFn: (v: {
+      action: "verify" | "more_info" | "decline";
+      note?: string;
+      publishWithoutData?: boolean;
+    }) => decideFn({ data: { id, ...v } }),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["approvals"] }); toast.success("Decision sent"); navigate({ to: "/approvals", search: { tab: "buyers" } }); },
     onError: (e) => toast.error((e as Error).message),
   });
   const [confirm, setConfirm] = useState(false);
-  const publication = usePublicationData("investor", data?.bv?.investor_id ?? null, () => setConfirm(true));
+  const publication = usePublicationData("investor", data?.bv?.investor_id ?? null, () =>
+    setConfirm(true),
+  );
   const [ask, setAsk] = useState<null | "more_info" | "decline">(null);
   const [note, setNote] = useState("");
   const [checks, setChecks] = useState<string[]>([]);
@@ -68,7 +81,15 @@ function BuyerReview() {
         <div className="flex gap-2">
           <Button variant="outline" size="sm" disabled={!open} onClick={() => setAsk("decline")}>Decline</Button>
           <Button variant="outline" size="sm" disabled={!open} onClick={() => setAsk("more_info")}>Request more info</Button>
-          <Button size="sm" disabled={!open || decide.isPending} onClick={() => setConfirm(true)} className="bg-emerald-600 text-white hover:bg-emerald-700"><Check className="mr-1.5 h-4 w-4" />Verify buyer</Button>
+          <Button
+            size="sm"
+            disabled={!open || decide.isPending}
+            onClick={() => setConfirm(true)}
+            className="bg-emerald-600 text-white hover:bg-emerald-700"
+          >
+            <Check className="mr-1.5 h-4 w-4" />
+            Verify buyer
+          </Button>
         </div>
       </div>
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_400px]">
@@ -113,7 +134,21 @@ function BuyerReview() {
           </div>
         </div>
       </div>
-      <Dialog open={confirm} onOpenChange={setConfirm}><DialogContent><DialogTitle>Verify buyer?</DialogTitle><PublicationNotice control={publication} /><PublicationActions control={publication} pending={decide.isPending} onClose={() => setConfirm(false)} onPublish={publishWithoutData => decide.mutate({ action: "verify", publishWithoutData })} publishLabel="Verify buyer" /></DialogContent></Dialog>
+      <Dialog open={confirm} onOpenChange={setConfirm}>
+        <DialogContent>
+          <DialogTitle>Verify buyer?</DialogTitle>
+          <PublicationNotice control={publication} />
+          <PublicationActions
+            control={publication}
+            pending={decide.isPending}
+            onClose={() => setConfirm(false)}
+            onPublish={(publishWithoutData) =>
+              decide.mutate({ action: "verify", publishWithoutData })
+            }
+            publishLabel="Verify buyer"
+          />
+        </DialogContent>
+      </Dialog>
       {ask && (
         <Dialog open onOpenChange={(o) => !o && setAsk(null)}>
           <DialogContent className="sm:max-w-[480px]">

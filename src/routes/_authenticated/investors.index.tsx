@@ -409,7 +409,9 @@ function InvestorsPageInner() {
             )}
           </div>
           <div className="min-w-0 self-start rounded-lg border border-border bg-card p-6 shadow-sm lg:sticky lg:top-4">
-            {isControl && selected && s.checkNumber === selected && <RegAdminBox kind="buyer" id={selected} />}
+              {isControl && selected && s.checkNumber === selected && (
+                <RegAdminBox kind="buyer" id={selected} />
+              )}
             {selected ? <InvestorDetailPanel id={selected} directorySearch={s} /> : <InvestorDetailEmpty />}
           </div>
         </div>

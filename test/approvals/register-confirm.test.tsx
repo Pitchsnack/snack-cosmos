@@ -145,7 +145,7 @@ afterEach(async () => {
 });
 
 describe("register controls above stacked company and Reports windows", () => {
-  it.each(["Refresh from DBD", "Delete DBD data"])(
+  it.each(["Refresh from the company register", "Delete company register data"])(
     "%s opens above both windows; Escape only cancels and returns focus",
     async (label) => {
       const trigger = button(label);
@@ -153,7 +153,7 @@ describe("register controls above stacked company and Reports windows", () => {
       const dialog = alert();
       assertTopLayer(dialog);
       expect(document.activeElement).toBe(
-        button(label === "Delete DBD data" ? "Cancel" : label, dialog),
+        button(label === "Delete company register data" ? "Cancel" : label, dialog),
       );
       await key(dialog, "Escape");
       expect(document.querySelector("[role=alertdialog]")).toBeNull();
@@ -164,7 +164,7 @@ describe("register controls above stacked company and Reports windows", () => {
     },
   );
   it("Cancel returns focus without calling either action", async () => {
-    const trigger = button("Delete DBD data");
+    const trigger = button("Delete company register data");
     await click(trigger);
     await click(button("Cancel", alert()));
     expect(document.activeElement).toBe(trigger);
@@ -172,9 +172,9 @@ describe("register controls above stacked company and Reports windows", () => {
     expect(server.remove).not.toHaveBeenCalled();
   });
   it("Tab and Shift+Tab stay inside the confirmation", async () => {
-    await click(button("Refresh from DBD"));
+    await click(button("Refresh from the company register"));
     const dialog = alert();
-    const confirm = button("Refresh from DBD", dialog);
+    const confirm = button("Refresh from the company register", dialog);
     const cancel = button("Cancel", dialog);
     await key(confirm, "Tab");
     expect(document.activeElement).toBe(cancel);
@@ -190,7 +190,8 @@ describe("register controls above stacked company and Reports windows", () => {
       });
       const action = kind === "refresh" ? server.extract : server.remove;
       action.mockReturnValue(pending);
-      const label = kind === "refresh" ? "Refresh from DBD" : "Delete DBD data";
+      const label =
+        kind === "refresh" ? "Refresh from the company register" : "Delete company register data";
       await click(button(label));
       await click(button(label, alert()));
       expect(action).toHaveBeenCalledTimes(1);
@@ -206,16 +207,16 @@ describe("register controls above stacked company and Reports windows", () => {
             }
           : { data: { reg: stored.registrationNo } },
       );
-      expect(button("Refresh from DBD").matches(":disabled")).toBe(true);
-      expect(button("Delete DBD data").matches(":disabled")).toBe(true);
+      expect(button("Refresh from the company register").matches(":disabled")).toBe(true);
+      expect(button("Delete company register data").matches(":disabled")).toBe(true);
       const settle = finish;
       if (!settle) throw new Error("Missing mocked action");
       await act(async () => {
         settle({ ok: true });
       });
       await flush();
-      expect(button("Refresh from DBD").matches(":disabled")).toBe(false);
-      expect(button("Delete DBD data").matches(":disabled")).toBe(false);
+      expect(button("Refresh from the company register").matches(":disabled")).toBe(false);
+      expect(button("Delete company register data").matches(":disabled")).toBe(false);
       const result = document.querySelector("[data-dbd-panel] [role=status]");
       expect(result).not.toBeNull();
       expect(result?.closest(".hub-dialog")).not.toBeNull();
@@ -229,8 +230,8 @@ describe("register controls above stacked company and Reports windows", () => {
       missing: ["capital", "directors"],
       kept: true,
     });
-    await click(button("Refresh from DBD"));
-    await click(button("Refresh from DBD", alert()));
+    await click(button("Refresh from the company register"));
+    await click(button("Refresh from the company register", alert()));
     const notice = document.querySelector("[data-dbd-panel] [role=alert]");
     expect(notice?.closest(".hub-dialog")).not.toBeNull();
     const cached = qc.getQueryData<{ state: { retrievedAt: string } }>([
@@ -254,8 +255,8 @@ describe("register controls above stacked company and Reports windows", () => {
   });
   it("failed deletion retries only after a fresh visible delete confirmation", async () => {
     server.remove.mockRejectedValue(new Error("Could not delete"));
-    await click(button("Delete DBD data"));
-    await click(button("Delete DBD data", alert()));
+    await click(button("Delete company register data"));
+    await click(button("Delete company register data", alert()));
     const notice = document.querySelector("[data-dbd-panel] [role=alert]");
     expect(notice?.closest(".hub-dialog")).not.toBeNull();
     await click(button("Try again", notice ?? document));
@@ -277,7 +278,7 @@ describe("register controls above stacked company and Reports windows", () => {
     if (!manual) throw new Error("Missing manual dialog");
     expect(Number(getComputedStyle(manual).zIndex)).toBeGreaterThan(61);
     await click(button("Cancel", manual));
-    await click(button("Extract from DBD"));
+    await click(button("Extract data"));
     assertTopLayer(alert());
     await key(alert(), "Escape");
     expect(server.extract).not.toHaveBeenCalled();

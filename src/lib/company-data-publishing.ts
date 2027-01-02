@@ -30,6 +30,8 @@ export function publishDataState(input: {
   if (input.stored) return input.justExtracted ? "extracted" : "stored";
   return "missing";
 }
+export const registerFailureText = (reason: string) =>
+  reason.replace(/\bDBD\b|กรมพัฒนาธุรกิจการค้า/g, "the company register");
 export function publishDataNotice(
   state: PublishDataState,
   advisor = false,
@@ -54,7 +56,7 @@ export function publishDataNotice(
         text: "This can take a few minutes. You can close this pop-up. It opens again on this review when it's done.",
       };
     case "failed":
-      reason = reason.replace(/\bDBD\b/g, "the company register");
+      reason = registerFailureText(reason);
       return {
         tone: "amber",
         title: "The company data couldn't be extracted",

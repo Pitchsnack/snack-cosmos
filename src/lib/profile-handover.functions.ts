@@ -199,14 +199,22 @@ export const stopManaging = createServerFn({ method: "POST" })
 /** The team publishes a managed profile itself: no Approvals step. */
 export const publishManaged = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => z.object({ kind: Kind, id: Id, publishWithoutData: z.boolean().default(false) }).parse(d))
+  .inputValidator((d: unknown) =>
+    z.object({ kind: Kind, id: Id, publishWithoutData: z.boolean().default(false) }).parse(d),
+  )
   .handler(async ({ data, context }) => {
     const h = await H(); await h.requireControlAdmin(context);
     const sb = await h.svc();
     const { data: t } = await sb.from(h.TABLE[data.kind]).select("run_by").eq("id", data.id).maybeSingle();
     if (t?.run_by !== "pitchsnack") throw new Error("Only a managed profile is published from here.");
     const { assertPublicationData } = await import("./company-report-generation.server");
-    const withoutData = await assertPublicationData(context, sb, data.kind === "firm" ? "advisor" : data.kind, data.id, data.publishWithoutData);
+    const withoutData = await assertPublicationData(
+      context,
+      sb,
+      data.kind === "firm" ? "advisor" : data.kind,
+      data.id,
+      data.publishWithoutData,
+    );
     const now = new Date().toISOString();
     if (data.kind === "startup") {
       const { data: hp } = await sb.from("hidden_profiles").select("*").eq("startup_id", data.id).maybeSingle();
@@ -232,7 +240,14 @@ export const publishManaged = createServerFn({ method: "POST" })
       const { error } = await sb.from("advisor_firms").update({ status: "live", live_since: f?.live_since ?? now }).eq("id", data.id);
       if (error) throw new Error(error.message);
     }
-    await h.logEvent(sb, data.kind, data.id, "published", withoutData ? "Published without company data" : null, context.userId);
+    await h.logEvent(
+      sb,
+      data.kind,
+      data.id,
+      "published",
+      withoutData ? "Published without company data" : null,
+      context.userId,
+    );
     return { ok: true };
   });
 

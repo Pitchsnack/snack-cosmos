@@ -374,8 +374,18 @@ export async function produceSellerReports(
     outcomes[sid] = ["verification"];
     if (!fs?.length) continue;
     const [{ data: income }, { data: position }] = await Promise.all([
-      sb.from("income_statement_items").select("amount").eq("startup_id", sid).not("amount", "is", null).limit(1),
-      sb.from("financial_position_items").select("amount").eq("startup_id", sid).not("amount", "is", null).limit(1),
+      sb
+        .from("income_statement_items")
+        .select("amount")
+        .eq("startup_id", sid)
+        .not("amount", "is", null)
+        .limit(1),
+      sb
+        .from("financial_position_items")
+        .select("amount")
+        .eq("startup_id", sid)
+        .not("amount", "is", null)
+        .limit(1),
     ]);
     if (!income?.length && !position?.length) continue;
     let valuationReady = false;
@@ -386,7 +396,12 @@ export async function produceSellerReports(
     } catch {
       valuationReady = false;
     }
-    const keys = ["statements", ...(income?.length ? ["pnl"] : []), ...(position?.length ? ["risk"] : []), ...(valuationReady ? ["valuation"] : [])];
+    const keys = [
+      "statements",
+      ...(income?.length ? ["pnl"] : []),
+      ...(position?.length ? ["risk"] : []),
+      ...(valuationReady ? ["valuation"] : []),
+    ];
     // Credit risk is worked out and stored from the same register data; a missing line leaves its row as it is.
     try {
       const { makeCreditReport } = await import("./credit-risk.server");
@@ -407,13 +422,14 @@ export async function produceSellerReports(
       .filter((k) => !ready.has(k))
       .map((k) => ({ company_id: sid, report_key: k, status: "generated", generated_at: now }));
     if (rows.length) {
-      const { error } = await sb.from("company_report_records").upsert(rows, { onConflict: "company_id,report_key" });
+      const { error } = await sb
+        .from("company_report_records")
+        .upsert(rows, { onConflict: "company_id,report_key" });
       if (error) throw new Error("Reports could not be stored");
     }
     outcomes[sid]?.push(...keys);
     const { deliverCompanyOrders } = await import("./report-delivery.server");
     await deliverCompanyOrders(context, sb, sid, valuationReady);
-
   }
   return outcomes;
 }

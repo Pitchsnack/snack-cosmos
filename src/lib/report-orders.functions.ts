@@ -91,7 +91,11 @@ export const createMyReportOrder = createServerFn({ method: "POST" })
     });
     const { makeOrderedReports } = await import("./report-delivery.server");
     await makeOrderedReports(context, sb, data.startupId);
-    const { data: refreshed } = await sb.from("report_orders").select("*").eq("id", row.id).single();
+    const { data: refreshed } = await sb
+      .from("report_orders")
+      .select("*")
+      .eq("id", row.id)
+      .single();
     if (refreshed?.status === "delivered") return refreshed;
     const { data: admins } = await sb
       .from("user_roles")

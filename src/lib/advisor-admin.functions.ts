@@ -378,8 +378,15 @@ export const decideAdvisor = createServerFn({ method: "POST" })
     let patch: Record<string, unknown> = {};
     if (data.action === "verify") {
       const { assertPublicationData } = await import("./company-report-generation.server");
-      const withoutData = await assertPublicationData(context, sb, "advisor", f.id, data.publishWithoutData);
-      if (withoutData) data.note = [data.note, "Published without company data"].filter(Boolean).join(" · ");
+      const withoutData = await assertPublicationData(
+        context,
+        sb,
+        "advisor",
+        f.id,
+        data.publishWithoutData,
+      );
+      if (withoutData)
+        data.note = [data.note, "Published without company data"].filter(Boolean).join(" · ");
       patch = {
         advisor_verification: "verified",
         verification_reason: null,

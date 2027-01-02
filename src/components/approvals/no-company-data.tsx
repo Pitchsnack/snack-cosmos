@@ -1,3 +1,4 @@
+import { registerFailureText } from "@/lib/company-data-publishing";
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -143,7 +144,7 @@ function CompanyRow({ row }: { row: NoCompanyDataRow }) {
           <>
             {error && (
               <p role="alert" className="mb-2 text-destructive">
-                {error}
+                {registerFailureText(error)}
               </p>
             )}
             <Button onClick={() => action.mutate()}>{error ? "Try again" : "Extract data"}</Button>

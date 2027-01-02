@@ -98,15 +98,26 @@ export const getDbdJobs = createServerFn({ method: "GET" })
       .order("created_at", { ascending: false })
       .limit(300);
     if (error) throw new Error(error.message);
-    const { data: runs, error: runError } = await sb.from("company_report_runs").select("registration_number,status,error_message,started_at").in("registration_number", data.regs);
+    const { data: runs, error: runError } = await sb
+      .from("company_report_runs")
+      .select("registration_number,status,error_message,started_at")
+      .in("registration_number", data.regs);
     if (runError) throw new Error("Report completion could not be checked");
-    const byReg = new Map((runs ?? []).map(run => [run.registration_number, run]));
-    return (rows ?? []).map(job => {
+    const byReg = new Map((runs ?? []).map((run) => [run.registration_number, run]));
+    return (rows ?? []).map((job) => {
       const run = byReg.get(job.registration_number);
       if (job.status !== "complete" || !run) return job;
       const preparing = ["queued", "running"].includes(run.status);
       const expired = preparing && Date.now() - Date.parse(run.started_at) >= 10 * 60_000;
-      return { ...job, status: preparing && !expired ? "running" : job.status, report_error: run.status === "failed" || expired ? run.error_message ?? "Register data is stored, but report making did not finish. Try again using the stored data." : job.report_error };
+      return {
+        ...job,
+        status: preparing && !expired ? "running" : job.status,
+        report_error:
+          run.status === "failed" || expired
+            ? (run.error_message ??
+              "Register data is stored, but report making did not finish. Try again using the stored data.")
+            : job.report_error,
+      };
     }) as import("./dbd-job").DbdJob[];
   });
 
@@ -189,7 +200,13 @@ export const saveManualDbd = createServerFn({ method: "POST" })
     });
     if (error) throw new Error(error.message);
     const { prepareStoredCompanyReports } = await import("./company-report-generation.server");
-    await prepareStoredCompanyReports(context, sb, data.reg, (res?.startup_ids ?? []) as string[], ctx.userId);
+    await prepareStoredCompanyReports(
+      context,
+      sb,
+      data.reg,
+      (res?.startup_ids ?? []) as string[],
+      ctx.userId,
+    );
     return { ok: true as const, retrievedAt: res?.retrieved_at as string };
   });
 
@@ -309,28 +326,47 @@ async function assertNoDbdJob(sb: Ctx["supabase"], reg: string) {
 }
 
 /** Report-only retry: keep the stored register copy and never enqueue extraction. */
-export const retryStoredRegisterReports = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator(d => z.object({ reg: Reg }).parse(d)).handler(async ({ data, context }) => {
-  const sb = await extractionAdmin(context as Ctx) as SupabaseClient;
-  const { data: stored, error } = await sb.from("dbd_company_records").select("registration_number").eq("registration_number", data.reg).maybeSingle();
-  if (error || !stored) throw new Error("No stored company data");
-  const ids: string[] = [];
-  let after: string | null = null;
-  for (;;) {
-    let query = sb.from("startups").select("id").eq("registered_number", data.reg).order("id").limit(100);
-    if (after) query = query.gt("id", after);
-    const { data: rows, error: readError } = await query;
-    if (readError) throw new Error("Linked companies could not be loaded");
-    if (!rows?.length) break;
-    for (const row of rows) {
-      const { error: linkError } = await sb.rpc("report_link_stored_company", { _company: row.id });
-      if (linkError) throw new Error("Stored data could not be linked");
-      ids.push(row.id);
+export const retryStoredRegisterReports = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ reg: Reg }).parse(d))
+  .handler(async ({ data, context }) => {
+    const sb = (await extractionAdmin(context as Ctx)) as SupabaseClient;
+    const { data: stored, error } = await sb
+      .from("dbd_company_records")
+      .select("registration_number")
+      .eq("registration_number", data.reg)
+      .maybeSingle();
+    if (error || !stored) throw new Error("No stored company data");
+    const ids: string[] = [];
+    let after: string | null = null;
+    for (;;) {
+      let query = sb
+        .from("startups")
+        .select("id")
+        .eq("registered_number", data.reg)
+        .order("id")
+        .limit(100);
+      if (after) query = query.gt("id", after);
+      const { data: rows, error: readError } = await query;
+      if (readError) throw new Error("Linked companies could not be loaded");
+      if (!rows?.length) break;
+      for (const row of rows) {
+        const { error: linkError } = await sb.rpc("report_link_stored_company", {
+          _company: row.id,
+        });
+        if (linkError) throw new Error("Stored data could not be linked");
+        ids.push(row.id);
+      }
+      after = rows[rows.length - 1]?.id ?? null;
+      if (!after) break;
     }
-    after = rows[rows.length - 1]?.id ?? null; if (!after) break;
-  }
-  const { prepareStoredCompanyReports } = await import("./company-report-generation.server");
-  await prepareStoredCompanyReports(context, sb, data.reg, ids, context.userId);
-  const { error: finishError } = await sb.from("dbd_extraction_jobs").update({ report_error: null }).eq("registration_number", data.reg).eq("status", "complete");
-  if (finishError) throw new Error("Report completion could not be recorded");
-  return { ok: true };
-});
+    const { prepareStoredCompanyReports } = await import("./company-report-generation.server");
+    await prepareStoredCompanyReports(context, sb, data.reg, ids, context.userId);
+    const { error: finishError } = await sb
+      .from("dbd_extraction_jobs")
+      .update({ report_error: null })
+      .eq("registration_number", data.reg)
+      .eq("status", "complete");
+    if (finishError) throw new Error("Report completion could not be recorded");
+    return { ok: true };
+  });

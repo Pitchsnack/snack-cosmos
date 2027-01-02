@@ -135,7 +135,7 @@ export function PaidReports({ orders }: { orders: ReportOrder[] }) {
     show === "waiting" ? waiting : show === "authorised" ? authorised : [...waiting, ...authorised];
   const overdue = waiting.filter(isOverdue);
 
-  // Generate uses the stored DBD data only — it never fetches again and never deletes.
+  // Generate uses the stored company register data only — it never fetches again and never deletes.
   const generate = async (o: ReportOrder) => {
     const extract = gen[o.id] === "needs";
     setGen((g) => ({ ...g, [o.id]: "running" }));
@@ -316,7 +316,7 @@ export function PaidReports({ orders }: { orders: ReportOrder[] }) {
                       </span>
                     ) : g === "needs" ? (
                       <span className="text-[#B45309]">
-                        No DBD data stored yet · Extract data first
+                        No company register data stored yet · Extract data first
                       </span>
                     ) : g === "failed" ? (
                       <span className="text-[#B91C1C]">✗ Couldn't generate</span>

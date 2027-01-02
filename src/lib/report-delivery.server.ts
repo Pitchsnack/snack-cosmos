@@ -23,6 +23,16 @@ export async function makeOrderedReports(
     .maybeSingle();
   if (storeError) throw new Error("Stored company data could not be checked");
   if (!stored) return;
+  // Finished reports are delivered first; ordering must not regenerate them.
+  await deliverCompanyOrders(context, sb, company, true);
+  const { data: pending, error: pendingError } = await sb
+    .from("report_orders")
+    .select("id")
+    .eq("startup_id", company)
+    .in("status", ["paid", "generated"])
+    .limit(1);
+  if (pendingError) throw new Error("Waiting orders could not be checked");
+  if (!pending?.length) return;
   const { error: linkError } = await sb.rpc("report_link_stored_company", { _company: company });
   if (linkError) throw new Error("Stored company data could not be linked");
   const { prepareStoredCompanyReports } = await import("./company-report-generation.server");

@@ -58,7 +58,7 @@ export const Route = createFileRoute("/_authenticated/advisors/")({
   validateSearch: z.object({
     view: z.enum(["grid", "split", "list"]).optional(),
     selected: z.string().optional(),
-  checkNumber: z.string().optional(),
+    checkNumber: z.string().optional(),
     panel: z.string().optional(),
     q: z.string().optional(), service: z.string().optional(), type: z.string().optional(), status: z.string().optional(),
     sector: z.string().optional(), city: z.string().optional(), sort: z.enum(SORTS).optional(), v: z.enum(VFILTER).optional(),
@@ -224,7 +224,9 @@ function AdvisorsDirectory() {
             {items.map((f) => <CreatedDirectoryRow key={f.id} active={createdId === f.id} onEdit={()=>setEditing(f.id)}><SplitCard f={f} selected={selected?.id === f.id} fav={favs.has(f.id)} onFav={() => toggleFav(f.id)} onSelect={() => opener.open(f.id)} /><div className="px-2 pt-1"><Under f={f} /></div></CreatedDirectoryRow>)}
           </div>
           <div className="min-w-0 self-start rounded-lg border border-border bg-card p-6 shadow-sm lg:sticky lg:top-4">
-            {isControl && selected && s.checkNumber === selected.id && <RegAdminBox kind="advisor" id={selected.id} />}
+              {isControl && selected && s.checkNumber === selected.id && (
+                <RegAdminBox kind="advisor" id={selected.id} />
+              )}
             {selected ? <Panel f={selected} fav={favs.has(selected.id)} onFav={() => toggleFav(selected.id)} onEdit={(section) => { setEditSection(section); setEditing(selected.id); }} /> : <p className="text-sm text-muted-foreground">Pick a firm to see its profile.</p>}
           </div>
         </div>
