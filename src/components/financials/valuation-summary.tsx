@@ -283,7 +283,7 @@ export function ValuationSummary({
   ];
 
   return (
-    <div>
+    <div className="valuation-report-body">
       {/* 1 · Headline */}
       <div className="mb-[13px] rounded-[8px] border border-[#DDE3F2] bg-[#F5F7FD] px-3.5 pb-3 pt-3.5">
         <div className="text-[23px] font-normal leading-[1.22] tracking-[-0.01em] text-[#0F1B33]">
@@ -998,7 +998,7 @@ function Axis({
   const coreLeft = indicative ? pos(indicative.low) : 0;
   const coreWidth = indicative ? Math.max(1.5, pos(indicative.high) - coreLeft) : 0;
   return (
-    <div className="relative mt-3 h-[62px]">
+    <div className="valuation-range-chart relative mt-3 h-[62px]">
       <div className="absolute left-0 right-0 top-7 h-px bg-[#EAECEF]" />
       <div
         className="absolute top-[25px] h-[7px] rounded-[4px] opacity-90"
@@ -1099,7 +1099,7 @@ function MethodRow({
   const isTail = tail !== null;
 
   return (
-    <div className="grid grid-cols-[132px_1fr_128px] items-center gap-3.5 border-b border-[#F2F4F6] py-2.5 last:border-b-0">
+    <div className="valuation-method-chart grid grid-cols-[132px_1fr_128px] items-center gap-3.5 border-b border-[#F2F4F6] py-2.5 last:border-b-0">
       <div
         className={`text-[12.5px] font-medium leading-[1.3] ${
           isTail ? "text-[#A5ADB8]" : "text-[#0F1B33]"

@@ -2,6 +2,8 @@ import { FinIcon } from "@/components/financials/fin-icon";
 import { EMPTY, fmtAmount, fmtCompact, fmtMillions, fmtMillionsOnly, fmtNumber, pctChange } from "@/lib/financials";
 import type { RatioItem, StatementItem } from "@/lib/financials.functions";
 import { useTranslation } from "@/i18n/language";
+import { useReportGrowth } from "@/components/reports/expanded-report-sizing";
+import { IncomeHighlightsChart } from "./income-highlights-chart";
 
 /* Palette from the Financial Overview design spec. */
 const C = {
@@ -85,6 +87,7 @@ function Sparkline({
   color: string;
   change: number | null;
 }) {
+  const { factor } = useReportGrowth();
   const known = values.filter((v): v is number => v !== null && !Number.isNaN(v));
   if (known.length < 2 || change === null) return null;
 
@@ -105,8 +108,8 @@ function Sparkline({
   return (
     <svg
       className="ml-auto block shrink-0"
-      width={SPARK_W}
-      height={SPARK_H}
+      width={SPARK_W * factor}
+      height={SPARK_H * factor}
       viewBox={`0 0 ${SPARK_W} ${SPARK_H}`}
       aria-hidden="true"
     >
@@ -242,6 +245,7 @@ export function FinancialsOverview({
   year?: number;
 }) {
   const { language } = useTranslation();
+  const { expanded, factor } = useReportGrowth();
   const th = language === "th";
   const sorted = [...years].sort((a, b) => a - b);
   const latest = year !== undefined && sorted.includes(year) ? year : sorted[sorted.length - 1];
@@ -407,7 +411,7 @@ export function FinancialsOverview({
   const cardStyle = { border: `1px solid ${C.line}` };
 
   return (
-    <div className="space-y-3 text-[13px]" style={{ color: C.body }}>
+    <div className="financial-overview space-y-3 text-[13px]" style={{ color: C.body }}>
       {/* KPI row */}
       <div className="kpi-grid">
         {kpis.map((k) => (
@@ -442,87 +446,153 @@ export function FinancialsOverview({
               ({prev ?? EMPTY} vs {latest ?? EMPTY})
             </span>
           </h2>
-          <div className="mb-0.5 flex gap-3.5 text-[11px]" style={{ color: C.muted }}>
+          <div
+            className="income-legend mb-0.5 flex gap-3.5 text-[11px]"
+            style={{ color: C.muted, ...(expanded ? { fontSize: 13 } : {}) }}
+          >
             <span>
-              <i className="mr-1.5 inline-block h-2 w-2 rounded-sm align-[-1px]" style={{ background: C.barPrev }} />
+              <i
+                className="mr-1.5 inline-block h-2 w-2 rounded-sm align-[-1px]"
+                style={{ background: C.barPrev }}
+              />
               {prev ?? EMPTY}
             </span>
             <span>
-              <i className="mr-1.5 inline-block h-2 w-2 rounded-sm align-[-1px]" style={{ background: C.navy }} />
+              <i
+                className="mr-1.5 inline-block h-2 w-2 rounded-sm align-[-1px]"
+                style={{ background: C.navy }}
+              />
               {latest ?? EMPTY}
             </span>
             <span>
-              <i className="mr-1.5 inline-block h-2 w-2 rounded-full align-[-1px]" style={{ background: C.green }} />
+              <i
+                className="mr-1.5 inline-block h-2 w-2 rounded-full align-[-1px]"
+                style={{ background: C.green }}
+              />
               % Change
             </span>
           </div>
-          <div className="flex min-h-[180px] max-h-[300px] flex-1 items-stretch">
-          <svg viewBox="0 0 460 300" width="100%" height="100%" preserveAspectRatio="none" className="block h-full w-full">
-            <g fontSize="9" fill={C.muted}>
-              <text x="0" y="20">
-                {currency}
-              </text>
-              {axis.ticks.map((t, i) => (
-                <text key={t} x={i === 3 ? 18 : 0} y={YTOP + i * TICK_GAP + 4}>
-                  {t === 0 ? "0" : fmtCompact(t, 1)}
-                </text>
-              ))}
-            </g>
-            <g stroke={C.hair}>
-              {axis.ticks.map((t, i) => (
-                <line key={t} x1="40" y1={YTOP + i * TICK_GAP} x2="460" y2={YTOP + i * TICK_GAP} />
-              ))}
-            </g>
-            {bars.map((b, i) => {
-              const cx = groupCenters[i];
-              const hPrev = scale(b.prev);
-              const hCurr = scale(b.curr);
-              const topY = Math.min(Y0 - hPrev, Y0 - hCurr);
-              return (
-                <g key={b.code}>
-                   <rect x={cx - 33} y={Y0 - hPrev} width="30" height={Math.max(hPrev, 1)} fill={C.barPrev} rx="3" />
-                   <rect x={cx + 3} y={Y0 - hCurr} width="30" height={Math.max(hCurr, 1)} fill={C.navy} rx="3" />
-                   <text x={cx - 18} y={Y0 - hPrev - 7} fontSize="9" fill={C.body} textAnchor="middle">
-                    {b.prev === null ? EMPTY : fmtCompact(b.prev, 1)}
+          <div
+            className={
+              expanded
+                ? "income-chart-box"
+                : "flex min-h-[180px] max-h-[300px] flex-1 items-stretch"
+            }
+          >
+            {expanded ? (
+              <IncomeHighlightsChart
+                bars={bars}
+                currency={currency}
+                top={axis.top}
+                ticks={axis.ticks}
+              />
+            ) : (
+              <svg
+                viewBox="0 0 460 300"
+                width="100%"
+                height="100%"
+                preserveAspectRatio="xMidYMid meet"
+                className="block h-full w-full"
+              >
+                <g fontSize="9" fill={C.muted}>
+                  <text x="0" y="20">
+                    {currency}
                   </text>
-                   <text x={cx + 18} y={Y0 - hCurr - 7} fontSize="9" fill={C.ink} textAnchor="middle" fontWeight="700">
-                    {b.curr === null ? EMPTY : fmtCompact(b.curr, 1)}
-                  </text>
-                  {b.change !== null && (
-                    <>
+                  {axis.ticks.map((t, i) => (
+                    <text key={t} x={i === 3 ? 18 : 0} y={YTOP + i * TICK_GAP + 4}>
+                      {t === 0 ? "0" : fmtCompact(t, 1)}
+                    </text>
+                  ))}
+                </g>
+                <g stroke={C.hair}>
+                  {axis.ticks.map((t, i) => (
+                    <line
+                      key={t}
+                      x1="40"
+                      y1={YTOP + i * TICK_GAP}
+                      x2="460"
+                      y2={YTOP + i * TICK_GAP}
+                    />
+                  ))}
+                </g>
+                {bars.map((b, i) => {
+                  const cx = groupCenters[i];
+                  const hPrev = scale(b.prev);
+                  const hCurr = scale(b.curr);
+                  const topY = Math.min(Y0 - hPrev, Y0 - hCurr);
+                  return (
+                    <g key={b.code}>
                       <rect
                         x={cx - 33}
-                        y={Math.max(6, topY - 40)}
-                        width="66"
-                        height="19"
-                        rx="9.5"
-                        fill={b.change >= 0 ? C.greenBg : C.redBg}
+                        y={Y0 - hPrev}
+                        width="30"
+                        height={Math.max(hPrev, 1)}
+                        fill={C.barPrev}
+                        rx="3"
+                      />
+                      <rect
+                        x={cx + 3}
+                        y={Y0 - hCurr}
+                        width="30"
+                        height={Math.max(hCurr, 1)}
+                        fill={C.navy}
+                        rx="3"
                       />
                       <text
-                        x={cx}
-                        y={Math.max(6, topY - 40) + 13.5}
-                         fontSize="8.5"
-                        fill={b.change >= 0 ? C.green : C.red}
+                        x={cx - 18}
+                        y={Y0 - hPrev - 7}
+                        fontSize="9"
+                        fill={C.body}
+                        textAnchor="middle"
+                      >
+                        {b.prev === null ? EMPTY : fmtCompact(b.prev, 1)}
+                      </text>
+                      <text
+                        x={cx + 18}
+                        y={Y0 - hCurr - 7}
+                        fontSize="9"
+                        fill={C.ink}
                         textAnchor="middle"
                         fontWeight="700"
                       >
-                        {b.change >= 0 ? "+" : ""}
-                        {fmtNumber(b.change)}%
+                        {b.curr === null ? EMPTY : fmtCompact(b.curr, 1)}
                       </text>
-                    </>
-                  )}
-                   <g fontSize="9" fill={C.body} textAnchor="middle">
-                    <text x={cx} y="273">
-                      {b.lines[0]}
-                    </text>
-                    <text x={cx} y="289">
-                      {b.lines[1]}
-                    </text>
-                  </g>
-                </g>
-              );
-            })}
-          </svg>
+                      {b.change !== null && (
+                        <>
+                          <rect
+                            x={cx - 33}
+                            y={Math.max(6, topY - 40)}
+                            width="66"
+                            height="19"
+                            rx="9.5"
+                            fill={b.change >= 0 ? C.greenBg : C.redBg}
+                          />
+                          <text
+                            x={cx}
+                            y={Math.max(6, topY - 40) + 13.5}
+                            fontSize="8.5"
+                            fill={b.change >= 0 ? C.green : C.red}
+                            textAnchor="middle"
+                            fontWeight="700"
+                          >
+                            {b.change >= 0 ? "+" : ""}
+                            {fmtNumber(b.change)}%
+                          </text>
+                        </>
+                      )}
+                      <g fontSize="9" fill={C.body} textAnchor="middle">
+                        <text x={cx} y="273">
+                          {b.lines[0]}
+                        </text>
+                        <text x={cx} y="289">
+                          {b.lines[1]}
+                        </text>
+                      </g>
+                    </g>
+                  );
+                })}
+              </svg>
+            )}
           </div>
           <table className="mt-auto w-full shrink-0 border-collapse pt-1.5 text-[11.5px]">
             <thead>
@@ -588,7 +658,21 @@ export function FinancialsOverview({
           </h2>
           <div className="flex min-h-0 flex-1 flex-col gap-3">
             <div className="flex min-h-0 flex-1 items-center justify-center">
-              <svg viewBox="0 0 180 180" className="aspect-square h-full max-h-[220px] w-auto max-w-[220px] shrink-0">
+              <svg
+                viewBox="0 0 180 180"
+                preserveAspectRatio="xMidYMid meet"
+                className="aspect-square h-full max-h-[220px] w-auto max-w-[220px] shrink-0"
+                style={
+                  expanded
+                    ? {
+                        width: 180 * factor,
+                        height: 180 * factor,
+                        maxWidth: "100%",
+                        maxHeight: "none",
+                      }
+                    : undefined
+                }
+              >
                 <circle cx="90" cy="90" r="64" fill="none" stroke={C.blueLight} strokeWidth="34" />
                 {assetBase > 0 && (
                   <circle

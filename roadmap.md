@@ -1,3 +1,9 @@
+# Larger report chart and text sizing
+- [x] Correct expanded chart geometry and apply one bounded report-body factor while preserving normal hosts, tabs, header and PDF.
+- [x] Add resize, sizing, normal-view and chart-shape regressions; run code checks without browser/sign-in/screenshots.
+- [x] Report chart inventory, cause, changes, results and visual verification limits.
+- Verification: 199 checks passed (123 shared report including 39 new sizing checks, 27 one-buyer and 49 verification). Automatic TypeScript/build, focused/new-file and edited-line lint, scoped formatting and whitespace checks pass. Geometry/DOM coverage includes 1920/1440/1280/1024/390, EN/TH and light/dark inputs, resize, normal fitting, fixed tabs/header, circular SVG and print switching. This is not rendered visual coverage: no sign-in, browser checks, screenshots or database/package changes. Owner must check actual clipping/overlap, every report/theme/viewport and PDF appearance.
+
 # Control My Company client footer
 - [x] Move assigned client labels to the open header and removal to its existing menu; retain unassigned Assign and black-card crowns across all tabs/views.
 - [x] Run TypeScript, automatic code checks and relevant regressions without sign-in/browser/screenshots; save and report.

@@ -180,7 +180,7 @@ describe("Touch tablet report contract", () => {
     click(host.querySelector('[role="tab"][aria-selected="false"]')!);
     expect(ctx.onTab).toHaveBeenCalledWith("position");
   });
-  it("expanded statements contain only statements and remarks, preserve the selected tab and fit hint", () => {
+  it("expanded statements contain only statements and remarks, preserve the selected tab without shrinking the report body", () => {
     act(() =>
       root.render(
         <TouchReportContext.Provider value={{ ...context(vi.fn(), true), tab: "cash-flow" }}>
@@ -196,8 +196,8 @@ describe("Touch tablet report contract", () => {
     expect(host.textContent).not.toContain("Registration and directors");
     expect(host.querySelector('[data-active="true"]')?.textContent).toContain("Cash Flow");
     expect(host.textContent).toContain("Whole report");
-    expect(host.textContent).toContain("pinch to zoom");
-    expect(host.querySelector(".rs-body")?.getAttribute("style")).toContain("scale(0.673");
+    expect(host.querySelector(".rs-body")?.getAttribute("style")).not.toContain("scale(");
+    expect(host.querySelector(".rs-body")?.getAttribute("data-report-expanded")).toBe("true");
   });
   it("short expanded statements stay at 100% instead of shrinking a 1040px canvas", () => {
     vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockReturnValue(700);

@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import type { VerificationState } from "@/lib/company-verification";
 import { VerificationReport } from "./report";
 import { ReportScroll } from "@/components/reports/report-scroll";
+import { TouchReportContext } from "@/components/reports/touch-report";
 import { VerificationBadge } from "./verification-badge";
 import { VERIFICATION_SAMPLE } from "./sample";
 import { useVerificationCopy, useVerificationDate } from "./copy";
@@ -62,9 +63,19 @@ export function VerificationWindow({
         <div className="cv-window-body">
           <div className="cv-window-tabs" ref={setTabsHost} />
           <div className="cv-window-report">
-            <ReportScroll>
-              <VerificationReport state={data} sample={sample} tabsHost={tabsHost} />
-            </ReportScroll>
+            <TouchReportContext.Provider
+              value={{
+                enabled: false,
+                expanded: true,
+                tab: "income",
+                onExpand: () => {},
+                onTab: () => {},
+              }}
+            >
+              <ReportScroll>
+                <VerificationReport state={data} sample={sample} tabsHost={tabsHost} />
+              </ReportScroll>
+            </TouchReportContext.Provider>
             <div className="cv-watermark" aria-hidden="true">
               <div>
                 {Array.from({ length: 45 }, (_, i) => (

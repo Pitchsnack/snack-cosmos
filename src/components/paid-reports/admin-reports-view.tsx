@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { getReportsHub } from "@/lib/reports-hub.functions";
 import { CompanyVerificationPage } from "@/components/company-verification/page";
 import { HubReport } from "@/components/reports/hub-report";
+import { TouchReportContext } from "@/components/reports/touch-report";
 import {
   PAID_NAMES,
   PAID_ORDER,
@@ -199,17 +200,27 @@ export function AdminReportsView({
                     Download PDF
                   </Button>
                 </div>
-                <div className="reports-hub" data-mode="admin">
-                  {key === "verification" ? (
-                    <CompanyVerificationPage company={c.startupId} embedded />
-                  ) : hub.isPending ? (
-                    <p className="hub-empty">Loading report…</p>
-                  ) : hub.data && row ? (
-                    <HubReport key={`${key}-${c.dbd.at}`} hub={hub.data} row={row} />
-                  ) : (
-                    <p className="hub-empty">This report is not available yet.</p>
-                  )}
-                </div>
+                <TouchReportContext.Provider
+                  value={{
+                    enabled: false,
+                    expanded: true,
+                    tab: "income",
+                    onExpand: () => {},
+                    onTab: () => {},
+                  }}
+                >
+                  <div className="reports-hub" data-mode="admin">
+                    {key === "verification" ? (
+                      <CompanyVerificationPage company={c.startupId} embedded />
+                    ) : hub.isPending ? (
+                      <p className="hub-empty">Loading report…</p>
+                    ) : hub.data && row ? (
+                      <HubReport key={`${key}-${c.dbd.at}`} hub={hub.data} row={row} />
+                    ) : (
+                      <p className="hub-empty">This report is not available yet.</p>
+                    )}
+                  </div>
+                </TouchReportContext.Provider>
               </>
             )}
           </div>

@@ -5,7 +5,12 @@ import { MoveHorizontal } from "lucide-react";
 import { useTranslation } from "@/i18n/language";
 import { clickOpensLarger, fitScale } from "@/lib/report-fit";
 import { isReportControl, ReportScaleContext, useTouchReport } from "./touch-report";
-import { DESKTOP_REPORT_QUERY } from "@/components/financials/statement-fit";
+import {
+  ReportGrowthContext,
+  useExpandedReportSizing,
+  useReportPrint,
+} from "./expanded-report-sizing";
+import "@/styles/reports-expanded.css";
 
 /** Legacy fitted width for touch tablets and narrow report hosts. */
 export const REPORT_MIN_WIDTH = 1040;
@@ -41,6 +46,8 @@ export function ReportScroll({
   });
   const [st, setSt] = useState({ more: false, left: false, right: false });
   const down = useRef<{ x: number; y: number } | null>(null);
+  const growth = useExpandedReportSizing(body, touch.expanded);
+  const printing = useReportPrint();
   const update = useCallback(() => {
     const el = ref.current,
       b = body.current;
@@ -50,10 +57,7 @@ export function ReportScroll({
       !window.matchMedia("(hover: none) and (pointer: coarse)").matches &&
       window.matchMedia("(min-width: 1000px)").matches &&
       !!wrap.current?.closest('.reports-hub:not([data-mode="admin"]) .hub-report');
-    if (
-      desktopFlow ||
-      (touch.expanded && !touch.enabled && window.matchMedia(DESKTOP_REPORT_QUERY).matches)
-    ) {
+    if (desktopFlow || touch.expanded) {
       b.style.width = "";
       if (wrap.current) wrap.current.dataset["desktopFlow"] = desktopFlow ? "true" : "false";
       setFit((f) => (f.on ? { on: false, scale: 1, w: 0, h: 0 } : f));
@@ -61,22 +65,6 @@ export function ReportScroll({
       return;
     }
     if (wrap.current) delete wrap.current.dataset["desktopFlow"];
-    const wholeStatement = touch.enabled && touch.expanded && !!b.querySelector(".statement-table");
-    if (wholeStatement) {
-      // Fit the compact statement's natural width; short statements stay at full size.
-      b.style.width = "";
-      const full = Math.max(el.clientWidth, b.scrollWidth);
-      b.style.width = `${full}px`;
-      const scale = fitScale(el.clientWidth, full),
-        h = b.offsetHeight;
-      setFit((f) =>
-        f.on && f.scale === scale && f.w === full && f.h === h
-          ? f
-          : { on: true, scale, w: full, h },
-      );
-      setSt((s) => (s.more ? { more: false, left: false, right: false } : s));
-      return;
-    }
     if (expandFor(wrap.current)) {
       const box = el.clientWidth;
       if (box >= REPORT_MIN_WIDTH) {
@@ -191,9 +179,13 @@ export function ReportScroll({
                 scaled ? { transform: `scale(${fit.scale})`, transformOrigin: "0 0" } : undefined
               }
             >
-              <ReportScaleContext.Provider value={fit.scale}>
-                {children}
-              </ReportScaleContext.Provider>
+              <ReportGrowthContext.Provider
+                value={{ expanded: touch.expanded && !printing, factor: printing ? 1 : growth }}
+              >
+                <ReportScaleContext.Provider value={fit.scale}>
+                  {children}
+                </ReportScaleContext.Provider>
+              </ReportGrowthContext.Provider>
             </div>
           </div>
         </div>

@@ -1,5 +1,6 @@
 import { Fragment, useLayoutEffect, useRef, useState } from "react";
 import { useTouchReport } from "@/components/reports/touch-report";
+import { useReportGrowth } from "@/components/reports/expanded-report-sizing";
 import {
   chooseStatementFit,
   DESKTOP_REPORT_QUERY,
@@ -30,6 +31,7 @@ export function StatementTable({
   onFit?: (key: string, scale: number) => void;
 }) {
   const touch = useTouchReport();
+  const growth = useReportGrowth();
   const wrap = useRef<HTMLDivElement>(null);
   const tableRef = useRef<HTMLTableElement>(null);
   const [scroll, setScroll] = useState({ on: false, left: false, right: false, label: 0 });
@@ -71,7 +73,12 @@ export function StatementTable({
   }, [yearsKey, touch.expanded]);
   const [fit, setFit] = useState<{ scale: number; width: number; height: number } | null>(null);
   useLayoutEffect(() => {
-    if (!touch.expanded || touch.enabled || !window.matchMedia(DESKTOP_REPORT_QUERY).matches) {
+    if (
+      growth.expanded ||
+      !touch.expanded ||
+      touch.enabled ||
+      !window.matchMedia(DESKTOP_REPORT_QUERY).matches
+    ) {
       setFit(null);
       return;
     }
@@ -115,7 +122,7 @@ export function StatementTable({
       delete table.dataset["statementFit"];
       table.style.width = "";
     };
-  }, [touch.expanded, touch.enabled, years, items, rows, sections, fitKey, onFit]);
+  }, [growth.expanded, touch.expanded, touch.enabled, years, items, rows, sections, fitKey, onFit]);
   const byKey = new Map<string, StatementItem>();
   for (const it of items) byKey.set(`${it.item_code}:${it.fiscal_year}`, it);
 
