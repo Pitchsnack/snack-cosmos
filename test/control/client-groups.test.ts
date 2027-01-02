@@ -66,7 +66,7 @@ describe("Control first-profile clients", () => {
       }).map((p) => p.id),
     ).toEqual(["fund", "food", "legal"]);
   });
-  it("No client yet returns only unlinked profiles", () => {
+  it("No client returns only unlinked profiles", () => {
     expect(
       selectedProfiles(rows, buildClientGroups(rows, []), {
         ...EMPTY_CHOICE,
@@ -75,7 +75,7 @@ describe("Control first-profile clients", () => {
       }).map((p) => p.id),
     ).toEqual(["empty"]);
   });
-  it("No client yet counts businesses, investors and advisors that have no client", () => {
+  it("No client counts businesses, investors and advisors that have no client", () => {
     const none = [
       profile("a", "seller"),
       profile("b", "seller"),

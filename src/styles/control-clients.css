@@ -364,6 +364,9 @@
 .control-card-footer .control-client-actions > .control-amber-chip {
   display: none;
 }
+.control-card-footer .control-client-actions > button {
+  flex: none;
+}
 .control-card-footer .standard-card-toggle {
   flex-shrink: 0;
   font-size: 11px;
@@ -379,6 +382,25 @@
 .control-client-root-tag {
   font-size: 11px;
   color: var(--muted-foreground);
+}
+.control-company .er-stealth-card .control-client-root-tag {
+  position: relative;
+  background: #232937;
+  color: #d5dae4;
+}
+.control-company .er-stealth-card .control-client-root-tag::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 1px solid #3a4252;
+  pointer-events: none;
+}
+/* Control's locked card geometry; the shared marketplace card remains unchanged. */
+.control-company .standard-card:not(.standard-card-open) {
+  height: 452px;
+}
+.control-company [data-card-tabs] {
+  height: 60px;
 }
 @media (max-width: 600px) {
   .control-group-heading {
@@ -807,6 +829,8 @@
   }
   .control-company .company-scroll-list {
     padding: 14px;
+    /* Keep the shared 416px column while its card measures 375px. */
+    padding-inline: 13px;
   }
   .control-two-columns {
     min-height: 0;

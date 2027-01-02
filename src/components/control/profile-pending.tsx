@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 /**
  * A card, List row or panel whose details are not here: a grey shape of the same
  * size while they load, and a message with Retry once loading ended without them.
- * 451.19px is the fixed closed card (standard-browse-card.css), 58px its folder
+ * 452px is Control's fixed closed card, 60px its folder
  * tabs and 96px the List row (browse-list.css).
  */
 export function ProfilePending({
@@ -28,7 +28,7 @@ export function ProfilePending({
         className={cn(
           "box-border flex items-center justify-center gap-3 rounded-[14px] border border-dashed border-border bg-card p-4 text-center text-sm text-muted-foreground",
           shape === "card"
-            ? "mt-[58px] h-[451.19px] flex-col"
+            ? "mt-[60px] h-[452px] flex-col"
             : shape === "row"
               ? "h-[96px]"
               : "min-h-[220px] flex-col",
@@ -43,10 +43,10 @@ export function ProfilePending({
   if (shape === "card")
     return (
       <div data-profile-placeholder="card" aria-hidden>
-        <div className="relative h-[58px]">
-          <Skeleton className="absolute bottom-0 left-0 h-[58px] w-[56%] rounded-b-none rounded-t-[12px]" />
+        <div className="relative h-[60px]" data-card-tabs>
+          <Skeleton className="absolute bottom-0 left-0 h-[60px] w-[56%] rounded-b-none rounded-t-[12px]" />
         </div>
-        <Skeleton className="h-[451.19px] rounded-[14px] rounded-tl-none" />
+        <Skeleton className="h-[452px] rounded-[14px] rounded-tl-none" />
       </div>
     );
   return (

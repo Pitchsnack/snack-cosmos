@@ -70,7 +70,7 @@ export function StandardBrowseCard({ title, subtitle, refNo, place, description,
     fit();
     document.fonts?.ready.then(fit);
     return () => observer.disconnect();
-  }, [expanded, title, subtitle, description, language]);
+  }, [expanded, title, subtitle, description, language, afterName, ownerExtras?.afterName]);
   const statusLabel = status === 'approved' ? 'NDA approved' : status === 'requested' ? 'NDA requested' : ndaBadges ? 'Required NDA' : 'Name hidden';
   const StatusIcon = status === 'approved' ? LockOpen : status === 'requested' ? Clock : ndaBadges ? (sealed ? Crown : Lock) : EyeOff;
   const statusTip = newDays != null ? `${t(statusLabel)} · ${t('New, listed')} ${newDays} ${t(newDays === 1 ? 'day ago' : 'days ago')}` : t(statusLabel);
@@ -128,7 +128,7 @@ export function StandardBrowseCard({ title, subtitle, refNo, place, description,
       </div>
       {expanded && <div inert={sealedContent ? true : undefined} aria-hidden={sealedContent ? true : undefined} className="standard-card-more">{tag}{more}</div>}
       <div inert={sealedContent ? true : undefined} aria-hidden={sealedContent ? true : undefined} className={cn("standard-card-foot", ownerExtras && "control-card-footer")}>
-          {sealed && <InvestorPrescreeningPill />}
+            {sealed && <InvestorPrescreeningPill crownOnly={!!ownerExtras?.footer} />}
         {ownerExtras?.footer}
         {!sealed && !ownerStatus && (lastLogin || footerDate) && <span className="standard-card-last-login" title={lastLoginTooltip}>{lastLogin ? <><LogIn aria-hidden />{t(LAST_LOGIN_LABEL[lastLogin])}</> : footerDate}</span>}
         <Button variant="unstyled" size="unstyled" className="standard-card-toggle" aria-expanded={expanded} aria-controls={id} onClick={() => setExpanded((v) => !v)}>{t(expanded ? 'Show less' : 'Show more')}<ChevronDown aria-hidden /></Button>

@@ -34,7 +34,7 @@ async def main():
      if mode=='split': await page.get_by_role('tab',name='Split view',exact=True).click()
      if mode=='grouped':
       await sort.click();await page.get_by_role('option',name='Group by client',exact=True).click()
-      bar=page.get_by_role('button',name=re.compile('^No client yet [0-9]+'))
+      bar=page.get_by_role('button',name=re.compile('^No client [0-9]+'))
       await expect(bar).to_be_visible()
       if await bar.get_attribute('aria-expanded')!='true': await bar.click()
      right=page.get_by_role('region',name='Profile details',exact=True)
@@ -87,7 +87,7 @@ async def main():
       await shell.get_by_role('tab',name='Listing view',exact=True).click()
     if role=='Buyer':
      await page.get_by_role('tab',name='Grid view',exact=True).click()
-     bar=page.get_by_role('button',name=re.compile('^No client yet [0-9]+'))
+     bar=page.get_by_role('button',name=re.compile('^No client [0-9]+'))
      if await bar.get_attribute('aria-expanded')!='true': await bar.click()
      await page.locator('[data-client-profile]').first.get_by_role('heading',level=3).click()
      dialog=page.get_by_role('dialog')

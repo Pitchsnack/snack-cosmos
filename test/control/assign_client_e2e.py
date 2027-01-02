@@ -161,8 +161,8 @@ async def run_control():
             await grid_btn.click()
             await page.wait_for_timeout(500)
 
-            # Expand "No client yet" group
-            await expand_group(page, "No client yet")
+            # Expand "No client" group
+            await expand_group(page, "No client")
 
             # STEP 1: Card button
             alpha_btn = page.locator(f'[data-client-action="{ALPHA_ID}"]')
@@ -436,7 +436,7 @@ async def run_control():
             await dialog.get_by_role("button", name="Done", exact=True).click()
             await dialog.wait_for(state="hidden", timeout=10000)
             await page.wait_for_timeout(1200)
-            await expand_group(page, "No client yet")
+            await expand_group(page, "No client")
             beta_after = page.locator(f'#client-group-none [data-client-action="{BETA_ID}"]')
             await beta_after.wait_for(state="visible", timeout=20000)
             await beta_after.scroll_into_view_if_needed()
@@ -498,7 +498,7 @@ async def run_control():
                     await route.continue_()
 
             await page.route("**/_serverFn/**", fail_assign)
-            await expand_group(page, "No client yet")
+            await expand_group(page, "No client")
             await page.locator(f'[data-client-action="{BETA_ID}"]').click()
             await dialog.wait_for(state="visible")
             await dialog.locator(".control-portfolio-list button").filter(has_text="TEST · Client 01").first.click()
@@ -564,7 +564,7 @@ async def run_control():
             # STEP 14: Thai (steps 2-4 and 6 on Gamma Co)
             await ensure_lang(page, "th")
             await page.wait_for_timeout(500)
-            await expand_group(page, "ยังไม่มีลูกค้า")
+            await expand_group(page, "ไม่มีลูกค้า")
             gamma_btn = page.locator(f'[data-client-action="{GAMMA_ID}"]')
             await gamma_btn.scroll_into_view_if_needed()
             await gamma_btn.click()
@@ -603,7 +603,7 @@ async def run_control():
             await switch_persona(page, "Buyer")
             await page.get_by_role("tab", name="Grid view").first.click()
             await page.wait_for_timeout(500)
-            await expand_group(page, "No client yet")
+            await expand_group(page, "No client")
             buyer_btn = page.locator(f'[data-client-action="{BUYER_ID}"]')
             await buyer_btn.scroll_into_view_if_needed()
             await buyer_btn.click()
@@ -621,7 +621,7 @@ async def run_control():
             await switch_persona(page, "Advisor")
             await page.get_by_role("tab", name="Grid view").first.click()
             await page.wait_for_timeout(500)
-            await expand_group(page, "No client yet")
+            await expand_group(page, "No client")
             adv_btn = page.locator(f'[data-client-action="{ADVISOR_ID}"]')
             await adv_btn.scroll_into_view_if_needed()
             await adv_btn.click()

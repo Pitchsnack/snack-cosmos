@@ -254,11 +254,11 @@ describe("Control My Company profile details", () => {
     state.listStartups.mockImplementation(never);
     await render("seller");
     const height = /\.standard-card:not\(\.standard-card-open\)\s*\{\s*height:\s*([\d.]+px)/.exec(
-      readFileSync("src/styles/standard-browse-card.css", "utf8"),
+      readFileSync("src/styles/control-clients.css", "utf8"),
     )?.[1];
-    expect(height).toBe("451.19px");
+    expect(height).toBe("452px");
     const [tabs, body] = [...(placeholders()[0]?.children ?? [])];
-    expect(tabs?.className).toContain("h-[58px]");
+    expect(tabs?.className).toContain("h-[60px]");
     expect(body?.className).toContain(`h-[${height}]`);
   });
 

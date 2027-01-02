@@ -430,7 +430,7 @@ function useOwnCard(p: BuyerProfile, org: BuyerOrg, supplied?: Data) {
 export function BuyerFolderCard({ p, org, d, view, onView, privateBody, onSelect }: { p: BuyerProfile; org: BuyerOrg; d?: Data; view: View; onView: (v: View) => void; privateBody?: React.ReactNode; onSelect?: () => void }) {
   return (
     <div>
-      <div role="tablist" className="relative z-10 h-[58px]">
+      <div role="tablist" data-card-tabs className="relative z-10 h-[58px]">
         <FolderTab side="left" active={view === "public"} icon={<Eye className="h-4 w-4 shrink-0" />} title={setupText("Listing view")} sub={setupText("Seller preview")} open tone="indigo" onClick={() => onView("public")} />
         <FolderTab side="right" active={view === "private"} icon={<Lock className="h-4 w-4 shrink-0" />} title={setupText("Exclusive view")} sub={setupText("Shared after NDA")} open tone="green" onClick={() => onView("private")} />
       </div>

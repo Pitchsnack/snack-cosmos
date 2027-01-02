@@ -116,12 +116,24 @@ it("puts the only pre-screening pill in the footer, retaining cover notes and Sh
 
 it("retains Control footer actions alongside the moved pill", async () => {
   await renderCard(true, true);
+  const pill = host.querySelector<HTMLButtonElement>(".er-prescreening-pill");
+  expect(pill?.className).toContain("er-prescreening-crown");
+  expect(pill?.getAttribute("aria-label")).toBe("Investor pre-screening");
+  expect(pill?.querySelector("span")?.className).toContain("sr-only");
   const action = Array.from(
     host.querySelectorAll<HTMLButtonElement>(".standard-card-foot button"),
   ).find((b) => b.textContent === "Edit information");
   if (!action) throw new Error("Missing Edit information");
   await act(async () => action.click());
   expect(opened).toHaveBeenCalledTimes(1);
+});
+
+it("keeps the full pill when a black card has no Control footer actions", async () => {
+  await renderCard(true);
+  const pill = host.querySelector<HTMLButtonElement>(".er-prescreening-pill");
+  expect(pill?.className).not.toContain("er-prescreening-crown");
+  expect(pill?.getAttribute("aria-label")).toBeNull();
+  expect(pill?.querySelector("span")?.className ?? "").not.toContain("sr-only");
 });
 
 it("leaves ordinary cards without a pre-screening pill and retains their last-seen footer", async () => {

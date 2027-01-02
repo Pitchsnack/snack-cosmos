@@ -257,13 +257,13 @@ export function ControlCompany({ kind }: { kind: ClientKind }) {
   };
   const actions = (p: ClientProfile) => (
     <div className="control-client-actions">
-      <span className={rootKey(p) ? "control-client-root-tag" : "control-amber-chip"}>
-        {isClientRoot(p)
-          ? c("★ Client profile", "★ โปรไฟล์หลักของลูกค้า")
-          : !rootKey(p)
-            ? c("No client yet", "ยังไม่มีลูกค้า")
+      {rootKey(p) ? (
+        <span className="control-client-root-tag">
+          {isClientRoot(p)
+            ? c("★ Client profile", "★ โปรไฟล์หลักของลูกค้า")
             : (d.groups.find((g) => g.key === rootKey(p))?.root.name ?? "")}
-      </span>
+        </span>
+      ) : null}
       {!rootKey(p) ? (
         <Button
           data-client-action={p.id}
@@ -295,11 +295,7 @@ export function ControlCompany({ kind }: { kind: ClientKind }) {
             mode === "list"
               ? null
               : {
-                  afterName: !rootKey(p) ? (
-                    <span className="control-amber-chip">
-                      {c("No client yet", "ยังไม่มีลูกค้า")}
-                    </span>
-                  ) : null,
+                  afterName: null,
                   footer: actions(p),
                 }
           }
@@ -343,7 +339,7 @@ export function ControlCompany({ kind }: { kind: ClientKind }) {
             ) : (
               <>
                 {
-                  <div role="tablist" className="relative z-10 h-[58px]">
+                  <div role="tablist" data-card-tabs className="relative z-10 h-[58px]">
                     <FolderTab
                       side="left"
                       active={viewFor(p.id) === "public"}
@@ -543,7 +539,7 @@ export function ControlCompany({ kind }: { kind: ClientKind }) {
     ) : (
       <div className="space-y-2">
         {sections.missing.length > 0 &&
-          group("none", c("No client yet", "ยังไม่มีลูกค้า"), sections.missing)}
+          group("none", c("No client", "ไม่มีลูกค้า"), sections.missing)}
         {sections.many.map((g) => group(g.key, g.root.name, g.profiles, g))}
         {sections.other.length > 0 && group("other", c("Other", "อื่น ๆ"), sections.other)}
       </div>
@@ -768,8 +764,7 @@ export function ControlCompany({ kind }: { kind: ClientKind }) {
                 <SelectContent>
                   <SelectItem value="all">{c("All statuses", "ทุกสถานะ")}</SelectItem>
                   <SelectItem value="none">
-                    {c("No client yet", "ยังไม่มีลูกค้า")} (
-                    {profiles.filter((p) => !rootKey(p)).length})
+                    {c("No client", "ไม่มีลูกค้า")} ({profiles.filter((p) => !rootKey(p)).length})
                   </SelectItem>
                   <SelectItem value="live">{c("Live", "เผยแพร่แล้ว")}</SelectItem>
                   <SelectItem value="draft">{c("Not live", "ยังไม่เผยแพร่")}</SelectItem>
@@ -860,8 +855,7 @@ export function ControlCompany({ kind }: { kind: ClientKind }) {
                             ?.scrollIntoView({ block: "start" });
                         }}
                       >
-                        ⚠ {sections.missing.length}{" "}
-                        {c("without a client", "รายการที่ยังไม่มีลูกค้า")}
+                        ⚠ {sections.missing.length} {c("without a client", "รายการที่ไม่มีลูกค้า")}
                       </button>
                     </>
                   )}

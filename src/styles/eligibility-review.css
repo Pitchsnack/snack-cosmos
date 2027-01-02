@@ -185,6 +185,12 @@
   font-size: 11px;
   line-height: 18px;
 }
+.er-stealth-card .standard-card-foot .er-prescreening-pill.er-prescreening-crown {
+  width: 34px;
+  flex: 0 0 34px;
+  padding: 1px 0;
+  justify-content: center;
+}
 .er-stealth-card .standard-card-foot .standard-card-toggle {
   margin-left: auto;
 }

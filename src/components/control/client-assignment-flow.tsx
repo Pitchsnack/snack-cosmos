@@ -273,8 +273,8 @@ export function ClientAssignmentFlow({
           : step === "completed"
             ? message
             : c(
-                "Tick other businesses with no client yet. They join the same client.",
-                "เลือกธุรกิจที่ยังไม่มีลูกค้า เพื่อเพิ่มเข้าพอร์ตเดียวกัน",
+                "Tick other businesses with no client. They join the same client.",
+                "เลือกธุรกิจที่ไม่มีลูกค้า เพื่อเพิ่มเข้าพอร์ตเดียวกัน",
               );
   return (
     <Dialog
@@ -370,14 +370,14 @@ export function ClientAssignmentFlow({
                 <dd>
                   {step === "remove"
                     ? profiles.find((p) => key(p) === rootKey(removing))?.name
-                    : c("No client yet", "ยังไม่มีลูกค้า")}
+                    : c("No client", "ไม่มีลูกค้า")}
                 </dd>
               </div>
               <div>
                 <dt>{c("To", "ไปยัง")}</dt>
                 <dd>
                   {step === "remove"
-                    ? c("No client yet", "ยังไม่มีลูกค้า")
+                    ? c("No client", "ไม่มีลูกค้า")
                     : target === "new"
                       ? c(`New client: ${picking.name}`, `ลูกค้าใหม่: ${picking.name}`)
                       : destination?.name}
@@ -467,7 +467,7 @@ export function ClientAssignmentFlow({
         )}
         {step === "more" && (
           <>
-            {searchBox(c("Search businesses with no client", "ค้นหาธุรกิจที่ยังไม่มีลูกค้า"))}
+            {searchBox(c("Search businesses with no client", "ค้นหาธุรกิจที่ไม่มีลูกค้า"))}
             <div className="control-portfolio-list">
               {unassigned.filter(matches).map((p) => (
                 <label key={key(p)}>
@@ -487,7 +487,7 @@ export function ClientAssignmentFlow({
             <p>
               {c(
                 `${selected.length} businesses ticked · ${unassigned.length} left without a client`,
-                `เลือกแล้ว ${selected.length} · เหลือที่ยังไม่มีลูกค้า ${unassigned.length}`,
+                `เลือกแล้ว ${selected.length} · เหลือที่ไม่มีลูกค้า ${unassigned.length}`,
               )}
             </p>
           </>

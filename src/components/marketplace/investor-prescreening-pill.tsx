@@ -2,9 +2,10 @@ import { useId, useState } from "react";
 import { Crown } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useTranslation } from "@/i18n/language";
+import { cn } from "@/lib/utils";
 
 /** Portalled so the explanation is never clipped by the card's existing outline. */
-export function InvestorPrescreeningPill() {
+export function InvestorPrescreeningPill({ crownOnly = false }: { crownOnly?: boolean }) {
   const { language } = useTranslation();
   const th = language === "th";
   const title = th ? "การคัดกรองนักลงทุนล่วงหน้า" : "Investor pre-screening";
@@ -15,7 +16,8 @@ export function InvestorPrescreeningPill() {
       <PopoverTrigger asChild>
         <button
           type="button"
-          className="er-pill er-prescreening-pill"
+          className={cn("er-pill er-prescreening-pill", crownOnly && "er-prescreening-crown")}
+          aria-label={crownOnly ? title : undefined}
           aria-describedby={open ? id : undefined}
           onPointerEnter={(e) => {
             if (e.pointerType === "mouse") setOpen(true);
@@ -31,7 +33,7 @@ export function InvestorPrescreeningPill() {
           onPointerDown={(e) => e.stopPropagation()}
         >
           <Crown aria-hidden />
-          <span>{title}</span>
+          <span className={crownOnly ? "sr-only" : undefined}>{title}</span>
         </button>
       </PopoverTrigger>
       <PopoverContent

@@ -268,7 +268,7 @@ export function BusinessCard({ s, view, onView, onSelect }: { s: StartupListItem
   const tier1 = !!useEligibilityMark(row?.ref_no);
   return (
     <div className={tier1 ? "er-tier1-tabs" : undefined}>
-      <div role="tablist" className="relative z-10 h-[58px]">
+      <div role="tablist" data-card-tabs className="relative z-10 h-[58px]">
         <FolderTab side="left" active={v === "public"} icon={<Eye className="h-4 w-4 shrink-0" />} title={tr("Listing view")} sub={tr("Buyer preview")} open={selected} tone="indigo" onClick={() => pick("public")} />
         <FolderTab side="right" active={v === "private"} icon={<Lock className="h-4 w-4 shrink-0" />} title={tr("Exclusive view")} sub={tr("Shared after NDA")} open={selected} tone="green" onClick={() => pick("private")} />
       </div>

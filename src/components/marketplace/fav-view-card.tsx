@@ -73,6 +73,7 @@ export function FavViewCard({
     >
       <div
         role="tablist"
+        data-card-tabs
         aria-label={`${t("Views of")} ${name}`}
         onKeyDown={onKey}
         className="standard-watch-tabs relative z-10 h-[58px]"

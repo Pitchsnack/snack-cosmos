@@ -113,7 +113,7 @@ export function ClientControls() {
           ? c("Everyone", "ทุกคน")
           : (d.members.find((m) => m.id === next.memberId)?.name ?? c("My clients", "ลูกค้าของฉัน"))
         : next.clientMode === "none"
-          ? c("No client yet", "ยังไม่มีลูกค้า")
+          ? c("No client", "ไม่มีลูกค้า")
           : next.clientMode === "all"
             ? c("All clients", "ลูกค้าทั้งหมด")
             : (d.groups.find((g) => g.root.kind === next.clientKind && g.root.id === next.clientId)
@@ -134,7 +134,7 @@ export function ClientControls() {
               <small>{c("Client", "ลูกค้า")}</small>
               <b>
                 {d.choice.clientMode === "none"
-                  ? c("No client yet", "ยังไม่มีลูกค้า")
+                  ? c("No client", "ไม่มีลูกค้า")
                   : (chosen?.root.name ?? c("All clients", "ลูกค้าทั้งหมด"))}
               </b>
             </span>
@@ -183,7 +183,7 @@ export function ClientControls() {
                 onSelect={() => void pick({ clientMode: "none", clientId: null, clientKind: null })}
               >
                 <div data-client-none>
-                  <b>{c("No client yet", "ยังไม่มีลูกค้า")}</b>
+                  <b>{c("No client", "ไม่มีลูกค้า")}</b>
                   <KindCounts profiles={unassignedProfiles(d.profiles)} c={c} />
                 </div>
               </CommandItem>

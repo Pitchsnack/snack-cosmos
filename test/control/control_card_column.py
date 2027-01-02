@@ -1,4 +1,4 @@
-"""Live layout lock: Control My Company card column stays 416px in Profiles and Split.
+"""Live layout lock: Control My Company cards stay 375px in Profiles and Split.
 
 Run against the dev server while signed in as a Control account. Fails when any change
 alters the card column width, cuts the card's "Exclusive view" tab label or squeezes the card.
@@ -10,6 +10,7 @@ from lovable_playwright_defaults import signed_in_context
 OUT=Path('/tmp/browser/card-column/screenshots');OUT.mkdir(parents=True,exist_ok=True)
 expect.set_options(timeout=15000)
 COLUMN=416
+CARD=375
 MEASURE="""()=>{
  const layout=document.querySelector('.control-company .company-scroll-layout');
  const left=layout.children[0],right=layout.children[1];
@@ -47,7 +48,7 @@ async def main():
     if mode=='split': await page.get_by_role('tab',name='Split view',exact=True).click()
     if mode=='grouped':
      await sort.click();await page.get_by_role('option',name='Group by client',exact=True).click()
-     bar=page.get_by_role('button',name=re.compile('^No client yet [0-9]+'))
+     bar=page.get_by_role('button',name=re.compile('^No client [0-9]+'))
      await expect(bar).to_be_visible()
      if await bar.get_attribute('aria-expanded')!='true': await bar.click()
     card=left.locator('[data-company-selected="true"]')
@@ -59,6 +60,7 @@ async def main():
      await expect(card.get_by_role('tab',name=re.compile('^Exclusive view'))).to_be_visible()
      g=await page.evaluate(MEASURE)
      assert abs(g['left']-COLUMN)<=0.5,(mode,width,'card column must be 416px',g)
+     assert abs(g['card']-CARD)<=0.5,(mode,width,'card must be 375px',g)
      assert g['right']>g['left'],(mode,width,'panel takes the rest',g)
      assert g['card']>=g['inner']-1,(mode,width,'card squeezed inside its column',g)
      labels=[t['text'] for t in g['tabs']]

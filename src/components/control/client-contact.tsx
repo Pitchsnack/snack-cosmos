@@ -31,8 +31,8 @@ export function ClientContact({
         <>
           <p>
             {c(
-              "This profile has no client yet, so there's no contact to show.",
-              "โปรไฟล์นี้ยังไม่มีลูกค้า จึงยังไม่มีข้อมูลติดต่อ",
+              "This profile has no client, so there's no contact to show.",
+              "โปรไฟล์นี้ไม่มีลูกค้า จึงยังไม่มีข้อมูลติดต่อ",
             )}
           </p>
           <Button variant="outline" className="control-assign-button" onClick={onAssign}>

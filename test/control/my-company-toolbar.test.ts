@@ -14,6 +14,10 @@ describe("Control toolbar integration boundaries", () => {
     expect(css).toContain("background: var(--control-toolbar-navy)");
     expect(css).toContain("height: 38px");
     expect(css).toContain('.control-company-views [aria-selected="true"]');
+    expect(css).toContain(".control-company .standard-card:not(.standard-card-open)");
+    expect(css).toContain("height: 452px");
+    expect(css).toContain(".control-company [data-card-tabs]");
+    expect(css).toContain("height: 60px");
   });
   it("keeps wrapping and three-column limits scoped to Control", () => {
     const css = readFileSync("src/styles/control-clients.css", "utf8");
@@ -51,6 +55,8 @@ describe("Control toolbar integration boundaries", () => {
     expect(rules.map(([, selector]) => selector?.trim())).toEqual([]);
     const host = readFileSync("src/components/control/control-company.tsx", "utf8");
     expect(host).not.toMatch(/grid-cols-\[minmax\(/);
+    expect(host).not.toContain("columns={CONTROL_CARD_COLUMN_GRID}");
+    expect(css).toContain("padding-inline: 13px");
   });
   it("locks only ungrouped two-column views to the viewport", () => {
     const host = readFileSync("src/components/control/control-company.tsx", "utf8");

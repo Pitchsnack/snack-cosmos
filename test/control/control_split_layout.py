@@ -22,9 +22,9 @@ async def main():
     await expect(page.get_by_role('combobox',name=re.compile('Active workspace:.*role '+role))).to_be_visible()
     await page.get_by_role('tab',name='Split view',exact=True).click()
     bars=page.locator('.control-group-toggle')
-    await expect(bars.filter(has_text='No client yet')).to_be_visible()
-    if await bars.filter(has_text='No client yet').get_attribute('aria-expanded')!='true':
-     await bars.filter(has_text='No client yet').click()
+    await expect(bars.filter(has_text='No client')).to_be_visible()
+    if await bars.filter(has_text='No client').get_attribute('aria-expanded')!='true':
+     await bars.filter(has_text='No client').click()
     left=page.get_by_role('region',name='Profiles',exact=True)
     right=page.get_by_role('region',name='Profile details',exact=True)
     await expect(left.get_by_text('Listing view',exact=True).first).to_be_visible()
@@ -34,7 +34,7 @@ async def main():
     await expect(right.get_by_role('tab')).to_have_count(0)
     dims=await page.locator('.control-split-body').evaluate('(el)=>{let a=el.children[0],b=el.children[1];return {a:a.getBoundingClientRect().top,b:b.getBoundingClientRect().top,ha:a.clientHeight,hb:b.clientHeight,oa:getComputedStyle(a).overflowY,ob:getComputedStyle(b).overflowY}}')
     assert abs(dims['a']-dims['b'])<1 and dims['ha']==dims['hb'] and dims['oa']==dims['ob']=='scroll',dims
-    await expect(right.get_by_text("This profile has no client yet, so there's no contact to show.",exact=True)).to_be_visible()
+    await expect(right.get_by_text("This profile has no client, so there's no contact to show.",exact=True)).to_be_visible()
     await page.screenshot(path=str(OUT/(role.lower()+'-split.png')))
     print(role+' alignment/scroll/contact ok',dims)
     scroll=await page.locator('.control-split-body').evaluate('(e)=>{let a=e.children[0],b=e.children[1];a.scrollTop=100;let before=b.scrollTop;let moved=a.scrollTop;b.scrollTop=50;return {moved,before,leftAfter:a.scrollTop,rightAfter:b.scrollTop}}')

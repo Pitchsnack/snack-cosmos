@@ -1,3 +1,9 @@
+# Control black-card crown and no-client wording
+- [x] Control-only black-card client actions use the 34px crown pill; full pills remain elsewhere, and client-name tags use the specified dark colours without changing their box height.
+- [x] Remove the no-client tag from Control cards, use the freed description space, and change Control wording to “No client” / “ไม่มีลูกค้า” without changing grouping, access or saved data.
+- [x] Lock Control closed cards at 452px, folder tabs at 60px and Split/Profiles cards at 375px while preserving the shared 416px column.
+- Verification: Control suite 229 passed, 1 skipped; pill suite 18 passed; English/Thai Grid, Split and Profiles rendered checks pass at 1280, 1440 and 1669px; column lock passes. Two older rendered scripts retain unrelated stale assertions (buyer-panel tab count and advisor card/box width).
+
 # Speed step 2: safe client picking, then speed
 - [x] Part 1 (safety, saved separately): every Marketplace request names its own Client and Team member; the server checks it before every handler and answers for it or refuses; late answers for an older pick are dropped. No database change.
 - [x] Part 2 (speed): page released after the save without waiting for the full client list; menu/alert readers after the page or 5 s; each pick kept aside for 30 s and dropped on any action; page rebuilt on every pick.

@@ -106,12 +106,12 @@ export function ControlAddProfile({
             ? `เพิ่มลูกค้า ${resultClient.clientName ?? resultClient.profileName} แล้ว: โปรไฟล์นี้เป็นโปรไฟล์หลักของลูกค้า`
             : resultClient?.clientName
               ? `เพิ่ม ${resultClient.profileName} ให้ ${resultClient.clientName} แล้ว`
-              : "เพิ่มในกลุ่มยังไม่มีลูกค้าแล้ว ใช้กำหนดลูกค้าเพื่อจัดกลุ่ม"
+              : "เพิ่มในกลุ่มไม่มีลูกค้าแล้ว ใช้กำหนดลูกค้าเพื่อจัดกลุ่ม"
           : resultClient?.newClient
             ? `Client ${resultClient.clientName ?? resultClient.profileName} added: this ${word} is the client.`
             : resultClient?.clientName
               ? `${resultClient.profileName} added to ${resultClient.clientName}.`
-              : "Added under No client yet. Use Assign to client to group it.",
+              : "Added under No client. Use Assign to client to group it.",
       );
       await navigate({
         to: active === "seller" ? "/my-startups" : "/marketplace/my-company",

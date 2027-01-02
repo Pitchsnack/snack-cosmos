@@ -107,7 +107,7 @@ export function kindCounts(profiles: ClientProfile[]) {
   const n = (kind: ClientKind) => profiles.filter((p) => p.kind === kind).length;
   return { seller: n("seller"), buyer: n("buyer"), advisor: n("advisor") };
 }
-/** Profiles that belong to no client: the Client box's "No client yet" line. */
+/** Profiles that belong to no client: the Client box's "No client" line. */
 export const unassignedProfiles = (profiles: ClientProfile[]) =>
   profiles.filter((p) => !rootKey(p));
 export const EMPTY_CHOICE: ClientChoice = {

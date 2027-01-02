@@ -336,7 +336,7 @@ describe("Control-only workspace UI", () => {
       expect(state.calls).not.toHaveBeenCalled();
     },
   );
-  it("with no client linked, the Client box lists No client yet with its counts", async () => {
+  it("with no client linked, the Client box lists No client with its counts", async () => {
     const profiles = [
       p(1, "seller"),
       p(2, "seller"),
@@ -360,7 +360,7 @@ describe("Control-only workspace UI", () => {
     expect(items).toEqual([
       "+ Add new client",
       "All clients",
-      "No client yet3 businesses · 1 investors · 1 advisors",
+      "No client3 businesses · 1 investors · 1 advisors",
     ]);
   });
   it("the Team member box shows with no team members: Everyone and the Team page note", async () => {
@@ -463,7 +463,7 @@ describe("Control-only workspace UI", () => {
     const h = await render(<ControlCompany kind="seller" />);
     const group = h.querySelector(".control-group-heading.needs-client");
     expect(group?.querySelector(".control-group-avatar")?.textContent).toBe("!");
-    expect(group?.querySelector(".control-group-copy b")?.textContent).toBe("No client yet");
+    expect(group?.querySelector(".control-group-copy b")?.textContent).toBe("No client");
     expect(group?.querySelector(".control-group-copy small")?.textContent).toContain(
       "1 businesses · assign each to a client",
     );
@@ -472,7 +472,7 @@ describe("Control-only workspace UI", () => {
     ).toBe("Needs a client");
     expect(group?.querySelector(".control-not-live-chip")?.textContent).toBe("1 not live");
   });
-  it("opens the first profile's group and warning opens No client yet", async () => {
+  it("opens the first profile's group and warning opens No client", async () => {
     const h = await render(<ControlCompany kind="seller" />);
     expect(h.querySelectorAll(".control-group-heading button[aria-expanded=false]")).toHaveLength(
       1,
@@ -624,10 +624,10 @@ describe("Control-only workspace UI", () => {
       expect(
         h.querySelector('[data-company-selected="true"]')?.getAttribute("data-client-profile"),
       ).toBe(id(30));
-      await open("No client yet");
-      await open("No client yet");
+      await open("No client");
+      await open("No client");
       expect(h.querySelector(".control-client-contact")?.textContent).toContain(
-        "This profile has no client yet, so there's no contact to show.",
+        "This profile has no client, so there's no contact to show.",
       );
     },
   );
@@ -668,7 +668,7 @@ describe("Control-only workspace UI", () => {
       expect(h.querySelectorAll(".control-split-body")).toHaveLength(1);
       expect(h.querySelector("[data-test-panel]")?.getAttribute("data-test-panel")).toBe(id(30));
       expect(h.querySelector(".control-client-contact")?.textContent).toContain(
-        "This profile has no client yet, so there's no contact to show.",
+        "This profile has no client, so there's no contact to show.",
       );
     },
   );
