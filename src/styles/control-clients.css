@@ -786,6 +786,16 @@
   color: #6b7280;
   font-variant-numeric: tabular-nums;
 }
+.control-profile-client-line {
+  font-size: 14px;
+  color: #4b5263;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.control-profile-remove[role="menuitem"] {
+  color: #b42318;
+}
 .control-panel-kind {
   display: flex;
   align-items: center;

@@ -127,8 +127,12 @@ export function StandardBrowseCard({ title, subtitle, refNo, place, description,
         <dl className="standard-card-text-row"><dt>{t(textRow.label)}</dt><dd title={textRow.value ?? undefined}>{textRow.node ?? (textRow.value || t('Not stated'))}</dd></dl>
       </div>
       {expanded && <div inert={sealedContent ? true : undefined} aria-hidden={sealedContent ? true : undefined} className="standard-card-more">{tag}{more}</div>}
-      <div inert={sealedContent ? true : undefined} aria-hidden={sealedContent ? true : undefined} className={cn("standard-card-foot", ownerExtras && "control-card-footer")}>
-            {sealed && <InvestorPrescreeningPill crownOnly={!!ownerExtras?.footer} />}
+        <div
+          inert={sealedContent ? true : undefined}
+          aria-hidden={sealedContent ? true : undefined}
+          className={cn("standard-card-foot", ownerExtras && "control-card-footer")}
+        >
+          {sealed && <InvestorPrescreeningPill crownOnly={!!ownerExtras} />}
         {ownerExtras?.footer}
         {!sealed && !ownerStatus && (lastLogin || footerDate) && <span className="standard-card-last-login" title={lastLoginTooltip}>{lastLogin ? <><LogIn aria-hidden />{t(LAST_LOGIN_LABEL[lastLogin])}</> : footerDate}</span>}
         <Button variant="unstyled" size="unstyled" className="standard-card-toggle" aria-expanded={expanded} aria-controls={id} onClick={() => setExpanded((v) => !v)}>{t(expanded ? 'Show less' : 'Show more')}<ChevronDown aria-hidden /></Button>

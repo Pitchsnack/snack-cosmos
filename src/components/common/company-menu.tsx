@@ -1,7 +1,8 @@
 import { POPUP_HEAD, POPUP_LEFT, POPUP_ACTS } from "@/components/marketplace/popup-close";
 import { setupText } from "@/i18n/language";
 import { useContext, useId, useState } from "react";
-import { CompanyMenuExtra } from "@/components/common/company-menu-extra";
+import { CompanyMenuExtra, CompanyProfileExtras } from "@/components/common/company-menu-extra";
+import { CompanyClientLine } from "./company-profile-extras";
 import { EllipsisVertical, Pencil } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { DeleteDraftDialog, DeleteDraftMenuItem, useDraftDeleteState, type DeleteDraftTarget } from "@/components/common/delete-draft";
@@ -17,6 +18,7 @@ export function CompanyMenu({ name, onEdit, deleteDraft, children, extraKey }: {
 }) {
   const id = useId();
   const extra = useContext(CompanyMenuExtra);
+  const profileExtras = useContext(CompanyProfileExtras);
   const label = name?.trim() || "Company";
   const [delOpen, setDelOpen] = useState(false);
   const delState = useDraftDeleteState(deleteDraft?.kind ?? "startup", deleteDraft?.id ?? "00000000-0000-0000-0000-000000000000", !!deleteDraft);
@@ -37,6 +39,17 @@ export function CompanyMenu({ name, onEdit, deleteDraft, children, extraKey }: {
         {(children || deleteDraft) && <DropdownMenuSeparator className="bg-[#EEF0F3] dark:bg-border" />}
         {deleteDraft && <DeleteDraftMenuItem state={state} onPick={() => setDelOpen(true)} />}
         {children}
+          {profileExtras?.onRemove && (
+            <>
+              <DropdownMenuSeparator className="bg-[#EEF0F3] dark:bg-border" />
+              <DropdownMenuItem
+                className="control-profile-remove"
+                onSelect={profileExtras.onRemove}
+              >
+                {profileExtras.removeLabel}
+              </DropdownMenuItem>
+            </>
+          )}
       </DropdownMenuContent>
     </DropdownMenu>
     {deleteDraft && (
@@ -108,6 +121,7 @@ export function DraftCompanyPanel({ role, name, banner, onEdit, onFinish, delete
         <div className="min-w-0 flex-1">
           <h2 className="truncate text-[21px] font-bold leading-tight">{name === "New investor profile" ? setupText("New investor profile") : name || "Untitled"}</h2>
           <div className="text-[13px] font-medium text-[#92400E] dark:text-amber-400">{setupText(line)}</div>
+            <CompanyClientLine />
         </div>
         </div>
         <div className={close ? POPUP_ACTS : "contents"}><CompanyMenu name={name} onEdit={onEdit} deleteDraft={deleteDraft} /></div>

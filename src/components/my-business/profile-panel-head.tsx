@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { CompanyClientLine } from "@/components/common/company-profile-extras";
 
 /** The owner's three identity lines, shared by normal and Control panels. */
 export function ProfilePanelIdentity({
@@ -24,6 +25,7 @@ export function ProfilePanelIdentity({
         {meta}
       </div>
       <div className="company-panel-reference">{reference}</div>
+      <CompanyClientLine />
     </div>
   );
 }

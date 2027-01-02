@@ -56,7 +56,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { ShieldCheck } from "lucide-react";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
-import { CompanyMenuExtra } from "@/components/common/company-menu-extra";
+import { CompanyMenuExtra, CompanyProfileExtras } from "@/components/common/company-menu-extra";
 import { EligibilityMarks, EligibilityPill } from "@/components/eligibility/eligibility-ui";
 import { getControlEligibility } from "@/lib/eligibility-review.functions";
 import {
@@ -255,16 +255,9 @@ export function ControlCompany({ kind }: { kind: ClientKind }) {
           } as never,
         });
   };
-  const actions = (p: ClientProfile) => (
-    <div className="control-client-actions">
-      {rootKey(p) ? (
-        <span className="control-client-root-tag">
-          {isClientRoot(p)
-            ? c("★ Client profile", "★ โปรไฟล์หลักของลูกค้า")
-            : (d.groups.find((g) => g.key === rootKey(p))?.root.name ?? "")}
-        </span>
-      ) : null}
-      {!rootKey(p) ? (
+  const actions = (p: ClientProfile) =>
+    !rootKey(p) ? (
+      <div className="control-client-actions">
         <Button
           data-client-action={p.id}
           variant="outline"
@@ -274,13 +267,8 @@ export function ControlCompany({ kind }: { kind: ClientKind }) {
         >
           {c("Assign to client", "กำหนดลูกค้า")}
         </Button>
-      ) : (
-        <Button data-client-action={p.id} variant="outline" size="sm" onClick={() => setMove(p)}>
-          {c("Remove from portfolio", "นำออกจากพอร์ต")}
-        </Button>
-      )}
-    </div>
-  );
+      </div>
+    ) : null;
   const card = (p: ClientProfile) => {
     const st = sts.find((s) => s.id === p.id),
       f = loaded.firms.find((f) => f.id === p.id);
@@ -500,7 +488,28 @@ export function ControlCompany({ kind }: { kind: ClientKind }) {
           viewTabs={<ProfileViewTabs view={viewFor(id)} onView={(v) => setCardView(id, v)} />}
         />
       ) : null;
-    return content;
+    const profile = profiles.find((p) => p.id === id);
+    const client = profile && rootKey(profile);
+    const clientName = d.groups.find((g) => g.key === client)?.root.name;
+    const clientLabel =
+      profile && client
+        ? isClientRoot(profile)
+          ? c("★ Client profile", "★ โปรไฟล์หลักของลูกค้า")
+          : clientName
+            ? c(`Client: ${clientName}`, `ลูกค้า: ${clientName}`)
+            : null
+        : null;
+    return (
+      <CompanyProfileExtras.Provider
+        value={{
+          clientLabel,
+          removeLabel: c("Remove from portfolio…", "นำออกจากพอร์ต…"),
+          onRemove: profile && client ? () => setMove(profile) : null,
+        }}
+      >
+        {content}
+      </CompanyProfileExtras.Provider>
+    );
   };
   const twoColumns = (
     left: React.ReactNode,

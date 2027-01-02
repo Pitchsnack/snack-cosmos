@@ -817,16 +817,13 @@ describe("Control-only workspace UI", () => {
     expect(state.assign).not.toHaveBeenCalled();
     expect(document.body.textContent).not.toContain("Choose the new client profile");
   });
-  it("the card opens removal review without changing any record", async () => {
+  it("assigned cards no longer offer removal or a client label in the footer", async () => {
     const dto = state.dto as ClientWorkspace;
     dto.choice = { ...EMPTY_CHOICE, clientMode: "client", clientKind: "buyer", clientId: id(1) };
     const h = await render(<ControlCompany kind="seller" />);
-    const trigger = h.querySelector<HTMLButtonElement>("[data-client-action]");
-    expect(trigger?.textContent).toBe("Remove from portfolio");
-    await act(async () => trigger?.click());
-    expect(document.querySelector('[role="dialog"]')?.textContent).toContain(
-      "Review company removal",
-    );
+    expect(h.querySelector("[data-client-action]")).toBeNull();
+    expect(h.querySelector(".control-client-root-tag")).toBeNull();
+    expect(h.querySelector(".control-client-actions")).toBeNull();
     expect(state.assign).not.toHaveBeenCalled();
   });
 });

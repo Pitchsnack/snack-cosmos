@@ -1,3 +1,8 @@
+# Control My Company client footer
+- [x] Move assigned client labels to the open header and removal to its existing menu; retain unassigned Assign and black-card crowns across all tabs/views.
+- [x] Run TypeScript, automatic code checks and relevant regressions without sign-in/browser/screenshots; save and report.
+- Verification: Control 235 passed/1 existing opt-in skipped; My Company 126 passed; crowns 18 passed. Automatic TypeScript/build, new-file and edited-line lint, and whitespace checks pass. All three tabs already have menus in open Profiles/Split and Grid/List profiles, including drafts; no new menu required. No browser checks/sign-in/screenshots, database or access changes.
+
 # Hidden Split card scrollbars
 - [x] Read the brief and measure accessible Control and Admin Split layouts before editing.
 - [x] Apply one shared hidden card scrollbar with focusable columns, card-width tracks, 16px gaps and exterior shadow clearance; preserve panel styles, card sizes and narrow layouts.
